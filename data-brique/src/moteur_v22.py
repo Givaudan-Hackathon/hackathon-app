@@ -41,6 +41,18 @@ from src.moteur_v2 import (CATALOGUE_COMPLET, CACHE_DEFAUT, MODELE_EMBEDDING, MO
 
 VERSION_V22 = "v2.3.0-affiner"
 BANQUE_DEFAUT = RACINE / "data" / "processed" / "banque_references_demo.csv"
+# variantes d'arome courantes, connues dans les deux modes : le catalogue echantillon est trop petit
+# pour les reveler (il faut 3 produits), alors que le client les cite deja (« fraise des bois »).
+# Cle : arome normalise.
+VARIANTES_CONNUES = {
+    "chocolat": ["chocolat noir", "chocolat blanc"],
+    "citron": ["citron jaune"],
+    "fraise": ["fraise des bois"],
+    "menthe": ["menthe verte"],
+    "peche": ["pêche blanche"],
+    "pomme": ["pomme verte"],
+    "vanille": ["vanille de madagascar", "vanille bourbon"],
+}
 MIN_FILTRE = 10  # produits conformes requis pour appliquer une contrainte a l'etude
 KEEP_ALIVE = "2h"  # modeles gardes en memoire entre deux messages
 SEUIL_REFERENCE = 0.65  # score bge-m3 suffisant sans que la reference cite l'arome ; mesure :
@@ -277,6 +289,8 @@ ETAPES = ["relance", "affiner", "pistes", "recapitulatif", "echantillons"]
 JE_NE_SAIS_PAS = "Je ne sais pas, proposez-moi"
 CHOIX_GENERIQUES = ["fruité", "gourmand", "acidulé", "frais"]
 CHOIX_INTENSITE = ["intensité discrète", "intensité présente", "intensité marquée"]
+NEGATIONS_CHOIX = {"pas", "non", "sans", "ni", "jamais", "plus"}  # refus d'un choix Affiner
+MOTS_REMPLISSAGE = {"moi", "du", "tout", "vraiment", "merci", "desole", "alors", "euh", "bah"}
 NE_SAIT_PAS = re.compile(r"\b(?:je ne sais pas|je sais pas|proposez|peu importe|pas d idee|aucune idee)\b")
 # contraintes qui precisent deja le gout (pas besoin d'Affiner)
 PRECISIONS_GOUT = {"peu sucré", "sans sucre"}
@@ -568,7 +582,7 @@ class BanqueReferences:
 # --- Mecanismes generaux (vocabulaire, type inconnu, marques, intentions) -------------------------
 from src.mecanismes_v22 import (COUT, SERVICE, VAGUE, Marques, VocabulaireAromes, groupe_produit,  # noqa: E402
                                 ancre_dans, mot_de_contexte, mots_inconnus, rattacher_type,
-                                variantes_arome)
+                                synonyme_par_forme, variantes_arome)
 
 
 # le message evoque un gout : « gout X », « saveur X », « arome X », « au X », « a la X »
@@ -637,7 +651,8 @@ class MoteurV22(MoteurV21):
         return self._vocabulaire
 
     def variantes(self, arome: str) -> list[str]:
-        """Variantes de l'arome tirees des noms de produits du catalogue (« fraise des bois »)."""
+        """Variantes de l'arome tirees des noms de produits du catalogue (« fraise des bois »),
+        completees par les variantes courantes (VARIANTES_CONNUES)."""
         if not hasattr(self, "_variantes"):
             self._variantes: dict[str, list[str]] = {}
             self._noms_normalises = self.flavors["product_name"].fillna("").map(normaliser)
@@ -650,7 +665,9 @@ class MoteurV22(MoteurV21):
                     return not trouves and not self.est_exclu(terme)
                 return trouves == canonique  # la variante entiere ne forme pas un autre arome
 
-            self._variantes[arome] = variantes_arome(arome, self._noms_normalises, valide)
+            calculees = variantes_arome(arome, self._noms_normalises, valide)
+            connues = VARIANTES_CONNUES.get(normaliser(arome), [])
+            self._variantes[arome] = calculees + [v for v in connues if v not in calculees]
         return self._variantes[arome]
 
     def aromes_du_texte(self, texte: str, division: str = "flavors") -> list[str]:
@@ -852,9 +869,41 @@ class AssistantV22:
         return bool(numero_cite(message) or self.moteur.aromes_du_texte(texte, self.projet["division"] or "flavors")
                     or ASSOCIATION.search(normaliser(message)))
 
+    @staticmethod
+    def _analyse_bouton_affiner(choix: str) -> dict:
+        """Analyse d'un bouton Affiner : precision sans nouvelle analyse du texte."""
+        return {"intention": "precision", "numero": None, "division": None, "type": None,
+                "arome": None, "aromes": [], "application": None, "contraintes": [],
+                "retraits": [], "profil": [], "volume": None, "marques": [],
+                "choix_affiner": choix,
+                "trace": {"modele_appele": False, "intention": "precision (choix Affiner)"}}
+
     def analyser(self, message: str) -> dict:
         """{intention, numero, division, type, arome, aromes, application, contraintes, retraits,
         profil, volume, marques, trace}.
+
+        Pendant Affiner, seul un bouton isole saute l'analyse. Une reponse libre qui contient un
+        choix (« Fraise mure, mais sans sucre ») est analysee en entier : contraintes, type,
+        volume et negations sont conserves, et le choix s'ajoute au profil."""
+        texte = " ".join(re.findall(r"[a-z]+", normaliser(message)))
+        choix = None
+        if self.questions:
+            # « je prends la piste 1 » pendant Affiner : aucune piste n'est encore proposee, on
+            # passe la question et on montre les pistes (sans choix implicite)
+            choix = JE_NE_SAIS_PAS if numero_cite(message) else self._choix_affiner(texte)
+            if choix is not None and (numero_cite(message) or self._bouton_seul(texte, choix)):
+                return self._analyse_bouton_affiner(choix)  # bouton Affiner isole
+        a = self._analyser_libre(message)
+        if choix is None:
+            return a
+        if a["intention"] not in ("precision", "nouvelle_demande"):
+            return self._analyse_bouton_affiner(choix)  # rien d'autre de reconnu : le choix seul
+        if choix != JE_NE_SAIS_PAS and choix not in a["profil"]:
+            a["profil"] = [*a["profil"], choix]  # reponse mixte : le choix complete l'analyse
+        return a
+
+    def _analyser_libre(self, message: str) -> dict:
+        """Analyse d'un message libre.
 
         Regles d'abord (texte entierement reconnu : reponse rapide). llama3.2:3b n'est appele que
         s'il reste des mots inconnus alors qu'il manque l'arome ou le type, ou si un produit est
@@ -862,16 +911,6 @@ class AssistantV22:
         mots_q = _mots_normalises(message)
         texte = " ".join(re.findall(r"[a-z]+", normaliser(message)))
         projet_en_cours = bool(self.projet["messages"])
-        if self.questions:
-            # « je prends la piste 1 » pendant Affiner : aucune piste n'est encore proposee, on
-            # passe la question et on montre les pistes (sans choix implicite)
-            choix = JE_NE_SAIS_PAS if numero_cite(message) else self._choix_affiner(texte)
-            if choix is not None:  # bouton Affiner : precision sans nouvelle analyse
-                return {"intention": "precision", "numero": None, "division": None, "type": None,
-                        "arome": None, "aromes": [], "application": None, "contraintes": [],
-                        "retraits": [], "profil": [], "volume": None, "marques": [],
-                        "choix_affiner": choix,
-                        "trace": {"modele_appele": False, "intention": "precision (choix Affiner)"}}
         moteur = self.moteur
         marques = moteur.marques.trouvees(texte)
         texte = moteur.marques.masquer(texte)  # jamais d'arome tire d'un nom de marque
@@ -893,6 +932,14 @@ class AssistantV22:
                  *[m.span() for motif in _PROFILS.values() for m in motif.finditer(texte)],
                  *[m.span() for motif in _RETRAITS.values() for m in motif.finditer(texte)]]
         inconnus = mots_inconnus(texte, spans, moteur.exclus)
+        # synonymes par la forme (« limette » = citron vert) : appliques aux mots inconnus, donc
+        # meme si le catalogue charge (echantillon) ne contient pas ce terme
+        for mot in list(inconnus):
+            reference = synonyme_par_forme(mot)
+            if reference:
+                inconnus.remove(mot)
+                if reference not in cites:
+                    cites.append(reference)
         cite = numero_cite(message)
         a = {"intention": None, "numero": None, "division": "flavors" if type_nom else None,
              "type": type_nom, "arome": cites[0] if cites else None, "aromes": cites,
@@ -1005,13 +1052,27 @@ class AssistantV22:
         return a
 
     def _choix_affiner(self, texte: str) -> str | None:
-        """Choix Affiner reconnu dans le message (texte normalise), ou None."""
+        """Choix Affiner reconnu dans le message (texte normalise), ou None. Un choix precede
+        d'une negation (« pas juteuse ») est refuse par le client : il n'est pas retenu."""
         choix = [c for q in self.questions for c in q["choix"]]
         for c in sorted(choix, key=len, reverse=True):
             forme = " ".join(re.findall(r"[a-z]+", normaliser(c)))
-            if texte == forme or (len(forme) > 3 and f" {forme} " in f" {texte} "):
+            if texte == forme:
+                return JE_NE_SAIS_PAS if c == JE_NE_SAIS_PAS else c
+            trouve = re.search(rf"(?:^| ){re.escape(forme)}(?: |$)", texte) if len(forme) > 3 else None
+            if trouve and not set(texte[:trouve.start()].split()[-2:]) & NEGATIONS_CHOIX:
                 return JE_NE_SAIS_PAS if c == JE_NE_SAIS_PAS else c
         return JE_NE_SAIS_PAS if NE_SAIT_PAS.search(texte) else None
+
+    def _bouton_seul(self, texte: str, choix: str) -> bool:
+        """Le message est-il un bouton Affiner isole (et non une phrase qui en contient un) ?"""
+        formes = {" ".join(re.findall(r"[a-z]+", normaliser(c)))
+                  for q in self.questions for c in q["choix"]}
+        if texte in formes:
+            return True
+        # « je ne sais pas » seul, avec au plus un mot de remplissage (« je ne sais pas du tout »)
+        reste = NE_SAIT_PAS.sub(" ", texte).split()
+        return choix == JE_NE_SAIS_PAS and all(m in MOTS_REMPLISSAGE for m in reste)
 
     def _doit_affiner(self) -> bool:
         """Type et arome connus, sans profil ni precision de gout : une question avant les pistes."""
