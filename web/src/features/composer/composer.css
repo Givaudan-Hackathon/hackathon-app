@@ -381,11 +381,6 @@
   align-items: center;
   gap: 8px 24px;
 }
-.composer-footer-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-}
 .composer-screen-menu summary {
   display: inline-flex;
   align-items: center;

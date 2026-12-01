@@ -552,15 +552,10 @@ export function ComposerApp() {
       </main>
       <footer className="composer-footer">
         <div className="composer-wrap composer-footer-inner">
-          <div className="composer-footer-meta">
-            <span>
-              Prototype étudiant · Givaudan AI Challenge, Défi 02 · HETIC
-            </span>
-            <span>
-              Repères marché : Open Food Facts (ODbL) · Visuels générés avec
-              Gemini
-            </span>
-          </div>
+          <span>
+            Repères marché : Open Food Facts (ODbL) · Visuels générés avec
+            Gemini
+          </span>
           <details
             ref={screensMenu}
             className="composer-screen-menu"
