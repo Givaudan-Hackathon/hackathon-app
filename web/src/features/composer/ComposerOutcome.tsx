@@ -1,5 +1,12 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Check, Info, Pencil } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  HandPlatter,
+  Info,
+  Pencil,
+} from 'lucide-react';
 import type { ParcoursResponse } from '../../../../api/src/contracts/parcours.ts';
 import { contactSchema } from '../../services/request-service.ts';
 import {
@@ -121,7 +128,7 @@ function recommendationTitle(response: ParcoursResponse, product: string) {
       fruitLabel(arome).toLocaleLowerCase('fr'),
     ),
   );
-  return `Voici ${response.aromes.length} arômes pour votre ${product}${notes ? `, saveur ${notes}` : ''}`;
+  return `Voici ${response.aromes.length} arômes qui ressemblent à votre ${product}${notes ? `, saveur ${notes}` : ''}`;
 }
 
 function RecommendationCard({
@@ -138,6 +145,17 @@ function RecommendationCard({
     .slice(0, 2)
     .map((arome) => resolveIngredient(arome, []))
     .filter((ingredient): ingredient is string => ingredient !== null);
+  const [mainVisual = null, supportingVisual] = visuals;
+  const mangoAndPassion =
+    recommendation.aromes.length === 2 &&
+    visuals.includes('mangue') &&
+    visuals.includes('fruit-de-la-passion');
+  const poster = mangoAndPassion
+    ? '11-mangue-passion.jpg'
+    : recommendation.aromes.length === 1 && mainVisual === 'mangue'
+      ? '09-mangue-mure.jpg'
+      : null;
+  const profile = recommendation.profil_sur_5;
 
   return (
     <article className="composer-recommendation">
@@ -150,52 +168,78 @@ function RecommendationCard({
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-content`}
       />
-      <div className="composer-recommendation-visual">
+      <div
+        className="composer-recommendation-visual"
+        data-art={
+          poster ? 'poster' : supportingVisual ? 'association' : 'ingredient'
+        }
+      >
         <div className="composer-recommendation-images" aria-hidden="true">
-          {(visuals.length ? visuals : [null]).map((ingredient) => (
+          <IngredientImage
+            ingredient={mainVisual}
+            source={poster ? `/assets/composer/stills/${poster}` : undefined}
+            className="composer-recommendation-primary-image"
+            decorative
+          />
+          {!poster && supportingVisual && (
             <IngredientImage
-              key={ingredient ?? 'fallback'}
-              ingredient={ingredient}
+              ingredient={supportingVisual}
+              className="composer-recommendation-secondary-image"
               decorative
             />
-          ))}
+          )}
         </div>
         <div className="composer-recommendation-badges">
-          <span>{recommendation.proximite}</span>
+          <span data-solid={recommendation.rang === 1}>
+            {recommendation.proximite}
+          </span>
           {selected && (
-            <span>
+            <span data-solid="true">
               <Check size={16} aria-hidden="true" /> Sélectionné
             </span>
           )}
         </div>
       </div>
       <div className="composer-recommendation-content" id={`${id}-content`}>
-        <h2 id={`${id}-label`}>{recommendation.label}</h2>
-        <p>{recommendation.description}</p>
-        {recommendation.profil_sur_5 && (
-          <div className="composer-recommendation-profile">
-            <p>Profil sensoriel indicatif · valeurs fictives</p>
-            {scoreLabels.map((label) => {
-              const score = recommendation.profil_sur_5?.[label] ?? 0;
-              return (
-                <div className="composer-recommendation-score" key={label}>
-                  <span>{label}</span>
-                  <span
-                    className="composer-recommendation-meter"
-                    aria-hidden="true"
-                  >
-                    {[1, 2, 3, 4, 5].map((level) => (
-                      <i key={level} data-on={level <= score} />
-                    ))}
-                  </span>
-                  <span aria-label={`${score} sur 5`}>{score}/5</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        <p>{recommendation.explication}</p>
-        <p className="composer-recommendation-use">{recommendation.usage}</p>
+        <div className="composer-recommendation-intro">
+          <h2 id={`${id}-label`}>{recommendation.label}</h2>
+          <p>{recommendation.description}</p>
+        </div>
+        <div className="composer-recommendation-profile">
+          {profile ? (
+            <>
+              <p>Profil de goût, de 1 à 5</p>
+              {scoreLabels.map((label) => {
+                const score = profile[label];
+                return (
+                  <div className="composer-recommendation-score" key={label}>
+                    <span>{label}</span>
+                    <span
+                      className="composer-recommendation-meter"
+                      aria-hidden="true"
+                    >
+                      {[1, 2, 3, 4, 5].map((level) => (
+                        <i key={level} data-on={level <= score} />
+                      ))}
+                    </span>
+                    <span aria-label={`${score} sur 5`}>{score}/5</span>
+                  </div>
+                );
+              })}
+              <p className="composer-recommendation-scale-note">
+                Profil indicatif · valeurs fictives
+              </p>
+            </>
+          ) : (
+            <p>Profil de goût à définir</p>
+          )}
+        </div>
+        <p className="composer-recommendation-use">
+          <HandPlatter size={18} aria-hidden="true" /> {recommendation.usage}
+        </p>
+        <p className="composer-recommendation-explanation">
+          {recommendation.explication}
+        </p>
       </div>
     </article>
   );
@@ -534,7 +578,7 @@ export function ComposerOutcome({
           </h1>
           <p className="composer-outcome-lead">
             {noMatch
-              ? 'Cette composition peut faire l’objet d’une demande sur mesure.'
+              ? 'Votre demande sort de notre sélection actuelle. Un expert Givaudan peut la regarder avec vous.'
               : 'Retournez au récapitulatif pour relancer la recherche.'}
           </p>
           {response?.attribution && (
@@ -560,7 +604,14 @@ export function ComposerOutcome({
             </button>
           </div>
         </div>
-        <div className="composer-empty-visual">{composition}</div>
+        <div className="composer-empty-visual" aria-hidden="true">
+          <img
+            src="/assets/composer/stills/08-accueil-ingredients.jpg"
+            width={928}
+            height={1152}
+            alt=""
+          />
+        </div>
       </section>
     );
   }
@@ -597,8 +648,8 @@ export function ComposerOutcome({
                 Trois questions pour préparer votre demande
               </h1>
               <p className="composer-outcome-lead">
-                Ces réponses résument votre besoin et pourront être précisées
-                avec un expert.
+                Vos réponses aident l’expert Givaudan à vous répondre. Vous
+                pourrez les préciser avec lui.
               </p>
             </div>
             {projectQuestions.map(({ key, title: question, options }) => (
@@ -646,6 +697,19 @@ export function ComposerOutcome({
             className="composer-project-visual"
             aria-label="Votre composition"
           >
+            <div className="composer-project-caption">
+              <strong>
+                {productLabel(draft.product || 'produit')}
+                {draft.q2
+                  ? draft.q2 === 'onctueux'
+                    ? ' onctueux'
+                    : ' ferme'
+                  : ''}
+              </strong>
+              {draft.fruits.length > 0 && (
+                <span>{frenchList.format(draft.fruits.map(fruitLabel))}</span>
+              )}
+            </div>
             {composition}
           </aside>
         </div>

@@ -9,6 +9,7 @@ import {
   IngredientImage,
   resolveIngredient,
 } from '../recommendations/IngredientImage.tsx';
+import { fruitLabel, productLabel } from './catalog.ts';
 import './composer-scene.css';
 
 const mediaRoot = '/assets/composer';
@@ -36,6 +37,29 @@ const homeFrames = [
   ),
   homeEnd,
 ];
+const homeTimeline = [
+  [0, 0],
+  [0.12, 6],
+  [0.3, 46],
+  [0.5, 110],
+  [0.66, 146],
+  [0.84, 206],
+  [1, 239],
+] as const;
+
+function homeFrameAt(progress: number) {
+  for (let i = 1; i < homeTimeline.length; i++) {
+    const [end, endFrame] = homeTimeline[i];
+    if (progress <= end) {
+      const [start, startFrame] = homeTimeline[i - 1];
+      const ratio = (progress - start) / (end - start);
+      // Images du prototype à 24 i/s, export Vite à une image sur quatre.
+      return (startFrame + ratio * (endFrame - startFrame)) / 4;
+    }
+  }
+  return homeFrames.length - 1;
+}
+
 // La prise suivante ajoute de la noix de coco. Seul le versement du yaourt
 // est compatible avec toutes les variantes de cette composition.
 const yogurtFrames = framesFor('yogurt', 'p', [
@@ -139,18 +163,36 @@ function FrameSurface({
       return request;
     }
 
-    for (const index of cache.keys()) {
-      if (Math.abs(index - frame) > 5) cache.delete(index);
+    const index = Math.floor(frame);
+    const next = Math.min(index + 1, frames.length - 1);
+    const opacity = frame - index;
+
+    for (const cachedIndex of cache.keys()) {
+      if (Math.abs(cachedIndex - index) > 5) cache.delete(cachedIndex);
     }
 
-    void load(frame)?.then((img) => {
-      if (!current || !img) return;
+    function paint(image: HTMLImageElement, following?: HTMLImageElement) {
+      if (!current || !node || !context) return;
       context.clearRect(0, 0, width, height);
-      context.drawImage(img, 0, 0, width, height);
-      node.dataset.drawn = String(frame);
+      context.drawImage(image, 0, 0, width, height);
+      if (following) {
+        context.globalAlpha = opacity;
+        context.drawImage(following, 0, 0, width, height);
+        context.globalAlpha = 1;
+      }
+      node.dataset.drawn = String(index);
+    }
+
+    const following = opacity > 0 && next !== index ? load(next) : undefined;
+    void load(index)?.then((image) => {
+      if (!image) return;
+      paint(image);
+      void following?.then((img) => {
+        if (img) paint(image, img);
+      });
     });
 
-    for (const offset of [1, -1, 2]) load(frame + offset);
+    for (const offset of [1, -1, 2]) load(index + offset);
     return () => {
       current = false;
     };
@@ -173,19 +215,20 @@ export function HomeVisual({
 }) {
   const still = useReducedMotion();
   const fraction = Math.max(0, Math.min(1, progress));
-  const frame = Math.round(fraction * (homeFrames.length - 1));
+  const frame = fraction === 1 ? homeFrames.length - 1 : homeFrameAt(fraction);
+  const position = frame / (homeFrames.length - 1);
   const color =
     'rgb(' +
-    Math.round(237 + fraction * 4) +
+    Math.round(237 + position * 4) +
     ', ' +
-    Math.round(121 + fraction * 10) +
+    Math.round(121 + position * 10) +
     ', ' +
-    Math.round(43 + fraction * 14) +
+    Math.round(43 + position * 14) +
     ')';
 
   return (
     <div
-      className={'composer-home-visual ' + className}
+      className={['composer-home-visual', className].filter(Boolean).join(' ')}
       style={{ '--composer-home-color': color } as CSSProperties}
       aria-hidden="true"
     >
@@ -218,13 +261,13 @@ function YogurtPour({ animate }: { animate: boolean }) {
   const [frame, setFrame] = useState(() => (play ? 0 : last));
 
   useEffect(() => {
-    if (!play || still) return;
+    if (!play || !animate || still) return;
     let animation = 0;
     let start: number | undefined;
     let painted = 0;
     function tick(now: number) {
       start ??= now;
-      const next = Math.min(last, Math.floor((now - start) / 42));
+      const next = Math.min(last, Math.floor((now - start) / 36));
       if (next !== painted) {
         painted = next;
         setFrame(next);
@@ -233,9 +276,9 @@ function YogurtPour({ animate }: { animate: boolean }) {
     }
     animation = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animation);
-  }, [last, play, still]);
+  }, [animate, last, play, still]);
 
-  return still ? (
+  return still || !play || !animate ? (
     <img
       className="composer-yogurt-base"
       src={filledYogurt}
@@ -247,7 +290,7 @@ function YogurtPour({ animate }: { animate: boolean }) {
     <FrameSurface
       frames={yogurtFrames}
       frame={frame}
-      poster={play ? yogurtFrames[0] : filledYogurt}
+      poster={yogurtFrames[0]}
       width={500}
       height={551}
       className="composer-yogurt-base"
@@ -294,7 +337,19 @@ type SceneProps = {
   q2?: string | null;
   sugar?: string | null;
   mode?: 'compose' | 'recap' | 'loading' | 'summary';
+  word?: string;
 };
+
+const nuances = new Map([
+  ['mure', 'Juteuse'],
+  ['acidulee', 'Acidulée'],
+  ['exotique', 'Exotique'],
+]);
+
+const textures = new Map([
+  ['onctueux', 'Onctueux'],
+  ['ferme', 'Ferme'],
+]);
 
 export function ComposerScene({
   product,
@@ -303,6 +358,7 @@ export function ComposerScene({
   q2,
   sugar,
   mode = 'compose',
+  word,
 }: SceneProps) {
   const keys = [...new Set(fruits.map(slug).filter(Boolean))];
   const productKey = slug(product);
@@ -311,20 +367,24 @@ export function ComposerScene({
     productKey === 'yaourt' && q2 === 'ferme'
       ? 'pot-ferme'
       : productImages.get(productKey);
+  const hasYogurt = !summary && productKey === 'yaourt' && q2 !== 'ferme';
   const animated =
-    !summary &&
-    productKey === 'yaourt' &&
-    q2 !== 'ferme' &&
-    keys.every((fruit) => yogurtFruitMotion.has(fruit));
+    hasYogurt && keys.every((fruit) => yogurtFruitMotion.has(fruit));
   const mangoPassionPhoto =
     summary &&
     keys.length === 2 &&
     keys.every((fruit) => yogurtFruitMotion.has(fruit));
   const [first, ...others] = summary ? keys : [];
-  const sides = summary ? others : keys;
+  const sides = summary ? others : animated ? [] : keys;
+  const productName = product ? productLabel(product) : '';
+  const fallbackWord =
+    textures.get(q2 ?? '') ??
+    nuances.get(q1 ?? '') ??
+    (keys[0] ? fruitLabel(keys[0]) : productName);
+  const stageWord = !summary && (word ?? fallbackWord);
   const label = [
-    summary ? 'Composition' : product.replaceAll('-', ' ') || 'Votre produit',
-    ...keys.map((fruit) => fruit.replaceAll('-', ' ')),
+    summary ? 'Composition' : productName || 'Votre produit',
+    ...keys.map(fruitLabel),
   ].join(' · ');
   const className = 'composer-scene composer-scene--' + mode;
 
@@ -352,33 +412,54 @@ export function ComposerScene({
       aria-label={label}
       role="img"
     >
-      {animated ? (
-        <div className="composer-yogurt">
-          <YogurtPour animate={mode === 'compose' && keys.length === 0} />
-          {keys.map((fruit) => (
-            <SceneIngredient
-              key={fruit}
-              fruit={fruit}
-              className="composer-yogurt-fruit"
-            />
-          ))}
+      {stageWord && (
+        <span
+          key={stageWord}
+          className="composer-stage-word"
+          data-stage-word
+          aria-hidden="true"
+          style={
+            {
+              '--composer-word-size':
+                94 / (Math.max(4, Array.from(stageWord).length) * 0.55) + 'vw',
+            } as CSSProperties
+          }
+        >
+          {stageWord}
+        </span>
+      )}
+      <div className="composer-scene-static-layout">
+        <div className="composer-scene-side composer-scene-side--left">
+          {sides
+            .filter((_, i) => i % 2 === 0)
+            .map((fruit) => (
+              <SceneIngredient key={fruit} fruit={fruit} />
+            ))}
         </div>
-      ) : (
-        <div className="composer-scene-static-layout">
-          <div className="composer-scene-side">
-            {sides
-              .filter((_, i) => i % 2 === 0)
-              .map((fruit) => (
-                <SceneIngredient key={fruit} fruit={fruit} />
-              ))}
-          </div>
-          {first ? (
+        <div className="composer-scene-center">
+          {!summary && silhouette && (
+            <span className="composer-scene-shadow" aria-hidden="true" />
+          )}
+          {hasYogurt ? (
+            <div className="composer-yogurt">
+              <YogurtPour animate={mode === 'compose' && keys.length === 0} />
+              {animated &&
+                keys.map((fruit) => (
+                  <SceneIngredient
+                    key={fruit}
+                    fruit={fruit}
+                    className="composer-yogurt-fruit"
+                  />
+                ))}
+            </div>
+          ) : first ? (
             <SceneIngredient
               fruit={first}
               className="composer-scene-main-ingredient"
             />
           ) : !summary && silhouette ? (
             <img
+              key={silhouette}
               className="composer-scene-product"
               src={spriteUrl(silhouette)}
               alt=""
@@ -387,20 +468,20 @@ export function ComposerScene({
             />
           ) : (
             <span className="composer-scene-placeholder">
-              {!summary && product
-                ? product.replaceAll('-', ' ')
-                : 'Votre composition'}
+              {!summary && productName
+                ? productName
+                : 'Votre produit prendra forme ici'}
             </span>
           )}
-          <div className="composer-scene-side">
-            {sides
-              .filter((_, i) => i % 2 === 1)
-              .map((fruit) => (
-                <SceneIngredient key={fruit} fruit={fruit} />
-              ))}
-          </div>
         </div>
-      )}
+        <div className="composer-scene-side composer-scene-side--right">
+          {sides
+            .filter((_, i) => i % 2 === 1)
+            .map((fruit) => (
+              <SceneIngredient key={fruit} fruit={fruit} />
+            ))}
+        </div>
+      </div>
     </div>
   );
 }

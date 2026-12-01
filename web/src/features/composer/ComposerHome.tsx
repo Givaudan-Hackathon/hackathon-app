@@ -55,28 +55,47 @@ export function ComposerHome({ onStart }: { onStart(): void }) {
   useEffect(() => {
     const element = track.current;
     if (!element) return;
+    const targetElement = element;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
-    function update() {
-      const current = track.current;
-      if (!current) return;
-      const bounds = current.getBoundingClientRect();
+    let last = 0;
+
+    function measure() {
+      const bounds = targetElement.getBoundingClientRect();
       const distance = Math.max(1, bounds.height - window.innerHeight);
-      const next = Math.max(0, Math.min(1, -bounds.top / distance));
-      setProgress(Math.round(next * 120) / 120);
+      return Math.max(0, Math.min(1, -bounds.top / distance));
+    }
+
+    let target = measure();
+    let current = target;
+    setProgress(current);
+
+    function paint(time: number) {
+      frame = 0;
+      const elapsed = last ? Math.min(64, time - last) : 16.7;
+      last = time;
+      current += (target - current) * (1 - 0.82 ** (elapsed / 16.7));
+      if (reduced.matches || Math.abs(target - current) < 0.0007) {
+        current = target;
+        last = 0;
+      }
+      setProgress(Math.round(current * 240) / 240);
+      if (last) frame = requestAnimationFrame(paint);
     }
 
     function onScroll() {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(update);
+      target = measure();
+      if (!frame) frame = requestAnimationFrame(paint);
     }
 
-    update();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
+    reduced.addEventListener('change', onScroll);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      reduced.removeEventListener('change', onScroll);
     };
   }, []);
 

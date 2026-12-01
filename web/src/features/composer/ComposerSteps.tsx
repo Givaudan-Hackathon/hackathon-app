@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  Fragment,
   useEffect,
   useRef,
   useState,
@@ -52,14 +53,18 @@ export interface ComposerStepsProps extends StepProps {
   onSubmit(): void;
 }
 
-const HEADINGS: Record<CompositionStep, string> = {
-  produit: 'Quel produit préparez-vous ?',
-  envie: 'Une envie pour votre produit ?',
-  gout: 'Quel goût pour votre produit ?',
-  nuance: 'Votre mangue, plutôt…',
-  precisions: 'Quelques précisions',
-  recap: 'Voici votre produit',
-};
+function heading(step: CompositionStep, product: string) {
+  const name = productLabel(product).toLocaleLowerCase('fr');
+  const titles = {
+    produit: 'Quel produit préparez-vous ?',
+    envie: 'Une envie pour votre ' + name + ' ?',
+    gout: 'Quel goût pour votre ' + name + ' ?',
+    nuance: 'Votre mangue, plutôt…',
+    precisions: 'Quelques précisions sur votre ' + name,
+    recap: 'Voici votre ' + name,
+  };
+  return titles[step];
+}
 
 const MAX_FRUITS = 4;
 const MAX_TASTES_LENGTH = 200;
@@ -80,6 +85,7 @@ function ChoiceRow({
   useEffect(() => {
     const row = track.current;
     if (!row) return;
+    const rail = row;
     const update = () => {
       const previous = row.scrollLeft > 2;
       const next = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
@@ -90,6 +96,28 @@ function ChoiceRow({
       );
     };
     update();
+    function scrollWithWheel(event: WheelEvent) {
+      if (
+        event.ctrlKey ||
+        event.shiftKey ||
+        Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+      )
+        return;
+      const delta =
+        event.deltaY *
+        (event.deltaMode === 1
+          ? 16
+          : event.deltaMode === 2
+            ? rail.clientWidth
+            : 1);
+      const maximum = rail.scrollWidth - rail.clientWidth;
+      const canScroll =
+        delta < 0 ? rail.scrollLeft > 2 : rail.scrollLeft < maximum - 2;
+      if (!canScroll || !event.cancelable) return;
+      event.preventDefault();
+      rail.scrollLeft += delta;
+    }
+    row.addEventListener('wheel', scrollWithWheel, { passive: false });
     row.addEventListener('scroll', update, { passive: true });
     const resize = new ResizeObserver(update);
     resize.observe(row);
@@ -97,6 +125,7 @@ function ChoiceRow({
     return () => {
       resize.disconnect();
       row.removeEventListener('scroll', update);
+      row.removeEventListener('wheel', scrollWithWheel);
     };
   }, [children]);
 
@@ -449,11 +478,35 @@ function TasteStep({ draft, onNext, onPatch }: StepProps) {
 
   function focusFruit(id: string) {
     requestAnimationFrame(() => {
-      (
-        tasteRows.current?.querySelector<HTMLButtonElement>(
-          `[data-fruit-id="${CSS.escape(id)}"]`,
-        ) ?? tasteInput.current
-      )?.focus({ preventScroll: true });
+      const button = tasteRows.current?.querySelector<HTMLButtonElement>(
+        `[data-fruit-id="${CSS.escape(id)}"]`,
+      );
+      (button ?? tasteInput.current)?.focus({ preventScroll: true });
+      const rail = button?.closest('.composer-choice-row');
+      if (!button || !rail) return;
+      const item = button.getBoundingClientRect();
+      const bounds = rail.getBoundingClientRect();
+      const inset = 8;
+      if (button.getAttribute('aria-pressed') === 'true') {
+        rail.scrollTo({
+          left: Math.max(
+            0,
+            rail.scrollLeft + item.right - bounds.right + inset,
+          ),
+          behavior: 'instant',
+        });
+      } else if (
+        item.left < bounds.left + inset ||
+        item.right > bounds.right - inset
+      ) {
+        rail.scrollBy({
+          left:
+            item.left < bounds.left + inset
+              ? item.left - bounds.left - inset
+              : item.right - bounds.right + inset,
+          behavior: 'instant',
+        });
+      }
     });
   }
 
@@ -906,7 +959,16 @@ export function ComposerSteps({
           key={step}
           tabIndex={-1}
         >
-          {HEADINGS[step]}
+          {heading(step, draft.product)
+            .split(/\s+/u)
+            .map((word, index) => (
+              <Fragment key={index}>
+                {index > 0 ? ' ' : ''}
+                <span style={{ '--word-position': index } as CSSProperties}>
+                  {word}
+                </span>
+              </Fragment>
+            ))}
         </h1>
       </div>
       <div className="composer-stage-slot">{scene}</div>

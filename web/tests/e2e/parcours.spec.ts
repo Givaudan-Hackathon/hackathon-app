@@ -55,6 +55,54 @@ const result: ParcoursResponse = {
   attribution: 'Données ODbL.',
 };
 
+test('l’illustration d’accueil occupe la scène sur téléphone', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Le cadrage vertical concerne les téléphones.');
+  await page.goto('/');
+
+  const media = page.locator('.composer-home-visual canvas[data-drawn]');
+  await expect(media).toBeVisible();
+  await expect(media).toHaveCSS('object-fit', 'cover');
+
+  const area = await media.evaluate((canvas) => {
+    const { width, height } = canvas.getBoundingClientRect();
+    return {
+      widthRatio: width / window.innerWidth,
+      heightRatio: height / window.innerHeight,
+    };
+  });
+
+  expect(area.widthRatio).toBeGreaterThan(0.95);
+  expect(area.heightRatio).toBeGreaterThan(0.45);
+  await expectNoOverflow(page);
+});
+
+test('la molette parcourt les cartes et libère la page au bord', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'La molette concerne le parcours avec souris.');
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto('/#produit');
+
+  const cards = page.locator('.composer-products-row .composer-choice-row');
+  await cards.hover();
+  await page.mouse.wheel(0, 180);
+  await expect
+    .poll(() => cards.evaluate((row) => row.scrollLeft))
+    .toBeGreaterThan(0);
+
+  const scrollAllowedAtEdge = await cards.evaluate((row) => {
+    row.scrollLeft = row.scrollWidth;
+    return row.dispatchEvent(
+      new WheelEvent('wheel', { deltaY: 100, cancelable: true, bubbles: true }),
+    );
+  });
+  expect(scrollAllowedAtEdge).toBe(true);
+});
+
 test('parcours animé, résultats structurés et fiche Coordonnées fusionnée', async ({
   page,
 }) => {

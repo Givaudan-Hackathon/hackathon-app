@@ -1,18 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { ArrowLeft, Check } from 'lucide-react';
 import type { ParcoursResponse } from '../../../../api/src/contracts/parcours.ts';
 import { recommanderAromes } from '../../services/parcours-service.ts';
 import { ComposerHome } from './ComposerHome.tsx';
 import { ComposerOutcome } from './ComposerOutcome.tsx';
 import { ComposerScene } from './ComposerScene.tsx';
 import { ComposerSteps } from './ComposerSteps.tsx';
-import { buildDescription, effectiveFruits, tasteTerms } from './catalog.ts';
+import {
+  buildDescription,
+  effectiveFruits,
+  tasteTerms,
+  productLabel,
+} from './catalog.ts';
 import type {
   ComposerDraft,
   ComposerProject,
   ComposerStep,
   CompositionStep,
 } from './composer-types.ts';
+import { compositionTheme } from './composer-theme.ts';
 import './composer.css';
 
 const emptyDraft: ComposerDraft = {
@@ -34,7 +40,15 @@ const phases = [
   'Votre projet',
   'Demander un échantillon',
 ];
-const outcomeSteps: readonly ComposerStep[] = [
+const screenOrder: readonly ComposerStep[] = [
+  'accueil',
+  'produit',
+  'envie',
+  'gout',
+  'nuance',
+  'precisions',
+  'recap',
+  'chargement',
   'choisir',
   'ajuster',
   'sans-resultat',
@@ -42,6 +56,7 @@ const outcomeSteps: readonly ComposerStep[] = [
   'coordonnees',
   'confirmation',
 ];
+const outcomeSteps = screenOrder.slice(screenOrder.indexOf('choisir'));
 
 function compositionSteps(draft: ComposerDraft): CompositionStep[] {
   return [
@@ -102,8 +117,34 @@ export function ComposerApp() {
   const mainElement = useRef<HTMLElement>(null);
   const activeRequest = useRef<AbortController | null>(null);
   const searchFrom = useRef<'recap' | 'ajuster'>('recap');
-  const phase = phaseFor(step);
+  const [scrolled, setScrolled] = useState(false);
+  const [direction, setDirection] = useState(1);
+  const phase = step === 'accueil' ? -1 : phaseFor(step);
   const itinerary = compositionSteps(draft);
+  const question = itinerary.findIndex((screen) => screen === step);
+  const detail =
+    question === -1
+      ? step === 'coordonnees'
+        ? 'Vos coordonnées'
+        : null
+      : step === 'recap'
+        ? 'Récapitulatif'
+        : 'Question ' + (question + 1) + ' sur ' + (itinerary.length - 1);
+  const progress =
+    question >= 0
+      ? (question + 1) / itinerary.length
+      : step === 'coordonnees'
+        ? 0.5
+        : 1;
+  const isScene = question >= 0 || step === 'chargement';
+  const theme = compositionTheme(draft, step);
+
+  useEffect(() => {
+    const trackScroll = () => setScrolled(window.scrollY > 8);
+    trackScroll();
+    window.addEventListener('scroll', trackScroll, { passive: true });
+    return () => window.removeEventListener('scroll', trackScroll);
+  }, []);
 
   useEffect(() => {
     return () => activeRequest.current?.abort();
@@ -160,6 +201,9 @@ export function ComposerApp() {
   }, [draft, response, selectedId, expert, projectReady]);
 
   function navigate(target: ComposerStep) {
+    setDirection(
+      screenOrder.indexOf(target) < screenOrder.indexOf(step) ? -1 : 1,
+    );
     if (window.location.hash !== '#' + target) {
       window.history.pushState(null, '', '#' + target);
     }
@@ -287,7 +331,18 @@ export function ComposerApp() {
         : null;
 
   return (
-    <div className="composer" data-screen={step}>
+    <div
+      className="composer"
+      data-screen={step}
+      data-scene={isScene}
+      data-scrolled={scrolled}
+      style={
+        {
+          '--composer-hue': theme.hue,
+          '--composer-direction': direction,
+        } as CSSProperties
+      }
+    >
       <a
         className="composer-skip"
         href="#composer-main"
@@ -309,25 +364,52 @@ export function ComposerApp() {
             <span aria-hidden="true" />
             Givaudan
           </button>
-          {step !== 'accueil' && (
-            <nav aria-label="Étapes du parcours" className="composer-progress">
-              <ol>
-                {phases.map((label, index) => (
+          <nav aria-label="Étapes du parcours" className="composer-progress">
+            <p className="composer-progress-label">
+              <strong>{phases[phase] ?? '4 étapes'}</strong>
+              {detail ? ' · ' + detail : ''}
+            </p>
+            <ol>
+              {phases.map((label, index) => {
+                const complete = index < phase;
+                const current = index === phase;
+                const fill = complete ? 1 : current ? progress : 0;
+                return (
                   <li
                     key={label}
-                    aria-current={index === phase ? 'step' : undefined}
-                    data-done={index < phase}
+                    aria-current={current ? 'step' : undefined}
+                    aria-label={
+                      'Étape ' +
+                      (index + 1) +
+                      ' sur 4 · ' +
+                      label +
+                      (current && detail ? ' · ' + detail : '')
+                    }
+                    data-done={complete}
                   >
-                    <span>
-                      <small>{index + 1}</small>
+                    <span className="composer-progress-step" aria-hidden="true">
+                      <small>
+                        {complete ? <Check size={12} /> : index + 1}
+                      </small>
                       {label}
+                      {current && detail && (
+                        <span className="composer-progress-detail">
+                          {' '}
+                          · {detail}
+                        </span>
+                      )}
                     </span>
-                    <i aria-hidden="true" />
+                    <i
+                      aria-hidden="true"
+                      style={
+                        { '--composer-progress-fill': fill } as CSSProperties
+                      }
+                    />
                   </li>
-                ))}
-              </ol>
-            </nav>
-          )}
+                );
+              })}
+            </ol>
+          </nav>
         </div>
       </header>
 
@@ -346,6 +428,7 @@ export function ComposerApp() {
             scene={
               <ComposerScene
                 {...visual}
+                word={theme.word}
                 mode={step === 'recap' ? 'recap' : 'compose'}
               />
             }
@@ -355,9 +438,10 @@ export function ComposerApp() {
         {step === 'chargement' && (
           <section className="composer-wrap composer-loading" aria-busy="true">
             <h1 className="composer-title" role="status">
-              Nous cherchons les arômes qui ressemblent à votre produit…
+              Nous cherchons les arômes qui ressemblent à votre{' '}
+              {productLabel(draft.product).toLocaleLowerCase('fr')}…
             </h1>
-            <ComposerScene {...visual} mode="loading" />
+            <ComposerScene {...visual} word={theme.word} mode="loading" />
             <button
               type="button"
               className="composer-back"
@@ -390,7 +474,13 @@ export function ComposerApp() {
               onNavigate={goTo}
               onAdjust={(description) => void search('ajuster', description)}
               onRestart={restart}
-              composition={<ComposerScene {...visual} mode="summary" />}
+              composition={
+                <ComposerScene
+                  {...visual}
+                  word={theme.word}
+                  mode={step === 'projet' ? 'compose' : 'summary'}
+                />
+              }
               error={error}
             />
           </div>

@@ -8,7 +8,14 @@ export async function beginYogurt(page: Page) {
     .filter({ has: page.getByText('Yaourt', { exact: true }) })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Une envie pour votre produit ?' }),
+    page.getByRole('heading', { name: 'Une envie pour votre yaourt ?' }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Étapes du parcours' })
+      .getByText(/Question 2 sur 4/)
+      .filter({ visible: true })
+      .first(),
   ).toBeVisible();
   await page.getByRole('button', { name: /^Exotique/ }).click();
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
@@ -23,7 +30,7 @@ export async function preparePilot(page: Page) {
   await page.getByRole('button', { name: /^Onctueux/ }).click();
   await page.getByRole('button', { name: 'Voir le récapitulatif' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Voici votre produit' }),
+    page.getByRole('heading', { name: 'Voici votre yaourt' }),
   ).toBeVisible();
 }
 

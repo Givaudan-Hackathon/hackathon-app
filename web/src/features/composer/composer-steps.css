@@ -1,11 +1,11 @@
 .composer-steps {
   --steps-ink: #271b12;
-  --steps-glass: rgb(255 252 245 / 70%);
+  --steps-glass: rgb(255 255 255 / 54%);
   --steps-border: rgb(53 31 12 / 18%);
   --steps-ease: cubic-bezier(0.16, 1, 0.3, 1);
   display: grid;
   grid-template-rows: auto minmax(30svh, 1fr) auto;
-  min-height: calc(100svh - 76px);
+  min-height: calc(100svh - 64px);
   padding-block: 4px 20px;
   color: var(--steps-ink);
 }
@@ -27,11 +27,16 @@
 .composer-steps .composer-step-title {
   max-width: 24ch;
   margin: 0;
-  color: var(--steps-ink);
-  font-size: clamp(29px, 3.6vw, 46px);
-  line-height: 1.07;
+  color: #242015;
+  font-size: clamp(28px, 3.3vw, 46px);
+  font-weight: 600;
+  line-height: 1.06;
   text-wrap: balance;
-  animation: composer-question-in 500ms var(--steps-ease) backwards;
+}
+.composer-step-title > span {
+  display: inline-block;
+  animation: composer-question-in 360ms var(--steps-ease) backwards;
+  animation-delay: calc(var(--word-position, 0) * 55ms + 45ms);
 }
 
 @keyframes composer-question-in {
@@ -70,7 +75,7 @@
 @keyframes composer-dock-in {
   from {
     opacity: 0;
-    transform: translateX(32px);
+    transform: translateX(calc(var(--composer-direction, 1) * 32px));
   }
   to {
     opacity: 1;
@@ -93,9 +98,12 @@
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   scroll-padding-inline: 8px;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(53 31 12 / 33%) transparent;
+  scrollbar-width: none;
   padding: 8px 7px 12px;
+}
+
+.composer-choice-row::-webkit-scrollbar {
+  display: none;
 }
 
 .composer-choice-row > * {
@@ -558,8 +566,19 @@
 
 @media (max-width: 640px) {
   .composer-steps {
-    grid-template-rows: auto minmax(24svh, 1fr) auto;
-    padding-block-end: 14px;
+    grid-template-rows: auto minmax(29svh, 1fr) auto;
+    padding-block-end: 16px;
+  }
+  .composer-steps .composer-step-title {
+    font-size: clamp(24px, 7vw, 30px);
+  }
+  .composer-dock-actions {
+    width: 100%;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .composer-dock .composer-primary {
+    width: 100%;
   }
   .composer-step-back {
     min-height: 32px;
@@ -577,8 +596,8 @@
     padding-inline: 11px;
   }
   .composer-envie-card {
-    width: 149px;
-    min-height: 104px;
+    width: 150px;
+    min-height: 159px;
   }
   .composer-envie-card strong {
     font-size: 1.01rem;
@@ -587,13 +606,30 @@
     gap: 7px;
   }
   .composer-dock-inline {
-    gap: 6px 8px;
+    width: 100%;
+    gap: 7px;
+    justify-content: center;
+  }
+  .composer-dock-inline label {
+    flex-basis: 100%;
+    text-align: center;
   }
   .composer-dock-inline input {
-    width: clamp(140px, 44vw, 235px);
+    flex-basis: 100%;
+    width: 100%;
+  }
+  .composer-taste-actions {
+    align-items: stretch;
+    width: 100%;
   }
   .composer-textures-row .composer-choice {
-    width: 133px;
+    width: min(168px, calc((100vw - 56px) / 2));
+  }
+  .composer-tabs {
+    width: 100%;
+  }
+  .composer-tabs button {
+    flex: 1;
   }
   .composer-precision-groups {
     justify-content: stretch;
@@ -612,7 +648,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .composer-dock,
-  .composer-steps .composer-step-title {
+  .composer-step-title > span {
     animation: none;
   }
   .composer-choice,
