@@ -26,7 +26,7 @@ GLACE = {
             "et de fruit de la passion.",
 }
 FRUIT_RARE = {"product": "yaourt", "fruits": ["aronia"]}
-PRODUIT_LIBRE = {"product": "une sauce", "fruits": ["goyave"], "tastes": "yuzu"}
+PRODUIT_LIBRE = {"product": "une sauce", "fruits": ["coing"], "tastes": "yuzu"}
 TOUS = [EXEMPLE_PRODUCT, GLACE, FRUIT_RARE, PRODUIT_LIBRE]
 
 
@@ -106,19 +106,27 @@ def test_sans_resultat_strict_principal_sur_mesure(client):
     _format_q8(r)
     assert r["compris"]["aromes"] == ["aronia", "bissap"]
     assert r["sans_resultat"] is True
-    goyave = _parcours(client, {"product": "une sauce", "fruits": ["goyave"]})
-    assert goyave["sans_resultat"] is True
+    coing = _parcours(client, {"product": "une sauce", "fruits": ["coing"]})
+    assert coing["sans_resultat"] is True  # coing : aucune référence DEMO
     # glace mangue : le principal a DEMO-025, même si l'étude de marché est limitée
     assert _parcours(client, GLACE)["sans_resultat"] is False
+
+
+def test_fruits_ajoutes_a_la_banque(client):
+    # DEMO-031 et suivantes : ananas, goyave et mûre ont maintenant une référence
+    for fruit, code in [("ananas", "DEMO-039"), ("goyave", "DEMO-047"), ("mure", "DEMO-053")]:
+        r = _parcours(client, {"product": "yaourt", "fruits": [fruit]})
+        assert r["sans_resultat"] is False
+        assert code in r["aromes"][0]["references"] or any(code in a["references"] for a in r["aromes"])
 
 
 def test_produit_en_texte_libre_sans_erreur(client):
     r = _parcours(client, PRODUIT_LIBRE)
     _format_q8(r)
     assert r["compris"]["type_produit"] is None
-    assert r["compris"]["aromes"] == ["goyave", "yuzu"]
+    assert r["compris"]["aromes"] == ["coing", "yuzu"]
     assert any("tout le catalogue" in m for m in r["remarques"])
-    assert r["sans_resultat"] is True  # goyave : création sur mesure
+    assert r["sans_resultat"] is True  # coing : création sur mesure
 
 
 def _valeurs(objet):

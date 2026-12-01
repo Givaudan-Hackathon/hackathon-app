@@ -480,6 +480,16 @@ class NomsDuCommerce:
 
 # --- Banque de references -----------------------------------------------------------------------
 
+# « fraise mûre », « mangue mûre », « orange mûre » : adjectif, pas le fruit mûre (mûre seule ou
+# « Mûre sauvage » restent le fruit)
+_ADJECTIF_MURE = re.compile(r"\b(fraises?|mangues?|oranges?|bananes?|pommes?|poires?|p[eê]ches?|prunes?"
+                            r"|abricots?|figues?)\s+m[uû]res?\b", re.IGNORECASE)
+
+
+def sans_adjectif_mure(texte: str) -> str:
+    return _ADJECTIF_MURE.sub(r"\1", texte)
+
+
 class BanqueReferences:
     """Banque de demo (codes DEMO fictifs) : references les plus proches d'un arome.
 
@@ -493,9 +503,9 @@ class BanqueReferences:
         self.df = pd.read_csv(chemin, dtype=str).fillna("")
         self.textes = (self.df["nom"] + " | " + self.df["profil_sensoriel"] + " | "
                        + self.df["applications"].str.replace("|", ", ")).tolist()
-        self.aromes = [set(extraire_aromes(f"{n} {p}")) | {f} for n, p, f in
+        self.aromes = [set(extraire_aromes(sans_adjectif_mure(f"{n} {p}"))) | {f} for n, p, f in
                        zip(self.df["nom"], self.df["profil_sensoriel"], self.df["famille"])]
-        self.aromes_du_nom = [set(extraire_aromes(n)) for n in self.df["nom"]]
+        self.aromes_du_nom = [set(extraire_aromes(sans_adjectif_mure(n))) for n in self.df["nom"]]
         self.labels_par_ref = [set(l.split("|")) for l in self.df["labels"]]
         self.fichier = Path(moteur.dossier_cache) / f"banque_{MODELE_EMBEDDING}.npz"
         self.vecteurs = None

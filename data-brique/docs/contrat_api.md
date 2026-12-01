@@ -378,10 +378,12 @@ trouvée.
 | 5     | aucune clé trouvée : écran « pas d'arôme assez proche » (Q8bis) | —                                           |
 
 - Une réponse trouvée avec `sans_resultat: true` mène aussi à l'écran « pas d'arôme assez proche ».
-  **Dans le cache du 01/12, c'est le cas de 74 % des clés** : seuls 16 fruits Q3 sur 54 ont une
-  référence dans la banque DEMO (agrumes, fraise, framboise, cassis, mangue, coco, menthe, pêche).
-  « Mûre » en fait partie à tort : les profils DEMO « fraise mûre » et « mangue mûre » emploient
-  l'adjectif.
+  **Dans le cache du 01/12 (banque de 53 références), c'est le cas de 33,7 % des clés** (74 % avec
+  les 30 premières références) : 38 fruits Q3 sur 54 ont une référence DEMO. Les 16 autres restent
+  en création sur mesure : açaï, acérola, aronia, carotte, cédrat, clémentine, coing, courge,
+  datte, figue, fruit du dragon, goji, groseille, nectarine, papaye, prune. Certaines références ne
+  couvrent pas toutes les applications (citron vert, bergamote, yuzu, menthe, pêche, concombre :
+  pas de version pour les produits laitiers ou sucrés), d'où des `sans_resultat` selon le produit.
 - À partir de l'étape 2, la réponse est **approchée** : elle ne tient pas compte du goût ou du sucre
   abandonné. Le front peut l'indiquer (« proposition basée sur votre goût principal »).
 - Le cache est daté et lié à une version (`index.json`) : le régénérer avec

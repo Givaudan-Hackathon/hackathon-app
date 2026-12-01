@@ -1,6 +1,6 @@
 {
   "version_modele": "v2.3.0-parcours",
-  "date": "2026-12-01T14:49:34+00:00",
+  "date": "2026-12-01T15:24:07+00:00",
   "source_parcours": "parcours Product version 2026-12-01",
   "format_cle": "produit|fruit1|fruit2|sucre (ids du parcours Q1, Q3, Q6 ; « - » si absent)",
   "format_entree": "{niveau, demande, reponse} ; reponse a exactement le format de POST /parcours ; copie_de : clé N1 recopiée (sucre « classique » = aucune contrainte)",
@@ -23,8 +23,8 @@
     "N2": 1458
   },
   "cles_par_produit": {
-    "glace": 217,
     "yaourt": 217,
+    "glace": 217,
     "yaourt-boire": 216,
     "creme": 216,
     "soda": 216,
@@ -44,7 +44,7 @@
     "yaourt.json",
     "yaourt-boire.json"
   ],
-  "taille_octets": 4548478,
+  "taille_octets": 4678833,
   "valeurs": {
     "produits": [
       "yaourt",
@@ -146,17 +146,17 @@
       "description": "écran « pas d'arôme assez proche » (Q8bis)"
     }
   ],
-  "duree_moyenne_s_par_reponse": 0.735,
+  "duree_moyenne_s_par_reponse": 0.675,
   "non_calcules": {
     "N3": {
       "cles": 25758,
-      "duree_estimee_h": 5.3,
-      "taille_estimee_mo": 60.2
+      "duree_estimee_h": 4.8,
+      "taille_estimee_mo": 61.9
     },
     "N4": {
       "cles": 77274,
-      "duree_estimee_h": 15.8,
-      "taille_estimee_mo": 180.6
+      "duree_estimee_h": 14.5,
+      "taille_estimee_mo": 185.8
     }
   },
   "avertissement": "Références DEMO et profil_sur_5 fictifs ; étude de marché sur Open Food Facts (ODbL), attribution à afficher. Aucun prix, aucun dosage, aucune marque."
