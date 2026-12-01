@@ -86,6 +86,19 @@ def test_glace_mangue_passion_sans_sucre_ajoute(client):
     assert r["nb_produits_etudies"] <= 50
 
 
+def test_yaourt_mangue_bio_signale_le_label_absent(client):
+    r = _parcours(client, {"product": "yaourt", "fruits": ["mangue"], "q1": "mure",
+                           "desc": "Je cherche un arôme bio."})
+    _format_q8(r)
+    assert r["compris"]["contraintes"] == ["bio"]
+    mangue = next(a for a in r["aromes"] if a["id"] == "mangue")
+    assert "Label absent (bio)" in mangue["description"]
+    assert "Mangue Alphonso" in mangue["description"]
+    assert mangue["references"] == []
+    assert mangue["sans_reference"] == []
+    assert r["sans_resultat"] is False
+
+
 def test_sucre_peu_et_sans_restent_distincts(client):
     peu = _parcours(client, {**GLACE, "sugar": "peu", "desc": None})
     sans = _parcours(client, {**GLACE, "desc": None})
