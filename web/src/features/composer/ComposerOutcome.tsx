@@ -1,10 +1,11 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   HandPlatter,
   Info,
+  Mail,
   Pencil,
 } from 'lucide-react';
 import type { ParcoursResponse } from '../../../../api/src/contracts/parcours.ts';
@@ -122,13 +123,45 @@ const demoContactSchema = contactSchema.pick({
 const frenchList = new Intl.ListFormat('fr');
 const scoreLabels = ['Fruité', 'Sucré', 'Acidulé'] as const;
 
+const featuredTastePhrases = new Map([
+  ['mangue', 'à la mangue'],
+  ['fruit de la passion', 'au fruit de la passion'],
+]);
+
 function recommendationTitle(response: ParcoursResponse, product: string) {
-  const notes = frenchList.format(
-    response.compris.aromes.map((arome) =>
-      fruitLabel(arome).toLocaleLowerCase('fr'),
-    ),
+  const notes = response.compris.aromes
+    .map((arome) => fruitLabel(arome).toLocaleLowerCase('fr'))
+    .filter(Boolean);
+  const title = `Voici ${response.aromes.length} arômes qui ressemblent à votre ${product}`;
+  if (!notes.length) return title;
+  const tastePhrases = notes.flatMap(
+    (note) => featuredTastePhrases.get(note) ?? [],
   );
-  return `Voici ${response.aromes.length} arômes qui ressemblent à votre ${product}${notes ? `, saveur ${notes}` : ''}`;
+  return tastePhrases.length === notes.length
+    ? `${title} ${frenchList.format(tastePhrases)}`
+    : `${title}, saveur ${frenchList.format(notes)}`;
+}
+
+function recommendationVisual(recommendation: Recommendation) {
+  const visuals = recommendation.aromes
+    .slice(0, 2)
+    .map((arome) => resolveIngredient(arome, []))
+    .filter((ingredient): ingredient is string => ingredient !== null);
+  const [main = null, supporting] = visuals;
+  const mangoAndPassion =
+    recommendation.aromes.length === 2 &&
+    visuals.includes('mangue') &&
+    visuals.includes('fruit-de-la-passion');
+  const poster = mangoAndPassion
+    ? '11-mangue-passion.jpg'
+    : recommendation.aromes.length === 1 && main === 'mangue'
+      ? '09-mangue-mure.jpg'
+      : null;
+  return {
+    main,
+    supporting,
+    source: poster ? '/assets/composer/stills/' + poster : undefined,
+  };
 }
 
 function RecommendationCard({
@@ -141,21 +174,9 @@ function RecommendationCard({
   onSelect(): void;
 }) {
   const id = useId();
-  const visuals = recommendation.aromes
-    .slice(0, 2)
-    .map((arome) => resolveIngredient(arome, []))
-    .filter((ingredient): ingredient is string => ingredient !== null);
-  const [mainVisual = null, supportingVisual] = visuals;
-  const mangoAndPassion =
-    recommendation.aromes.length === 2 &&
-    visuals.includes('mangue') &&
-    visuals.includes('fruit-de-la-passion');
-  const poster = mangoAndPassion
-    ? '11-mangue-passion.jpg'
-    : recommendation.aromes.length === 1 && mainVisual === 'mangue'
-      ? '09-mangue-mure.jpg'
-      : null;
+  const { main, supporting, source } = recommendationVisual(recommendation);
   const profile = recommendation.profil_sur_5;
+  const marketCount = recommendation.nb_produits_marche;
 
   return (
     <article className="composer-recommendation">
@@ -170,20 +191,18 @@ function RecommendationCard({
       />
       <div
         className="composer-recommendation-visual"
-        data-art={
-          poster ? 'poster' : supportingVisual ? 'association' : 'ingredient'
-        }
+        data-art={source ? 'poster' : supporting ? 'association' : 'ingredient'}
       >
         <div className="composer-recommendation-images" aria-hidden="true">
           <IngredientImage
-            ingredient={mainVisual}
-            source={poster ? `/assets/composer/stills/${poster}` : undefined}
+            ingredient={main}
+            source={source}
             className="composer-recommendation-primary-image"
             decorative
           />
-          {!poster && supportingVisual && (
+          {!source && supporting && (
             <IngredientImage
-              ingredient={supportingVisual}
+              ingredient={supporting}
               className="composer-recommendation-secondary-image"
               decorative
             />
@@ -194,7 +213,7 @@ function RecommendationCard({
             {recommendation.proximite}
           </span>
           {selected && (
-            <span data-solid="true">
+            <span data-solid="true" aria-hidden="true">
               <Check size={16} aria-hidden="true" /> Sélectionné
             </span>
           )}
@@ -237,9 +256,25 @@ function RecommendationCard({
         <p className="composer-recommendation-use">
           <HandPlatter size={18} aria-hidden="true" /> {recommendation.usage}
         </p>
-        <p className="composer-recommendation-explanation">
-          {recommendation.explication}
-        </p>
+        <div className="composer-recommendation-evidence">
+          {marketCount > 0 && (
+            <p className="composer-recommendation-market">
+              {(supporting ?? main) && (
+                <IngredientImage ingredient={supporting ?? main} decorative />
+              )}
+              <span>
+                {marketCount}{' '}
+                {marketCount === 1
+                  ? 'produit étudié appuie'
+                  : 'produits étudiés appuient'}{' '}
+                cette piste
+              </span>
+            </p>
+          )}
+          <p className="composer-recommendation-explanation">
+            {recommendation.explication}
+          </p>
+        </div>
       </div>
     </article>
   );
@@ -304,12 +339,13 @@ export function ComposerOutcome({
   error,
 }: ComposerOutcomeProps) {
   const formId = useId();
+  const sampleHint = useRef<HTMLParagraphElement>(null);
   const [contact, setContact] = useState(exampleContact);
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const [adjustment, setAdjustment] = useState('');
   const selected = response?.aromes.find((arome) => arome.id === selectedId);
   const product = productLabel(
-    draft.product || response?.compris.type_produit || 'produit',
+    response?.compris.type_produit || draft.product || 'produit',
   ).toLocaleLowerCase('fr');
   const contactResult = contactSubmitted
     ? demoContactSchema.safeParse(contact)
@@ -342,12 +378,31 @@ export function ComposerOutcome({
     ? 'Échange avec un expert'
     : (selected?.label ?? 'Votre composition');
   const subtitle = `Pour votre ${product}`;
+  const compositionDetails = [
+    frenchList.format(draft.fruits.map(fruitLabel)),
+    !expert && selected ? 'Arôme ' + selected.label : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const caption = (
+    <div className="composer-project-caption">
+      <strong>
+        {productLabel(draft.product || 'produit')}
+        {draft.q2 === 'onctueux'
+          ? ' onctueux'
+          : draft.q2 === 'ferme'
+            ? ' ferme'
+            : ''}
+      </strong>
+      {compositionDetails && <span>{compositionDetails}</span>}
+    </div>
+  );
 
   if (step === 'choisir' && response && !response.sans_resultat) {
     const edits: { label: string; step: ComposerStep }[] = [
       {
         label: productLabel(
-          draft.product || response.compris.type_produit || 'produit',
+          response.compris.type_produit || draft.product || 'produit',
         ),
         step: 'produit',
       },
@@ -417,7 +472,7 @@ export function ComposerOutcome({
           ))}
         </fieldset>
         <div className="composer-understood">
-          <p>Ce que nous avons compris</p>
+          <p>Ce que nous avons compris (cliquez pour modifier)</p>
           {edits
             .filter(({ label }) => label)
             .map(({ label, step: editStep }) => (
@@ -446,7 +501,11 @@ export function ComposerOutcome({
         </div>
         <div className="composer-choose-actions">
           {!selected && (
-            <p className="composer-choice-prompt" id="composer-sample-hint">
+            <p
+              className="composer-choice-prompt"
+              id="composer-sample-hint"
+              ref={sampleHint}
+            >
               <Info size={18} aria-hidden="true" /> Choisissez d’abord un arôme.
             </p>
           )}
@@ -454,18 +513,31 @@ export function ComposerOutcome({
             <button
               type="button"
               className="composer-primary"
-              disabled={!selected}
+              aria-disabled={selected ? undefined : true}
               aria-describedby={selected ? undefined : 'composer-sample-hint'}
-              onClick={() => onNavigate('projet')}
+              onClick={() => {
+                if (selected) {
+                  onNavigate('projet');
+                } else if (
+                  !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                ) {
+                  sampleHint.current?.animate(
+                    [0, 6, -6, 0].map((x) => ({
+                      transform: 'translateX(' + x + 'px)',
+                    })),
+                    { duration: 300 },
+                  );
+                }
+              }}
             >
               {selected
                 ? `Demander un échantillon de « ${selected.label} »`
                 : 'Demander un échantillon'}
-              <ArrowRight size={20} aria-hidden="true" />
+              {selected && <ArrowRight size={20} aria-hidden="true" />}
             </button>
             <button
               type="button"
-              className="composer-secondary"
+              className="composer-secondary composer-outcome-quiet"
               onClick={() => onNavigate('ajuster')}
             >
               Aucun ne me convient
@@ -617,6 +689,7 @@ export function ComposerOutcome({
   }
 
   if (step === 'projet') {
+    const canContinue = projectSummary.length === projectQuestions.length;
     return (
       <section
         className="composer-wrap composer-outcome"
@@ -681,13 +754,21 @@ export function ComposerOutcome({
               <button
                 type="button"
                 className="composer-primary"
-                onClick={() => onNavigate('coordonnees')}
-                disabled={projectSummary.length < projectQuestions.length}
+                onClick={() => {
+                  if (canContinue) onNavigate('coordonnees');
+                }}
+                aria-disabled={canContinue ? undefined : true}
+                aria-describedby={
+                  canContinue ? undefined : 'composer-project-hint'
+                }
               >
                 Continuer <ArrowRight size={20} aria-hidden="true" />
               </button>
-              {projectSummary.length < projectQuestions.length && (
-                <span className="composer-outcome-note">
+              {!canContinue && (
+                <span
+                  className="composer-project-hint"
+                  id="composer-project-hint"
+                >
                   Répondez aux trois questions pour continuer.
                 </span>
               )}
@@ -697,19 +778,7 @@ export function ComposerOutcome({
             className="composer-project-visual"
             aria-label="Votre composition"
           >
-            <div className="composer-project-caption">
-              <strong>
-                {productLabel(draft.product || 'produit')}
-                {draft.q2
-                  ? draft.q2 === 'onctueux'
-                    ? ' onctueux'
-                    : ' ferme'
-                  : ''}
-              </strong>
-              {draft.fruits.length > 0 && (
-                <span>{frenchList.format(draft.fruits.map(fruitLabel))}</span>
-              )}
-            </div>
+            {caption}
             {composition}
           </aside>
         </div>
@@ -782,8 +851,8 @@ export function ComposerOutcome({
             onSubmit={submitContact}
           >
             <p className="composer-outcome-note">
-              Coordonnées fictives préremplies pour la démonstration. La
-              simulation reste dans cette page.
+              Coordonnées fictives préremplies pour la démonstration. Vous
+              pouvez les modifier.
             </p>
             {contactFields.map(
               ({ key, label, type, autoComplete, maxLength, required }) => {
@@ -791,6 +860,12 @@ export function ComposerOutcome({
                 const issue = contactIssues.find(
                   ({ path }) => path[0] === key,
                 )?.message;
+                const describedBy = [
+                  key === 'phone' ? fieldId + '-hint' : '',
+                  issue ? fieldId + '-error' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
                 return (
                   <div className="composer-outcome-field" key={key}>
                     <label htmlFor={fieldId}>
@@ -812,8 +887,17 @@ export function ComposerOutcome({
                         }))
                       }
                       aria-invalid={Boolean(issue)}
-                      aria-describedby={issue ? `${fieldId}-error` : undefined}
+                      aria-describedby={describedBy || undefined}
                     />
+                    {key === 'phone' && (
+                      <p
+                        id={fieldId + '-hint'}
+                        className="composer-outcome-note"
+                      >
+                        Dans une demande réelle, ce numéro permet à l’expert de
+                        vous joindre.
+                      </p>
+                    )}
                     {issue && (
                       <p
                         className="composer-outcome-error"
@@ -827,14 +911,22 @@ export function ComposerOutcome({
                 );
               },
             )}
-            <button type="submit" className="composer-primary">
-              Simuler ma demande <ArrowRight size={20} aria-hidden="true" />
-            </button>
+            <div className="composer-outcome-actions">
+              <button type="submit" className="composer-primary">
+                Simuler ma demande <ArrowRight size={20} aria-hidden="true" />
+              </button>
+              <p className="composer-outcome-note">
+                Aucun message ne sera envoyé.
+              </p>
+            </div>
           </form>
         </div>
       </section>
     );
   }
+
+  const selectedVisual =
+    !expert && selected ? recommendationVisual(selected) : null;
 
   return (
     <section
@@ -842,25 +934,62 @@ export function ComposerOutcome({
       aria-labelledby="composer-outcome-title"
     >
       <div className="composer-done-visual">
-        {composition}
+        <div className="composer-done-stage">
+          {caption}
+          {composition}
+        </div>
         <span className="composer-done-check" aria-hidden="true">
-          <Check size={40} />
+          <Check size={46} strokeWidth={3} />
         </span>
       </div>
       <h1 className="composer-title" id="composer-outcome-title" tabIndex={-1}>
         Demande simulée
       </h1>
-      <p className="composer-outcome-lead">
-        Votre demande est prête dans cette démonstration. Aucun message ni
-        échantillon n’a été envoyé.
+      <p className="composer-done-contact">
+        <span aria-hidden="true">
+          <Mail size={24} />
+        </span>
+        Dans une demande réelle, un expert Givaudan vous contacte par e-mail
+        pour parler de votre projet.
       </p>
       <div className="composer-done-summary">
-        <strong>{title}</strong>
-        <p>{subtitle}</p>
+        <div className="composer-done-thumbnail">
+          <IngredientImage
+            ingredient={selectedVisual?.main ?? null}
+            source={
+              selectedVisual?.source ??
+              (!selectedVisual
+                ? '/assets/composer/stills/08-accueil-ingredients.jpg'
+                : undefined)
+            }
+            decorative
+          />
+        </div>
+        <div>
+          <strong>{title}</strong>
+          <p>{subtitle}</p>
+        </div>
       </div>
-      <button type="button" className="composer-primary" onClick={onRestart}>
-        Composer un autre arôme <ArrowRight size={20} aria-hidden="true" />
-      </button>
+      <p className="composer-outcome-note">
+        Aucun message ni échantillon n’a été envoyé par cette démonstration.
+      </p>
+      <div className="composer-outcome-actions">
+        <button
+          type="button"
+          className="composer-secondary"
+          onClick={onRestart}
+        >
+          Faire une nouvelle recherche
+        </button>
+        <a
+          className="composer-link"
+          href="https://www.givaudan.com"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Revenir au site Givaudan
+        </a>
+      </div>
     </section>
   );
 }

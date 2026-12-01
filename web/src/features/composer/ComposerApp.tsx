@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft, Check, List } from 'lucide-react';
 import type { ParcoursResponse } from '../../../../api/src/contracts/parcours.ts';
 import { recommanderAromes } from '../../services/parcours-service.ts';
 import { ComposerHome } from './ComposerHome.tsx';
@@ -58,6 +58,23 @@ const screenOrder: readonly ComposerStep[] = [
 ];
 const outcomeSteps = screenOrder.slice(screenOrder.indexOf('choisir'));
 
+const screenLabels: Readonly<Record<ComposerStep, string>> = {
+  accueil: 'Accueil · La recette se compose au défilement',
+  produit: 'Composer · Le produit',
+  envie: 'Composer · L’envie',
+  gout: 'Composer · Le goût',
+  nuance: 'Composer · La nuance de la mangue',
+  precisions: 'Composer · Les précisions',
+  recap: 'Composer · Le récapitulatif',
+  chargement: 'Recherche des arômes',
+  choisir: 'Choisir · Les arômes',
+  ajuster: 'Aucun ne me convient',
+  'sans-resultat': 'Pas d’arôme assez proche',
+  projet: 'Demande · Votre projet',
+  coordonnees: 'Demande · Vos coordonnées',
+  confirmation: 'Demande simulée',
+};
+
 function compositionSteps(draft: ComposerDraft): CompositionStep[] {
   return [
     'produit',
@@ -115,6 +132,7 @@ export function ComposerApp() {
   const [expert, setExpert] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mainElement = useRef<HTMLElement>(null);
+  const screensMenu = useRef<HTMLDetailsElement>(null);
   const activeRequest = useRef<AbortController | null>(null);
   const searchFrom = useRef<'recap' | 'ajuster'>('recap');
   const [scrolled, setScrolled] = useState(false);
@@ -309,6 +327,8 @@ export function ComposerApp() {
     q1: draft.q1,
     q2: draft.q2,
     sugar: draft.sugar,
+    envie: draft.envie,
+    step,
   };
 
   function restart() {
@@ -329,6 +349,46 @@ export function ComposerApp() {
           step === 'confirmation'
         ? step
         : null;
+
+  const selectedNote = expert
+    ? undefined
+    : response?.aromes.find((arome) => arome.id === selectedId)?.aromes[0];
+  const outcomeSceneWord =
+    selectedNote && (step === 'projet' || step === 'confirmation')
+      ? selectedNote.replace(/^./u, (initial) =>
+          initial.toLocaleUpperCase('fr'),
+        )
+      : theme.word;
+
+  const hasTaste = draft.fruits.length > 0 || Boolean(draft.tastes.trim());
+  const availableScreens = screenOrder.filter((screen) => {
+    switch (screen) {
+      case 'accueil':
+      case 'produit':
+        return true;
+      case 'envie':
+      case 'gout':
+        return Boolean(draft.product);
+      case 'nuance':
+        return draft.fruits.includes('mangue');
+      case 'precisions':
+      case 'recap':
+        return Boolean(draft.product) && hasTaste;
+      case 'choisir':
+      case 'ajuster':
+        return Boolean(response && !response.sans_resultat);
+      case 'sans-resultat':
+        return Boolean(response?.sans_resultat);
+      case 'projet':
+        return Boolean(expert || selectedId);
+      case 'coordonnees':
+        return projectReady && Boolean(expert || selectedId);
+      case 'confirmation':
+        return step === 'confirmation';
+      default:
+        return false;
+    }
+  });
 
   return (
     <div
@@ -477,8 +537,12 @@ export function ComposerApp() {
               composition={
                 <ComposerScene
                   {...visual}
-                  word={theme.word}
-                  mode={step === 'projet' ? 'compose' : 'summary'}
+                  word={outcomeSceneWord}
+                  mode={
+                    step === 'projet' || step === 'confirmation'
+                      ? 'compose'
+                      : 'summary'
+                  }
                 />
               }
               error={error}
@@ -486,6 +550,61 @@ export function ComposerApp() {
           </div>
         )}
       </main>
+      <footer className="composer-footer">
+        <div className="composer-wrap composer-footer-inner">
+          <div className="composer-footer-meta">
+            <span>
+              Prototype étudiant · Givaudan AI Challenge, Défi 02 · HETIC
+            </span>
+            <span>
+              Repères marché : Open Food Facts (ODbL) · Visuels générés avec
+              Gemini
+            </span>
+          </div>
+          <details
+            ref={screensMenu}
+            className="composer-screen-menu"
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || !screensMenu.current?.open) return;
+              screensMenu.current.open = false;
+              screensMenu.current.querySelector('summary')?.focus();
+            }}
+          >
+            <summary>
+              <List size={16} aria-hidden="true" /> Écrans du prototype
+            </summary>
+            <div className="composer-screen-menu-panel">
+              <h2>Aller à un écran disponible</h2>
+              <ol>
+                {availableScreens.map((target, index) => (
+                  <li key={target}>
+                    <button
+                      type="button"
+                      aria-current={target === step ? 'step' : undefined}
+                      onClick={() => {
+                        if (screensMenu.current)
+                          screensMenu.current.open = false;
+                        if (target === step) {
+                          mainElement.current?.focus();
+                        } else {
+                          activeRequest.current?.abort();
+                          activeRequest.current = null;
+                          goTo(target);
+                        }
+                      }}
+                    >
+                      <span aria-hidden="true">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      {screenLabels[target]}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </details>
+        </div>
+      </footer>
     </div>
   );
 }

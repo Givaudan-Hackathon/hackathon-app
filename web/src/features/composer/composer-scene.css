@@ -48,13 +48,21 @@
   min-height: 0;
   isolation: isolate;
   overflow: clip;
+  container-type: size;
+}
+
+.composer-stage-slot > .composer-scene {
+  height: 100%;
+  max-height: max(320px, 60svh);
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 .composer-stage-word {
   position: absolute;
   z-index: 0;
   inset-inline: 0;
-  top: 53%;
+  top: 54%;
   translate: 0 -50%;
   font-family: var(--composer-display, sans-serif);
   font-size: min(26svh, var(--composer-word-size));
@@ -63,20 +71,27 @@
   line-height: 1;
   text-align: center;
   white-space: nowrap;
-  color: color-mix(in oklab, var(--composer-scene, #ee9000) 79%, #523218);
+  color: color-mix(in oklab, var(--composer-scene, #ee9000) 82%, #4a2c0e);
+  transition: color 800ms ease;
   pointer-events: none;
-  animation: composer-word-appear 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: composer-word-appear 620ms 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.composer-stage-slot .composer-stage-word {
+  top: 52%;
 }
 
 @keyframes composer-word-appear {
   from {
     opacity: 0;
-    transform: translateX(6vw);
+    transform: translateX(calc(var(--composer-direction, 1) * 34%));
+    filter: blur(14px);
   }
 
   to {
     opacity: 1;
     transform: none;
+    filter: none;
   }
 }
 
@@ -92,14 +107,116 @@
   background: #f8c4a9;
 }
 
-.composer-yogurt {
+.composer-scene-focus {
   position: absolute;
+  inset: 0;
   z-index: 1;
-  inset-inline-start: 50%;
-  bottom: -2%;
+  container-type: size;
+}
+
+.composer-stage-slot .composer-scene-focus {
+  --product-scale: 1.32;
+  --ingredient-scale: 1.45;
+  inset-inline: auto;
+  width: min(calc(100vw - 24px), 190cqh);
+  max-width: 100%;
+}
+
+.composer-scene-focus::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 84cqmin;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: radial-gradient(circle, rgb(255 255 255 / 55%), transparent 68%);
+  pointer-events: none;
+}
+
+.composer-stage-slot .composer-scene-focus::before {
+  top: 52%;
+  width: 104cqmin;
+}
+
+.composer-scene-product {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 10%;
+  height: calc(min(62cqh, 56cqw) * var(--product-scale, 1));
   translate: -50% 0;
-  height: min(151%, 104vw);
+  perspective: 760px;
+  animation: composer-product-arrive 1000ms cubic-bezier(0.16, 1, 0.3, 1)
+    backwards;
+}
+
+.composer-scene-product > img {
+  display: block;
+  width: auto;
+  height: 100%;
+  max-width: none;
+  filter: drop-shadow(0 10px 14px rgb(30 26 21 / 16%));
+}
+
+.composer-scene-product[data-form='bouteille'] {
+  height: calc(min(68cqh, 64cqw) * var(--product-scale, 1));
+}
+
+.composer-stage-slot .composer-scene-product {
+  bottom: 5%;
+}
+
+.composer-scene-product:is([data-form='onctueux'], [data-form='ferme']) {
+  height: min(calc(min(62cqh, 56cqw) * 1.18), var(--product-max, 62cqh));
+  bottom: 7%;
+}
+
+.composer-stage-slot
+  .composer-scene-product:is([data-form='onctueux'], [data-form='ferme']) {
+  height: calc(
+    min(62cqh, 56cqw) * var(--product-scale) * var(--yogurt-scale, 1.08)
+  );
+  bottom: 3%;
+}
+
+.composer-scene:not(.composer-scene--compose) .composer-scene-product {
+  animation: none;
+}
+
+@keyframes composer-product-arrive {
+  0% {
+    opacity: 0;
+    transform: translateY(60cqh) rotate(18deg) scale(0.6);
+  }
+
+  35% {
+    opacity: 1;
+  }
+
+  75% {
+    transform: translateY(-4cqh) rotate(-3deg) scale(1.04);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+.composer-yogurt {
+  aspect-ratio: 302 / 362;
+}
+
+/* Repères du pot dans l'image 500 × 551 du prototype : x=96 à 398,
+   y=172 à 534. Le cadre excède la silhouette pour les chutes d'ingrédients. */
+.composer-yogurt-art {
+  position: absolute;
+  left: 50%;
+  bottom: calc(-17 / 362 * 100%);
+  height: calc(551 / 362 * 100%);
   aspect-ratio: 500 / 551;
+  translate: -49.4% 0;
 }
 
 .composer-yogurt-base,
@@ -119,7 +236,7 @@
   width: 19%;
   height: 19%;
   filter: drop-shadow(0 3px 4px #3a1a0440);
-  animation: composer-fruit-land 560ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: composer-fruit-land 350ms cubic-bezier(0.23, 1, 0.32, 1) both;
   transition: filter 240ms ease;
 }
 
@@ -128,7 +245,7 @@
   top: 35%;
   width: 16%;
   height: 16%;
-  animation-delay: 50ms;
+  animation-duration: 720ms;
 }
 
 @keyframes composer-fruit-land {
@@ -158,16 +275,57 @@
   filter: hue-rotate(15deg) saturate(0.84) drop-shadow(0 3px 4px #3a1a0440);
 }
 
-.composer-scene--loading .composer-yogurt {
-  animation: composer-loading-rock 1.65s ease-in-out infinite alternate;
+.composer-scene-ingredients {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-@keyframes composer-loading-rock {
-  from {
-    transform: rotate(-2deg);
+.composer-stage-slot .composer-scene-ingredients {
+  inset: 2% -10% 14%;
+}
+
+.composer-scene--loading .composer-scene-ingredients {
+  animation: composer-ingredient-orbit 6s linear infinite;
+}
+
+.composer-scene--loading[data-scene-mode='animated'] .composer-yogurt-art {
+  animation: composer-pilot-search 1.4s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@keyframes composer-pilot-search {
+  45% {
+    transform: translateY(-4cqh) scale(1.04);
   }
+}
+
+.composer-scene-ingredients > .composer-scene-ingredient {
+  position: absolute;
+  z-index: 3;
+  left: var(--ingredient-x);
+  top: var(--ingredient-y);
+  width: calc(var(--ingredient-width) * var(--ingredient-scale, 1));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  rotate: var(--ingredient-angle);
+}
+
+.composer-scene-ingredients > .composer-scene-ingredient > img {
+  border-radius: 20%;
+  filter: drop-shadow(0 8px 10px rgb(30 26 21 / 18%));
+  animation: composer-ingredient-bob 4.8s var(--ingredient-delay) ease-in-out
+    infinite;
+}
+
+@keyframes composer-ingredient-orbit {
   to {
-    transform: rotate(2deg) translateY(-4px);
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes composer-ingredient-bob {
+  50% {
+    transform: translateY(-3%) rotate(1.2deg);
   }
 }
 
@@ -194,14 +352,30 @@
 
 .composer-scene-shadow {
   position: absolute;
-  z-index: -1;
-  inset-inline-start: 50%;
-  bottom: 3%;
+  left: 50%;
+  bottom: 9%;
+  width: 38cqmin;
+  height: 6cqmin;
+  border-radius: 50%;
   translate: -50% 0;
-  width: min(85%, 290px);
-  height: 14%;
-  background: radial-gradient(ellipse at center, #46260f4a, transparent 70%);
+  background: rgb(30 26 21 / 18%);
+  filter: blur(6px);
   pointer-events: none;
+}
+
+.composer-scene-shadow[data-yogurt] {
+  bottom: 6%;
+  width: 44cqmin;
+}
+
+.composer-stage-slot .composer-scene-shadow {
+  bottom: 4%;
+  width: 48cqmin;
+}
+
+.composer-stage-slot .composer-scene-shadow[data-yogurt] {
+  bottom: 2.5%;
+  width: 52cqmin;
 }
 
 .composer-scene-side {
@@ -253,7 +427,6 @@
   object-fit: contain;
 }
 
-.composer-scene-product,
 .composer-scene-main-ingredient {
   justify-self: center;
   width: 100%;
@@ -261,23 +434,24 @@
   max-height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 10px 12px #27140729);
-}
-
-.composer-scene-main-ingredient {
   max-width: 210px;
 }
 
 .composer-scene-placeholder {
-  justify-self: center;
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 46cqmin;
+  aspect-ratio: 1;
+  translate: -50% -50%;
   display: grid;
   place-items: center;
-  width: min(100%, 156px);
-  aspect-ratio: 1;
-  border: 2px dashed color-mix(in srgb, currentColor 28%, transparent);
+  padding: 5cqmin;
+  border: 2px dashed color-mix(in oklab, currentColor 30%, transparent);
   border-radius: 50%;
-  padding: clamp(6px, 2vw, 18px);
-  font-size: clamp(12px, 2vw, 16px);
+  font-size: clamp(11px, 4.2cqmin, 15px);
   font-weight: 600;
+  line-height: 1.25;
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -307,6 +481,20 @@
     --composer-scene-height: clamp(185px, 32svh, 310px);
   }
 
+  .composer-stage-slot .composer-scene-focus {
+    --product-scale: 1.12;
+    --ingredient-scale: 1.2;
+    --yogurt-scale: 1.2;
+  }
+
+  .composer-scene-product {
+    --product-max: 58cqh;
+  }
+
+  .composer-stage-slot .composer-scene-ingredients {
+    inset: 4% -2% 10%;
+  }
+
   .composer-scene-static-layout {
     grid-template-columns: minmax(0, 0.65fr) minmax(0, 2fr) minmax(0, 0.65fr);
   }
@@ -319,7 +507,10 @@
 @media (prefers-reduced-motion: reduce) {
   .composer-yogurt-fruit,
   .composer-stage-word,
-  .composer-scene--loading .composer-yogurt {
+  .composer-scene-product,
+  .composer-scene--loading .composer-scene-ingredients,
+  .composer-scene--loading[data-scene-mode='animated'] .composer-yogurt-art,
+  .composer-scene-ingredients > .composer-scene-ingredient > img {
     animation: none;
     transition: none;
   }

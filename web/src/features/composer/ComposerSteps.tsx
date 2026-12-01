@@ -10,10 +10,12 @@ import {
 import {
   Fragment,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
   type FormEvent,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import { IngredientImage } from '../recommendations/IngredientImage.tsx';
@@ -70,14 +72,54 @@ const MAX_FRUITS = 4;
 const MAX_TASTES_LENGTH = 200;
 const DISPLAY_NUMBER = new Intl.NumberFormat('fr-FR');
 
+function navigateChoices(
+  event: KeyboardEvent<HTMLDivElement>,
+  select: boolean,
+) {
+  const directions: Partial<Record<string, number>> = {
+    ArrowLeft: -1,
+    ArrowUp: -1,
+    ArrowRight: 1,
+    ArrowDown: 1,
+  };
+  const direction = directions[event.key];
+  if (direction === undefined) return;
+  const choices = [
+    ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+      ':scope > button:not(:disabled)',
+    ),
+  ];
+  const current = choices.findIndex((choice) => choice === event.target);
+  if (current < 0) return;
+  const next = choices[(current + direction + choices.length) % choices.length];
+  event.preventDefault();
+  next.focus();
+  if (select) next.click();
+}
+
+function showSelectionLimit(button: HTMLButtonElement) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  button.animate(
+    [
+      { translate: '0' },
+      { translate: '5px' },
+      { translate: '-5px' },
+      { translate: '0' },
+    ],
+    { duration: 300 },
+  );
+}
+
 function ChoiceRow({
   children,
   label,
   className = '',
+  keyboard,
 }: {
   children: ReactNode;
   label: string;
   className?: string;
+  keyboard?: 'move' | 'select';
 }) {
   const track = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ previous: false, next: false });
@@ -87,8 +129,8 @@ function ChoiceRow({
     if (!row) return;
     const rail = row;
     const update = () => {
-      const previous = row.scrollLeft > 2;
-      const next = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
+      const previous = row.scrollLeft > 4;
+      const next = row.scrollLeft + row.clientWidth < row.scrollWidth - 4;
       setEdges((current) =>
         current.previous === previous && current.next === next
           ? current
@@ -140,12 +182,21 @@ function ChoiceRow({
   }
 
   return (
-    <div className={`composer-choice-scroller ${className}`}>
+    <div
+      className={`composer-choice-scroller ${className}`}
+      data-prev={edges.previous || undefined}
+      data-next={edges.next || undefined}
+    >
       <div
         className="composer-choice-row"
         ref={track}
         role="group"
         aria-label={label}
+        onKeyDown={
+          keyboard
+            ? (event) => navigateChoices(event, keyboard === 'select')
+            : undefined
+        }
       >
         {children}
       </div>
@@ -217,7 +268,11 @@ function ChoiceCard({
   );
 }
 
-function ProductStep({ draft, onNext }: Omit<StepProps, 'onPatch'>) {
+type DelayedStepProps = {
+  draft: ComposerDraft;
+  onNext(patch: Patch, delay?: number): void;
+};
+function ProductStep({ draft, onNext }: DelayedStepProps) {
   const freeProduct = PRODUCTS.some(({ id }) => id === draft.product)
     ? ''
     : draft.product;
@@ -225,8 +280,8 @@ function ProductStep({ draft, onNext }: Omit<StepProps, 'onPatch'>) {
   const [error, setError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  function choose(product: string) {
-    onNext({ product, ...(product !== 'yaourt' ? { q2: null } : {}) });
+  function choose(product: string, delay?: number) {
+    onNext({ product, ...(product !== 'yaourt' ? { q2: null } : {}) }, delay);
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -235,12 +290,16 @@ function ProductStep({ draft, onNext }: Omit<StepProps, 'onPatch'>) {
       inputRef.current?.focus();
       return;
     }
-    choose(productFromText(input));
+    choose(productFromText(input), 900);
   }
 
   return (
     <>
-      <ChoiceRow label="Produits proposés" className="composer-products-row">
+      <ChoiceRow
+        label="Produits proposés"
+        className="composer-products-row"
+        keyboard="move"
+      >
         {PRODUCTS.map((product) => {
           const market = marketFor(product.id);
           const top = market.top
@@ -279,6 +338,7 @@ function ProductStep({ draft, onNext }: Omit<StepProps, 'onPatch'>) {
             setError(false);
           }}
           placeholder="un biscuit, une sauce…"
+          autoComplete="off"
           maxLength={100}
           aria-invalid={error}
           aria-describedby={error ? 'composer-product-error' : undefined}
@@ -417,7 +477,7 @@ function FruitChip({
   id: string;
   count?: number;
   selected: boolean;
-  onPick(): void;
+  onPick(button: HTMLButtonElement): void;
 }) {
   return (
     <button
@@ -425,7 +485,7 @@ function FruitChip({
       className="composer-fruit-chip"
       aria-pressed={selected}
       data-fruit-id={id}
-      onClick={onPick}
+      onClick={(event) => onPick(event.currentTarget)}
     >
       <IngredientImage
         ingredient={id}
@@ -465,6 +525,7 @@ function TasteGroup({
 function TasteStep({ draft, onNext, onPatch }: StepProps) {
   const [input, setInput] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [limit, setLimit] = useState('');
   const tasteInput = useRef<HTMLInputElement>(null);
   const tasteRows = useRef<HTMLDivElement>(null);
   const free = tasteTerms(draft.tastes);
@@ -510,18 +571,20 @@ function TasteStep({ draft, onNext, onPatch }: StepProps) {
     });
   }
 
-  function toggleFruit(id: string) {
+  function toggleFruit(id: string, button: HTMLButtonElement) {
     const selected = draft.fruits.includes(id);
     const fruits = selected
       ? draft.fruits.filter((fruit) => fruit !== id)
       : [...draft.fruits, id];
     const q1 = fruits.includes('mangue') ? draft.q1 : null;
     if (!selected && effectiveFruits(fruits, q1).length > MAX_FRUITS) {
-      setFeedback(
+      setLimit(
         `Vous pouvez choisir jusqu’à ${MAX_FRUITS} fruits. Retirez-en un pour ajouter ${fruitLabel(id).toLowerCase()}.`,
       );
+      showSelectionLimit(button);
       return;
     }
+    setLimit('');
     onPatch({ fruits, q1 });
     setFeedback(`${selected ? 'Retiré' : 'Ajouté'} : ${fruitLabel(id)}.`);
     focusFruit(id);
@@ -572,13 +635,16 @@ function TasteStep({ draft, onNext, onPatch }: StepProps) {
     if (added.length) onPatch({ fruits, tastes: tastes.join(', ') });
     if (!tooMany && !tooLong) setInput('');
     setFeedback(
-      [
-        added.length ? `Ajouté : ${added.join(', ')}.` : '',
-        tooMany ? `Vous pouvez choisir jusqu’à ${MAX_FRUITS} fruits.` : '',
-        tooLong ? 'La liste de goûts supplémentaires est trop longue.' : '',
-        !added.length && !tooMany && !tooLong
+      added.length
+        ? `Ajouté : ${added.join(', ')}.`
+        : !tooMany && !tooLong
           ? 'Ces goûts sont déjà dans votre sélection.'
           : '',
+    );
+    setLimit(
+      [
+        tooMany ? `Vous pouvez choisir jusqu’à ${MAX_FRUITS} fruits.` : '',
+        tooLong ? 'La liste de goûts supplémentaires est trop longue.' : '',
       ]
         .filter(Boolean)
         .join(' '),
@@ -598,7 +664,7 @@ function TasteStep({ draft, onNext, onPatch }: StepProps) {
                   id={id}
                   count={market.aromes[id]}
                   selected
-                  onPick={() => toggleFruit(id)}
+                  onPick={(button) => toggleFruit(id, button)}
                 />
               ))}
               {free.map((taste) => (
@@ -636,7 +702,7 @@ function TasteStep({ draft, onNext, onPatch }: StepProps) {
                     hinted.length ? market.aromes[id] : allMarket.aromes[id]
                   }
                   selected={false}
-                  onPick={() => toggleFruit(id)}
+                  onPick={(button) => toggleFruit(id, button)}
                 />
               ))}
             </TasteGroup>
@@ -652,44 +718,53 @@ function TasteStep({ draft, onNext, onPatch }: StepProps) {
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder="yuzu, vanille…"
+            autoComplete="off"
             maxLength={MAX_TASTES_LENGTH}
           />
           <button className="composer-secondary" type="submit">
             Ajouter
           </button>
         </form>
-        <button
-          type="button"
-          className="composer-primary"
-          disabled={!hasTaste}
-          aria-describedby={!hasTaste ? 'composer-taste-required' : undefined}
-          onClick={() => onNext()}
-        >
-          Continuer <ArrowRight size={18} aria-hidden />
-        </button>
+        <div className="composer-dock-actions">
+          <button
+            type="button"
+            className="composer-primary"
+            disabled={!hasTaste}
+            aria-describedby={!hasTaste ? 'composer-taste-required' : undefined}
+            onClick={() => onNext()}
+          >
+            Continuer <ArrowRight size={18} aria-hidden />
+          </button>
+          {!hasTaste ? (
+            <p className="composer-dock-hint" id="composer-taste-required">
+              Choisissez au moins un goût.
+            </p>
+          ) : null}
+        </div>
       </div>
-      {!hasTaste ? (
-        <p className="composer-dock-hint" id="composer-taste-required">
-          Choisissez au moins un goût.
-        </p>
-      ) : null}
       <p className="composer-catalog-attribution">{marketAttribution}</p>
-      <p
-        className={feedback ? 'composer-dock-hint' : 'sr-only'}
-        aria-live="polite"
-      >
+      <p className="sr-only" aria-live="polite">
         {feedback}
       </p>
+      {limit ? (
+        <p className="composer-dock-hint" role="status">
+          {limit}
+        </p>
+      ) : null}
     </>
   );
 }
 
-function NuanceStep({ draft, onNext }: Omit<StepProps, 'onPatch'>) {
+function NuanceStep({ draft, onNext }: DelayedStepProps) {
   const noPassionSlot =
     effectiveFruits(draft.fruits, 'exotique').length > MAX_FRUITS;
   return (
     <>
-      <ChoiceRow label="Nuances de la mangue" className="composer-profile-row">
+      <ChoiceRow
+        label="Nuances de la mangue"
+        className="composer-profile-row"
+        keyboard="move"
+      >
         {NUANCES.map((nuance) => (
           <ChoiceCard
             key={nuance.id}
@@ -712,7 +787,7 @@ function NuanceStep({ draft, onNext }: Omit<StepProps, 'onPatch'>) {
       <button
         className="composer-link"
         type="button"
-        onClick={() => onNext({ q1: 'nsp' })}
+        onClick={() => onNext({ q1: 'nsp' }, 0)}
       >
         Je ne sais pas
       </button>
@@ -730,6 +805,7 @@ function PrecisionsStep({ draft, onNext, onPatch }: StepProps) {
             <ChoiceRow
               label="Textures du yaourt"
               className="composer-textures-row"
+              keyboard="select"
             >
               {TEXTURES.map((texture) => (
                 <ChoiceCard
@@ -740,9 +816,7 @@ function PrecisionsStep({ draft, onNext, onPatch }: StepProps) {
                   color={texture.color}
                   type="profile"
                   selected={draft.q2 === texture.id}
-                  onPick={() =>
-                    onPatch({ q2: draft.q2 === texture.id ? null : texture.id })
-                  }
+                  onPick={() => onPatch({ q2: texture.id })}
                 />
               ))}
             </ChoiceRow>
@@ -750,16 +824,17 @@ function PrecisionsStep({ draft, onNext, onPatch }: StepProps) {
         ) : null}
         <fieldset>
           <legend>Et pour le sucre ?</legend>
-          <div className="composer-sugar-options">
+          <div
+            className="composer-sugar-options"
+            onKeyDown={(event) => navigateChoices(event, true)}
+          >
             {SUGARS.map((sugar) => (
               <button
                 className="composer-sugar-option"
                 type="button"
                 key={sugar.id}
                 aria-pressed={draft.sugar === sugar.id}
-                onClick={() =>
-                  onPatch({ sugar: draft.sugar === sugar.id ? null : sugar.id })
-                }
+                onClick={() => onPatch({ sugar: sugar.id })}
               >
                 <span className="composer-sugar-mark">
                   {draft.sugar === sugar.id ? (
@@ -791,6 +866,24 @@ function RecapStep({
   onPatch,
   onSubmit,
 }: Pick<ComposerStepsProps, 'draft' | 'error' | 'onPatch' | 'onSubmit'>) {
+  const description = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const field = description.current;
+    if (!field) return;
+    let active = true;
+    const fit = () => {
+      if (!active) return;
+      field.style.height = 'auto';
+      field.style.height = `${field.scrollHeight + 4}px`;
+    };
+    fit();
+    void document.fonts.ready.then(fit);
+    window.addEventListener('resize', fit);
+    return () => {
+      active = false;
+      window.removeEventListener('resize', fit);
+    };
+  }, [draft.desc]);
   const free = tasteTerms(draft.tastes);
   const nuance = NUANCES.find(({ id }) => id === draft.q1);
   const fruits = effectiveFruits(draft.fruits, draft.q1).map((id) =>
@@ -826,7 +919,7 @@ function RecapStep({
         {fields.map(({ label, text }) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{text || 'À préciser'}</dd>
+            <dd data-pending={!text || undefined}>{text || 'À préciser'}</dd>
           </div>
         ))}
       </dl>
@@ -836,6 +929,7 @@ function RecapStep({
         </label>
         <textarea
           id="composer-description"
+          ref={description}
           rows={2}
           maxLength={500}
           value={draft.desc}
@@ -843,8 +937,8 @@ function RecapStep({
           aria-describedby="composer-description-hint"
         />
         <p className="composer-dock-hint" id="composer-description-hint">
-          Vous pouvez ajouter une contrainte, par exemple sans colorant ou bio.
-          Pour modifier vos choix, utilisez Retour.
+          Ajoutez une contrainte, comme « sans colorant ». Modifiez vos choix
+          avec Retour.
         </p>
         {error ? (
           <p className="composer-dock-error" role="alert">
@@ -857,8 +951,11 @@ function RecapStep({
           Trouver mes arômes <ArrowRight size={18} aria-hidden />
         </button>
         <p className="composer-privacy-note">
-          <LockKeyhole size={17} aria-hidden /> Votre description sert à vous
-          proposer des arômes.
+          <LockKeyhole size={18} aria-hidden />
+          <span>
+            Votre description et vos choix servent à vous proposer des arômes
+            adaptés à votre projet.
+          </span>
         </p>
       </div>
     </form>
@@ -889,16 +986,23 @@ export function ComposerSteps({
     [step],
   );
 
-  function chooseAndAdvance(patch?: Patch) {
+  function chooseAndAdvance(patch: Patch, requestedDelay?: number) {
     cancelAdvance();
-    if (!patch) {
-      onNext();
+    if (requestedDelay === 0) {
+      onNext(patch);
       return;
     }
-    onPatch(patch);
+    const addsFruit =
+      effectiveFruits(
+        draft.fruits,
+        patch.q1 === undefined ? draft.q1 : patch.q1,
+      ).length > effectiveFruits(draft.fruits, draft.q1).length;
+    const addsProduct =
+      patch.product !== undefined && patch.product !== draft.product;
     const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? 0
-      : 680;
+      ? 150
+      : (requestedDelay ?? (addsFruit || addsProduct ? 1100 : 750));
+    onPatch(patch);
     advanceTimer.current = window.setTimeout(() => onNext(patch), delay);
   }
 
@@ -939,7 +1043,7 @@ export function ComposerSteps({
       aria-labelledby="composer-question"
     >
       <div className="composer-wrap composer-step-head">
-        <div className="composer-step-back">
+        <div className="composer-step-back" key={`back-${step}`}>
           {step !== 'produit' ? (
             <button
               type="button"
