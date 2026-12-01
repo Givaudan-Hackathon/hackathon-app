@@ -97,6 +97,19 @@ def test_fruit_rare_sans_erreur(client):
     r = _parcours(client, FRUIT_RARE)
     _format_q8(r)
     assert r["compris"]["aromes"][0] == "aronia"
+    assert r["sans_resultat"] is True  # aronia : aucune référence DEMO, création sur mesure
+
+
+def test_sans_resultat_strict_principal_sur_mesure(client):
+    # une association en rang 3 (« aronia + vanille ») a une référence, mais pas l'arôme principal
+    r = _parcours(client, {"product": "yaourt", "fruits": ["aronia"], "tastes": "bissap"})
+    _format_q8(r)
+    assert r["compris"]["aromes"] == ["aronia", "bissap"]
+    assert r["sans_resultat"] is True
+    goyave = _parcours(client, {"product": "une sauce", "fruits": ["goyave"]})
+    assert goyave["sans_resultat"] is True
+    # glace mangue : le principal a DEMO-025, même si l'étude de marché est limitée
+    assert _parcours(client, GLACE)["sans_resultat"] is False
 
 
 def test_produit_en_texte_libre_sans_erreur(client):
@@ -105,6 +118,7 @@ def test_produit_en_texte_libre_sans_erreur(client):
     assert r["compris"]["type_produit"] is None
     assert r["compris"]["aromes"] == ["goyave", "yuzu"]
     assert any("tout le catalogue" in m for m in r["remarques"])
+    assert r["sans_resultat"] is True  # goyave : création sur mesure
 
 
 def _valeurs(objet):

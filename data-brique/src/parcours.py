@@ -230,6 +230,12 @@ class Parcours:
         return {"compris": {"type_produit": projet["type"], "aromes": [principal] + aromes[1:],
                             "contraintes": projet["contraintes"]},
                 "nb_produits_etudies": int(marche.get("nb_produits_analyses") or 0),
-                "aromes": resultat, "sans_resultat": not any(a["references"] for a in resultat),
+                "aromes": resultat, "sans_resultat": self.sur_mesure(principal, application, labels),
                 "remarques": remarques}
+
+    def sur_mesure(self, principal: str, application: str | None, labels: list[str]) -> bool:
+        """Règle stricte de sans_resultat : l'arôme principal n'a aucune référence DEMO (création sur
+        mesure), même si une association des 3 arômes en a une (« aronia + vanille »). Une référence
+        qui existe sans le label demandé compte comme une référence."""
+        return principal in self.banque.chercher([principal], application, labels)["manquants"]
 

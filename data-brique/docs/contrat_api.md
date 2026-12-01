@@ -228,25 +228,25 @@ ignorés. **Ne jamais envoyer les coordonnées de Q12** (nom, e-mail, téléphon
 
 **Réponse `200`**
 
-| Champ                            | Type             | Description                                                                                                                   |
-| -------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `compris`                        | objet            | `type_produit` (null si texte libre), `aromes` (ordre du client), `contraintes`                                               |
-| `nb_produits_etudies`            | integer          | Produits du marché étudiés (au plus 50)                                                                                       |
-| `aromes`                         | liste (3)        | Toujours 3, triés par `rang`                                                                                                  |
-| `aromes[].id`                    | string           | Comme les `id` de pistes (`"mangue+coco"`)                                                                                    |
-| `aromes[].rang` / `proximite`    | integer / string | 1, 2, 3 → `"Très proche"`, `"Proche"`, `"Alternative"`                                                                        |
-| `aromes[].label`                 | string           | Ex. `"Mangue + coco"`                                                                                                         |
-| `aromes[].aromes`                | string[]         | Arômes de la piste, le principal en premier                                                                                   |
-| `aromes[].description`           | string           | Profils sensoriels des références DEMO, ou « création sur mesure »                                                            |
-| `aromes[].explication`           | string           | Justification tirée de l'étude de marché                                                                                      |
-| `aromes[].profil_sur_5`          | objet \| null    | `{ "Fruité", "Sucré", "Acidulé" }` de 1 à 5 : moyenne des profils **fictifs** des références trouvées ; `null` sans référence |
-| `aromes[].usage`                 | string           | Phrase construite à partir de la colonne `applications` des références                                                        |
-| `aromes[].references`            | string[]         | Codes DEMO fictifs                                                                                                            |
-| `aromes[].sans_reference`        | string[]         | Arômes sans référence : création sur mesure                                                                                   |
-| `aromes[].nb_produits_marche`    | integer          | Produits du marché étudié qui justifient la piste                                                                             |
-| `sans_resultat`                  | boolean          | `true` si aucun des 3 arômes n'a de référence DEMO → écran « pas d'arôme assez proche »                                       |
-| `remarques`                      | string[]         | Limites de l'étude (type approché, peu de produits, contrainte non appliquée…)                                                |
-| `version_modele` / `attribution` | string           | `v2.3.0-parcours` ; mention ODbL **à afficher**                                                                               |
+| Champ                            | Type             | Description                                                                                                                                            |
+| -------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `compris`                        | objet            | `type_produit` (null si texte libre), `aromes` (ordre du client), `contraintes`                                                                        |
+| `nb_produits_etudies`            | integer          | Produits du marché étudiés (au plus 50)                                                                                                                |
+| `aromes`                         | liste (3)        | Toujours 3, triés par `rang`                                                                                                                           |
+| `aromes[].id`                    | string           | Comme les `id` de pistes (`"mangue+coco"`)                                                                                                             |
+| `aromes[].rang` / `proximite`    | integer / string | 1, 2, 3 → `"Très proche"`, `"Proche"`, `"Alternative"`                                                                                                 |
+| `aromes[].label`                 | string           | Ex. `"Mangue + coco"`                                                                                                                                  |
+| `aromes[].aromes`                | string[]         | Arômes de la piste, le principal en premier                                                                                                            |
+| `aromes[].description`           | string           | Profils sensoriels des références DEMO, ou « création sur mesure »                                                                                     |
+| `aromes[].explication`           | string           | Justification tirée de l'étude de marché                                                                                                               |
+| `aromes[].profil_sur_5`          | objet \| null    | `{ "Fruité", "Sucré", "Acidulé" }` de 1 à 5 : moyenne des profils **fictifs** des références trouvées ; `null` sans référence                          |
+| `aromes[].usage`                 | string           | Phrase construite à partir de la colonne `applications` des références                                                                                 |
+| `aromes[].references`            | string[]         | Codes DEMO fictifs                                                                                                                                     |
+| `aromes[].sans_reference`        | string[]         | Arômes sans référence : création sur mesure                                                                                                            |
+| `aromes[].nb_produits_marche`    | integer          | Produits du marché étudié qui justifient la piste                                                                                                      |
+| `sans_resultat`                  | boolean          | `true` si l'**arôme principal** n'a aucune référence DEMO (création sur mesure), même si une association en a une → écran « pas d'arôme assez proche » |
+| `remarques`                      | string[]         | Limites de l'étude (type approché, peu de produits, contrainte non appliquée…)                                                                         |
+| `version_modele` / `attribution` | string           | `v2.3.0-parcours` ; mention ODbL **à afficher**                                                                                                        |
 
 **Exemple réel** (`exemple_reponses_demo` du Product, 01/12) :
 
@@ -329,6 +329,10 @@ ignorés. **Ne jamais envoyer les coordonnées de Q12** (nom, e-mail, téléphon
   cookie, cerise-cola, noix de pécan caramélisée, bissap, bouye, sésame grillé, chocolat épicé,
   piment fumé). Envoyée en `tastes` comme seul goût, une de ces notes devient un arôme principal
   sans produit de marché ni référence (création sur mesure).
+- **Marque citée dans les goûts : différence avec `/conversation`.** `/parcours` garde le goût
+  générique reconnu dans le nom (« Coca-Cola » → arôme « cola ») et ne renvoie jamais la marque.
+  `/conversation` masque la marque entière et ne retient donc aucun arôme (il relance le client).
+  Un nom de marque sans goût reconnu est ignoré par `/parcours` (une remarque le signale).
 - **Biais citron / limonade** : le motif « citron » reconnaît aussi « lemonade » (environ 280
   limonades comptées comme citron dans le catalogue) ; les comptages citron sont surestimés.
 - **Glaces** : 45 produits seulement dans le catalogue ; l'étude est limitée (remarque renvoyée).

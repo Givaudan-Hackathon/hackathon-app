@@ -460,8 +460,9 @@ class ReponseParcours(BaseModel):
     compris: CompriParcours
     nb_produits_etudies: int = Field(description="Produits du marché étudiés (au plus 50).")
     aromes: list[AromeParcours] = Field(min_length=3, max_length=3, description="Toujours 3 arômes.")
-    sans_resultat: bool = Field(description="true si aucun des 3 arômes n'a de référence DEMO "
-                                            "(écran « pas d'arôme assez proche »).")
+    sans_resultat: bool = Field(description="true si l'arôme principal n'a aucune référence DEMO "
+                                            "(création sur mesure), même si une association en a "
+                                            "une : écran « pas d'arôme assez proche ».")
     remarques: list[str] = Field(description="Limites de l'étude à afficher ou journaliser.")
     version_modele: str
     attribution: str
