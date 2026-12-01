@@ -1,0 +1,501 @@
+.composer {
+  --composer-ink: #1e1a15;
+  --composer-muted: #5b5348;
+  --composer-surface: #fff;
+  --composer-panel: #f4f1eb;
+  --composer-border: #e6dfd4;
+  --composer-accent: #bb390b;
+  --composer-accent-hover: #9c2c06;
+  --composer-on-accent: #fff;
+  --composer-scene: #f5d490;
+  --composer-background: #fdf8f0;
+  --composer-display: 'Outfit Variable', 'Segoe UI', sans-serif;
+  --composer-body: 'Figtree Variable', 'Segoe UI', sans-serif;
+
+  min-height: 100svh;
+  background: var(--composer-background);
+  color: var(--composer-ink);
+  font-family: var(--composer-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.composer:is(
+  [data-screen='produit'],
+  [data-screen='envie'],
+  [data-screen='gout'],
+  [data-screen='nuance'],
+  [data-screen='precisions'],
+  [data-screen='recap'],
+  [data-screen='chargement']
+) {
+  background: var(--composer-scene);
+}
+.composer[data-screen='envie'] {
+  --composer-scene: #eec160;
+}
+.composer[data-screen='accueil'] {
+  background: #ed792b;
+}
+.composer :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.composer [tabindex='-1']:focus {
+  outline: none;
+}
+.composer-wrap {
+  width: min(100% - clamp(32px, 5vw, 72px), 1450px);
+  margin-inline: auto;
+}
+.composer-title {
+  color: var(--composer-ink);
+  font: 650 clamp(2rem, 5vw, 4.2rem) / 1.01 var(--composer-display);
+  letter-spacing: -0.035em;
+}
+.composer-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--composer-background) 90%, transparent);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--composer-ink) 12%, transparent);
+  backdrop-filter: blur(14px);
+}
+.composer[data-screen='accueil'] .composer-header {
+  position: fixed;
+  inset-inline: 0;
+  background: color-mix(in srgb, #f8a560 78%, transparent);
+}
+.composer-header-inner {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(14px, 3vw, 42px);
+}
+.composer-brand {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--composer-ink);
+  font: 640 clamp(1.35rem, 2.4vw, 2rem) / 1 var(--composer-display);
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.composer-brand > span {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: #da4d1f;
+}
+.composer-skip {
+  z-index: 30;
+  position: fixed;
+  inset: 12px auto auto 12px;
+  padding: 9px 14px;
+  background: var(--composer-surface);
+  color: var(--composer-ink);
+  border-radius: 8px;
+  transform: translateY(-160%);
+}
+.composer-skip:focus {
+  transform: translateY(0);
+}
+.composer-progress {
+  flex: 0 1 660px;
+}
+.composer-progress ol {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  list-style: none;
+}
+.composer-progress li {
+  min-width: 0;
+  color: var(--composer-muted);
+}
+.composer-progress li[aria-current] {
+  color: var(--composer-ink);
+  font-weight: 700;
+}
+.composer-progress li > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 24px;
+  font-size: 13px;
+  line-height: 1.1;
+}
+.composer-progress small {
+  min-width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 10px;
+  flex: none;
+}
+.composer-progress li i {
+  display: block;
+  height: 3px;
+  margin-top: 5px;
+  border-radius: 4px;
+  background: var(--composer-border);
+}
+.composer-progress li:is([aria-current], [data-done='true']) i {
+  background: var(--composer-accent);
+}
+.composer-primary,
+.composer-secondary,
+.composer-back,
+.composer-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  font: 620 1rem / 1.2 var(--composer-display);
+}
+.composer-primary,
+.composer-secondary {
+  min-height: 48px;
+  padding: 11px 22px;
+  border-radius: 99px;
+  transition: background-color 160ms ease;
+}
+.composer-primary {
+  background: var(--composer-accent);
+  color: var(--composer-on-accent);
+}
+.composer-primary:hover {
+  background: var(--composer-accent-hover);
+}
+.composer-secondary {
+  background: var(--composer-surface);
+  color: var(--composer-ink);
+  border: 1px solid var(--composer-border);
+}
+.composer-secondary:hover {
+  background: var(--composer-panel);
+}
+.composer-primary:focus-visible {
+  outline-color: var(--composer-ink);
+}
+.composer :is(.composer-primary, .composer-secondary):disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.composer-link,
+.composer-back {
+  color: inherit;
+  min-height: 44px;
+  background: none;
+  text-align: left;
+}
+.composer-link {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.composer-back {
+  justify-content: flex-start;
+}
+.composer-loading {
+  min-height: calc(100svh - 68px);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 26px;
+  padding-block: 36px;
+  text-align: center;
+}
+.composer-loading .composer-title {
+  max-width: 19ch;
+}
+.composer-loading > :nth-child(2) {
+  width: 100%;
+}
+
+.composer-home {
+  min-height: 500svh;
+  background: #ed792b;
+  color: #1e1a15;
+}
+.composer-home-sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+  isolation: isolate;
+}
+.composer-home-sticky .composer-home-visual {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.composer-home-copy {
+  position: absolute;
+  top: 50%;
+  left: clamp(18px, 4.5vw, 82px);
+  transform: translateY(-40%);
+  width: clamp(290px, 34vw, 600px);
+}
+.composer-home-chapter {
+  display: none;
+}
+.composer-home-chapter[data-active='true'] {
+  display: block;
+  animation: composer-chapter-in 220ms ease-out both;
+}
+@keyframes composer-chapter-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.composer-home-kicker {
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.composer-home-chapter :is(h1, h2) {
+  margin-bottom: 14px;
+  font: 650 clamp(2.4rem, 4.2vw, 5.2rem) / 0.97 var(--composer-display);
+  letter-spacing: -0.042em;
+  text-wrap: balance;
+}
+.composer-home-text {
+  max-width: 36ch;
+  font-size: clamp(1rem, 1.35vw, 1.3rem);
+  line-height: 1.45;
+}
+.composer-home-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 20px;
+}
+.composer-home-scroll {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 0.9rem;
+  font-weight: 620;
+}
+.composer-home-recipe {
+  position: absolute;
+  right: clamp(22px, 4.5vw, 82px);
+  bottom: clamp(24px, 9vh, 105px);
+  width: clamp(180px, 19vw, 295px);
+  padding: 16px 18px 12px;
+  border-radius: 23px;
+  border: 1px solid #fff9;
+  background: #fff8;
+  backdrop-filter: blur(14px);
+}
+.composer-home-recipe h2 {
+  margin-bottom: 8px;
+  font: 640 1.12rem/1.1 var(--composer-display);
+}
+.composer-home-recipe h2 > span {
+  font: 620 0.7rem/1 var(--composer-body);
+  margin-left: 4px;
+}
+.composer-home-recipe ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.composer-home-recipe li {
+  padding-block: 6px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.composer-home-recipe li + li {
+  border-top: 1px solid #1e1a151e;
+}
+.composer-home-recipe li[data-ready='false'] {
+  opacity: 0.72;
+}
+.composer-home-recipe li[data-ready='false'] svg {
+  visibility: hidden;
+}
+.composer-home-recipe li small,
+.composer-home-recipe li strong {
+  display: block;
+  line-height: 1.22;
+}
+.composer-home-recipe li small {
+  font-size: 0.72rem;
+}
+.composer-home-check {
+  inline-size: 24px;
+  block-size: 24px;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #1e1a15a6;
+}
+.composer-home-recipe progress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 8px;
+  accent-color: #1e1a15;
+}
+
+@media (prefers-color-scheme: dark) {
+  .composer {
+    --composer-ink: #f7f1e8;
+    --composer-muted: #d3c7b9;
+    --composer-surface: #1f1a15;
+    --composer-panel: #29221b;
+    --composer-border: #514638;
+    --composer-accent: #ff9167;
+    --composer-accent-hover: #ffab8b;
+    --composer-on-accent: #20120d;
+    --composer-background: #241a10;
+    --composer-scene: #342516;
+    color-scheme: dark;
+  }
+  .composer[data-screen='accueil'] .composer-header {
+    color-scheme: light;
+  }
+  .composer[data-screen='accueil'] .composer-brand {
+    color: #1e1a15;
+  }
+  .composer[data-screen='envie'] {
+    --composer-scene: #352716;
+  }
+}
+@media (max-width: 700px) {
+  .composer-header-inner {
+    min-height: 61px;
+    align-items: center;
+  }
+  .composer-progress li > span {
+    display: none;
+  }
+  .composer-progress li[aria-current] > span {
+    display: flex;
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    min-height: auto;
+    font-size: 11px;
+  }
+  .composer-progress li[aria-current] small {
+    display: none;
+  }
+  .composer-progress ol {
+    margin-top: 23px;
+    gap: 4px;
+  }
+  .composer-home-sticky .composer-home-visual {
+    height: 56%;
+  }
+  .composer-home-copy {
+    top: 54%;
+    left: 16px;
+    right: 16px;
+    width: auto;
+    transform: none;
+  }
+  .composer-home-chapter :is(h1, h2) {
+    font-size: clamp(1.75rem, 7.3vw, 3.2rem);
+    margin-bottom: 9px;
+  }
+  .composer-home-kicker {
+    margin-bottom: 6px;
+  }
+  .composer-home-actions {
+    margin-top: 8px;
+  }
+  .composer-home-recipe {
+    bottom: 12px;
+    left: 16px;
+    right: 16px;
+    border: 0;
+    border-radius: 0;
+    width: auto;
+    background: none;
+    padding: 0;
+    backdrop-filter: none;
+  }
+  .composer-home-recipe ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .composer-home-recipe li,
+  .composer-home-recipe li + li {
+    padding: 3px 9px 3px 3px;
+    border: 0;
+    border-radius: 99px;
+    background: #fffc;
+    gap: 4px;
+    font-size: 0.72rem;
+  }
+  .composer-home-check {
+    height: 18px;
+    width: 18px;
+  }
+  .composer-home-check svg {
+    width: 12px;
+  }
+  .composer-home-recipe h2,
+  .composer-home-recipe small,
+  .composer-home-recipe progress {
+    display: none;
+  }
+}
+@media (max-width: 700px) and (max-height: 690px) {
+  .composer-home-sticky .composer-home-visual {
+    height: 43%;
+  }
+  .composer-home-copy {
+    top: 44%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-home {
+    min-height: 0;
+  }
+  .composer-home-sticky {
+    height: auto;
+    position: relative;
+  }
+  .composer-home-sticky .composer-home-visual {
+    position: relative;
+    height: min(54vh, 48vw);
+  }
+  .composer-home-copy,
+  .composer-home-recipe {
+    position: relative;
+    inset: auto;
+    width: min(100% - 32px, 1000px);
+    margin: 24px auto;
+    transform: none;
+  }
+  .composer-home-chapter,
+  .composer-home-chapter[data-active='true'] {
+    display: block;
+    margin-bottom: 24px;
+    animation: none;
+  }
+  .composer-home-scroll,
+  .composer-home-recipe progress {
+    display: none;
+  }
+}

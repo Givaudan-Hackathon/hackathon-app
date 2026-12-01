@@ -1,0 +1,522 @@
+.composer-outcome {
+  --outcome-line: color-mix(in srgb, var(--composer-ink) 24%, transparent);
+  --outcome-muted: color-mix(
+    in srgb,
+    var(--composer-ink) 78%,
+    var(--composer-surface)
+  );
+  padding-block: 34px 72px;
+}
+.composer-outcome-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 30px;
+}
+.composer-outcome-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--outcome-muted);
+  font-size: 15px;
+  font-weight: 650;
+}
+.composer-outcome-progress > span {
+  width: 58px;
+  height: 6px;
+  border-radius: 12px;
+  background: linear-gradient(
+    90deg,
+    var(--composer-ink) 47%,
+    transparent 47% 54%,
+    var(--outcome-line) 54%
+  );
+}
+.composer-outcome-progress > span[data-part='2'] {
+  background: linear-gradient(
+    90deg,
+    var(--composer-ink) 47%,
+    transparent 47% 54%,
+    var(--composer-ink) 54%
+  );
+}
+.composer-outcome-lead {
+  margin-top: 12px;
+  max-width: 62ch;
+  font-size: clamp(17px, 2vw, 21px);
+  color: var(--outcome-muted);
+}
+.composer-outcome-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.composer-outcome-note {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--outcome-muted);
+}
+.composer-outcome-error {
+  color: var(--composer-danger, #b83327);
+  font-weight: 650;
+}
+.composer-outcome-narrow {
+  max-width: 760px;
+}
+.composer-recommendation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 0;
+  padding: 0;
+  margin: 30px 0 0;
+  min-width: 0;
+  gap: 22px;
+}
+.composer-recommendation {
+  border-radius: 28px;
+  border: 1.5px solid var(--outcome-line);
+  background: var(--composer-surface);
+  min-width: 0;
+  position: relative;
+  overflow: clip;
+  transition:
+    box-shadow 0.22s ease,
+    transform 0.22s ease;
+}
+.composer-recommendation:hover {
+  transform: translateY(-4px);
+}
+.composer-recommendation:has(> input:checked) {
+  box-shadow: 0 0 0 2px var(--composer-ink);
+}
+.composer-recommendation:has(> input:focus-visible) {
+  outline: 2px solid var(--composer-focus, #bd4018);
+  outline-offset: 5px;
+}
+.composer-recommendation > input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.composer-recommendation-visual {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: #f2e0bf;
+}
+.composer-recommendation-images {
+  height: 100%;
+  display: flex;
+  justify-content: center;
+}
+.composer-recommendation-images > * {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.composer-recommendation-images > .ingredient-fallback {
+  display: grid;
+  place-items: center;
+  color: #764d2a;
+}
+.composer-recommendation-images > .ingredient-fallback span {
+  font-size: 44px;
+}
+.composer-recommendation-badges {
+  position: absolute;
+  inset: 14px 14px auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.composer-recommendation-badges > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  border-radius: 999px;
+  background: #fef9f0;
+  color: #241a13;
+  padding: 5px 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.composer-recommendation:has(> input:checked)
+  .composer-recommendation-badges
+  > span:last-child {
+  background: #241a13;
+  color: #fef9f0;
+}
+.composer-recommendation-content {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 20px 22px 24px;
+  overflow-wrap: anywhere;
+}
+.composer-recommendation-content h2,
+.composer-request-heading h2 {
+  font-family: var(--composer-display, inherit);
+  font-size: clamp(21px, 3vw, 28px);
+  line-height: 1.1;
+  font-weight: 760;
+  letter-spacing: -0.025em;
+}
+.composer-recommendation-profile,
+.composer-recommendation-use {
+  color: var(--outcome-muted);
+  font-size: 15px;
+}
+.composer-recommendation-profile > p {
+  margin-bottom: 8px;
+  font-weight: 650;
+}
+.composer-recommendation-score {
+  display: grid;
+  grid-template-columns: 58px 1fr 30px;
+  gap: 10px;
+  align-items: center;
+}
+.composer-recommendation-score > span:last-child {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.composer-recommendation-meter {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  height: 8px;
+}
+.composer-recommendation-meter i {
+  border-radius: 4px;
+  background: var(--outcome-line);
+}
+.composer-recommendation-meter i[data-on='true'] {
+  background: var(--composer-ink);
+}
+.composer-recommendation-use {
+  border-top: 1px solid var(--outcome-line);
+  padding-top: 12px;
+}
+.composer-understood {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 26px;
+}
+.composer-understood > p {
+  color: var(--outcome-muted);
+  margin-right: 4px;
+}
+.composer-understood > button {
+  min-height: 40px;
+  padding: 5px 12px;
+  background: var(--composer-surface);
+  border: 1px solid var(--outcome-line);
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.composer-understood > button:hover {
+  border-color: var(--composer-ink);
+}
+.composer-outcome-attribution {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--outcome-muted);
+}
+.composer-outcome-attribution summary {
+  width: fit-content;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.composer-outcome-attribution ul {
+  list-style: disc;
+  padding-inline-start: 22px;
+}
+.composer-choose-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.composer-choice-prompt {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--composer-surface);
+  border: 1px solid var(--outcome-line);
+  border-radius: 12px;
+  padding: 9px 13px;
+  font-size: 15px;
+}
+.composer-outcome-form {
+  display: grid;
+  gap: 24px;
+}
+.composer-outcome-field {
+  display: grid;
+  gap: 7px;
+}
+.composer-outcome-field label {
+  font-weight: 700;
+}
+.composer-outcome-field small {
+  color: var(--outcome-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.composer-outcome-field :is(input, textarea) {
+  width: 100%;
+  padding: 13px 15px;
+  border: 1.5px solid var(--outcome-line);
+  border-radius: 12px;
+  background: var(--composer-surface);
+  color: var(--composer-ink);
+  font-size: 16px;
+}
+.composer-outcome-field textarea {
+  min-height: 122px;
+  resize: vertical;
+}
+.composer-outcome-field [aria-invalid='true'] {
+  border-color: var(--composer-danger, #b83327);
+}
+.composer-outcome-empty,
+.composer-project-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
+  gap: clamp(24px, 5vw, 56px);
+  align-items: center;
+}
+.composer-outcome-empty {
+  padding-top: clamp(38px, 8vw, 100px);
+}
+.composer-outcome-empty :is(.composer-outcome-actions, .composer-outcome-note) {
+  margin-top: 16px;
+}
+.composer-empty-visual {
+  border-radius: 50%;
+  min-width: 0;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #f2e0bf;
+}
+.composer-project-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 27%);
+  align-items: start;
+}
+.composer-project-visual {
+  min-width: 0;
+  border-radius: 28px;
+  overflow: clip;
+}
+.composer-project-fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+.composer-project-fieldset legend {
+  margin-bottom: 10px;
+  font-family: var(--composer-display, inherit);
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 700;
+}
+.composer-project-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.composer-project-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--outcome-line);
+  border-radius: 16px;
+  color: var(--composer-ink);
+  background: var(--composer-surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+.composer-project-option:hover {
+  border-color: var(--composer-ink);
+}
+.composer-project-option > input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+}
+.composer-project-option:has(input:checked) {
+  border-color: var(--composer-ink);
+  background: var(--composer-ink);
+  color: var(--composer-surface);
+}
+.composer-project-option:has(input:focus-visible) {
+  outline: 2px solid var(--composer-focus, #bd4018);
+  outline-offset: 3px;
+}
+.composer-project-tick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.composer-project-tick > svg {
+  visibility: hidden;
+}
+.composer-project-option:has(input:checked) .composer-project-tick > svg {
+  visibility: visible;
+}
+.composer-request-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 45%) minmax(0, 1fr);
+  gap: clamp(28px, 6vw, 64px);
+  align-items: start;
+  margin-top: 24px;
+}
+.composer-request-summary,
+.composer-done-summary {
+  border: 1.5px solid var(--outcome-line);
+  border-radius: 28px;
+  overflow: clip;
+  background: var(--composer-surface);
+}
+.composer-request-heading {
+  padding: 18px 22px 8px;
+}
+.composer-request-heading > p,
+.composer-done-summary > p {
+  margin-top: 2px;
+  color: var(--outcome-muted);
+}
+.composer-request-composition {
+  padding: 8px 18px 16px;
+}
+.composer-request-details {
+  border-top: 1px solid var(--outcome-line);
+  padding: 16px 22px 20px;
+}
+.composer-request-details > ul {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.composer-request-next {
+  margin-top: 24px;
+}
+.composer-request-next > h2 {
+  font-weight: 700;
+  font-size: 18px;
+}
+.composer-request-next ol {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+  color: var(--outcome-muted);
+  list-style: decimal;
+  padding-inline-start: 22px;
+}
+.composer-contact-form {
+  gap: 17px;
+}
+.composer-contact-form .composer-primary {
+  justify-self: start;
+}
+.composer-outcome-done {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 20px;
+}
+.composer-outcome-done .composer-outcome-lead {
+  margin-top: 0;
+}
+.composer-done-visual {
+  position: relative;
+  width: min(390px, 94%);
+}
+.composer-done-check {
+  position: absolute;
+  right: -9px;
+  bottom: -9px;
+  width: 65px;
+  height: 65px;
+  border: 4px solid var(--composer-surface);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #20150d;
+  background: #ff8248;
+}
+.composer-done-summary {
+  width: min(430px, 100%);
+  padding: 15px 20px;
+}
+.composer-done-summary > strong {
+  font-size: 21px;
+}
+@media (max-width: 820px) {
+  .composer-recommendation-grid,
+  .composer-outcome-empty,
+  .composer-project-layout,
+  .composer-request-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .composer-recommendation-grid {
+    max-width: 560px;
+  }
+  .composer-empty-visual {
+    grid-row: 1;
+    width: min(230px, 72%);
+  }
+  .composer-project-visual {
+    grid-row: 1;
+    max-width: 400px;
+  }
+}
+@media (max-width: 520px) {
+  .composer-outcome {
+    padding-top: 22px;
+  }
+  .composer-outcome-top {
+    margin-bottom: 20px;
+  }
+  .composer-project-option {
+    flex-grow: 1;
+  }
+  .composer-outcome-actions > .composer-primary {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-recommendation {
+    transition: none;
+  }
+  .composer-recommendation:hover {
+    transform: none;
+  }
+}

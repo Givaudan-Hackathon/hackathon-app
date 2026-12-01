@@ -1,0 +1,802 @@
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, Check, Info, Pencil } from 'lucide-react';
+import type { ParcoursResponse } from '../../../../api/src/contracts/parcours.ts';
+import { contactSchema } from '../../services/request-service.ts';
+import {
+  IngredientImage,
+  resolveIngredient,
+} from '../recommendations/IngredientImage.tsx';
+import { envieLabel, fruitLabel, productLabel } from './catalog.ts';
+import type {
+  ComposerDraft,
+  ComposerProject,
+  ComposerStep,
+  OutcomeStep,
+} from './composer-types.ts';
+import './composer-outcome.css';
+
+type Recommendation = ParcoursResponse['aromes'][number];
+
+const projectQuestions = [
+  {
+    key: 'stage',
+    title: 'Où en êtes-vous ?',
+    options: [
+      ['test', 'Je teste une recette', 'Je teste une recette'],
+      ['lancement', 'Je prépare un lancement', 'Je prépare un lancement'],
+      ['production', 'Je produis déjà', 'Je produis déjà'],
+    ],
+  },
+  {
+    key: 'volume',
+    title: 'Quelle quantité de produit fini prévoyez-vous par mois ?',
+    options: [
+      [
+        'moins500',
+        'Moins de 500 kg',
+        'Moins de 500 kg de produit fini par mois',
+      ],
+      ['500a5t', '500 kg à 5 t', '500 kg à 5 t de produit fini par mois'],
+      ['plus5t', 'Plus de 5 t', 'Plus de 5 t de produit fini par mois'],
+      [
+        'nsp',
+        'Je ne sais pas encore',
+        'Quantité par mois : je ne sais pas encore',
+      ],
+    ],
+  },
+  {
+    key: 'budget',
+    title: 'Quel budget prévoyez-vous pour l’arôme, par mois ?',
+    options: [
+      ['moins200', 'Moins de 200 €', 'Budget arôme : moins de 200 € par mois'],
+      ['200a300', '200 à 300 €', 'Budget arôme : 200 à 300 € par mois'],
+      ['300a400', '300 à 400 €', 'Budget arôme : 300 à 400 € par mois'],
+      ['400a500', '400 à 500 €', 'Budget arôme : 400 à 500 € par mois'],
+      ['500a1000', '500 à 1 000 €', 'Budget arôme : 500 à 1 000 € par mois'],
+      [
+        'plus1000',
+        'Plus de 1 000 €',
+        'Budget arôme : plus de 1 000 € par mois',
+      ],
+      ['nsp', 'Je ne sais pas encore', 'Budget arôme : je ne sais pas encore'],
+    ],
+  },
+] as const;
+
+const contactFields = [
+  {
+    key: 'name',
+    label: 'Prénom et nom',
+    autoComplete: 'name',
+    type: 'text',
+    maxLength: 120,
+    required: true,
+  },
+  {
+    key: 'company',
+    label: 'Société',
+    autoComplete: 'organization',
+    type: 'text',
+    maxLength: 160,
+    required: true,
+  },
+  {
+    key: 'email',
+    label: 'E-mail',
+    autoComplete: 'email',
+    type: 'email',
+    maxLength: 254,
+    required: true,
+  },
+  {
+    key: 'phone',
+    label: 'Téléphone',
+    autoComplete: 'tel',
+    type: 'tel',
+    maxLength: 30,
+    required: false,
+  },
+] as const;
+
+const exampleContact = {
+  name: 'Camille Martin',
+  company: 'Les Desserts d’Avoine',
+  email: 'camille.martin@example.com',
+  phone: '06 39 98 12 34',
+};
+
+const demoContactSchema = contactSchema.pick({
+  name: true,
+  company: true,
+  email: true,
+  phone: true,
+});
+const frenchList = new Intl.ListFormat('fr');
+const scoreLabels = ['Fruité', 'Sucré', 'Acidulé'] as const;
+
+function recommendationTitle(response: ParcoursResponse, product: string) {
+  const notes = frenchList.format(
+    response.compris.aromes.map((arome) =>
+      fruitLabel(arome).toLocaleLowerCase('fr'),
+    ),
+  );
+  return `Voici ${response.aromes.length} arômes pour votre ${product}${notes ? `, saveur ${notes}` : ''}`;
+}
+
+function RecommendationCard({
+  recommendation,
+  selected,
+  onSelect,
+}: {
+  recommendation: Recommendation;
+  selected: boolean;
+  onSelect(): void;
+}) {
+  const id = useId();
+  const visuals = recommendation.aromes
+    .slice(0, 2)
+    .map((arome) => resolveIngredient(arome, []))
+    .filter((ingredient): ingredient is string => ingredient !== null);
+
+  return (
+    <article className="composer-recommendation">
+      <input
+        type="radio"
+        name="composer-arome"
+        value={recommendation.id}
+        checked={selected}
+        onChange={onSelect}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-content`}
+      />
+      <div className="composer-recommendation-visual">
+        <div className="composer-recommendation-images" aria-hidden="true">
+          {(visuals.length ? visuals : [null]).map((ingredient) => (
+            <IngredientImage
+              key={ingredient ?? 'fallback'}
+              ingredient={ingredient}
+              decorative
+            />
+          ))}
+        </div>
+        <div className="composer-recommendation-badges">
+          <span>{recommendation.proximite}</span>
+          {selected && (
+            <span>
+              <Check size={16} aria-hidden="true" /> Sélectionné
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="composer-recommendation-content" id={`${id}-content`}>
+        <h2 id={`${id}-label`}>{recommendation.label}</h2>
+        <p>{recommendation.description}</p>
+        {recommendation.profil_sur_5 && (
+          <div className="composer-recommendation-profile">
+            <p>Profil sensoriel indicatif · valeurs fictives</p>
+            {scoreLabels.map((label) => {
+              const score = recommendation.profil_sur_5?.[label] ?? 0;
+              return (
+                <div className="composer-recommendation-score" key={label}>
+                  <span>{label}</span>
+                  <span
+                    className="composer-recommendation-meter"
+                    aria-hidden="true"
+                  >
+                    {[1, 2, 3, 4, 5].map((level) => (
+                      <i key={level} data-on={level <= score} />
+                    ))}
+                  </span>
+                  <span aria-label={`${score} sur 5`}>{score}/5</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <p>{recommendation.explication}</p>
+        <p className="composer-recommendation-use">{recommendation.usage}</p>
+      </div>
+    </article>
+  );
+}
+
+function OutcomeTop({
+  onBack,
+  label = 'Retour',
+  part,
+}: {
+  onBack(): void;
+  label?: string;
+  part?: 1 | 2;
+}) {
+  return (
+    <div className="composer-outcome-top">
+      <button type="button" className="composer-back" onClick={onBack}>
+        <ArrowLeft size={18} aria-hidden="true" /> {label}
+      </button>
+      {part && (
+        <span className="composer-outcome-progress">
+          Partie {part} sur 2 ·{' '}
+          {part === 1 ? 'votre projet' : 'vos coordonnées'}
+          <span aria-hidden="true" data-part={part} />
+        </span>
+      )}
+    </div>
+  );
+}
+
+type ComposerOutcomeProps = {
+  step: OutcomeStep;
+  draft: ComposerDraft;
+  response: ParcoursResponse | null;
+  selectedId: string | null;
+  projectChoices: ComposerProject;
+  onProjectChoice(key: keyof ComposerProject, value: string): void;
+  onSelect(id: string): void;
+  expert: boolean;
+  onExpert(): void;
+  onNavigate(step: ComposerStep): void;
+  onAdjust(description: string): void;
+  onRestart(): void;
+  composition: ReactNode;
+  error: string | null;
+};
+
+export function ComposerOutcome({
+  step,
+  draft,
+  response,
+  selectedId,
+  projectChoices,
+  onProjectChoice,
+  onSelect,
+  expert,
+  onExpert,
+  onNavigate,
+  onAdjust,
+  onRestart,
+  composition,
+  error,
+}: ComposerOutcomeProps) {
+  const formId = useId();
+  const [contact, setContact] = useState(exampleContact);
+  const [contactSubmitted, setContactSubmitted] = useState(false);
+  const [adjustment, setAdjustment] = useState('');
+  const selected = response?.aromes.find((arome) => arome.id === selectedId);
+  const product = productLabel(
+    draft.product || response?.compris.type_produit || 'produit',
+  ).toLocaleLowerCase('fr');
+  const contactResult = contactSubmitted
+    ? demoContactSchema.safeParse(contact)
+    : null;
+  const contactIssues =
+    contactResult && !contactResult.success ? contactResult.error.issues : [];
+  const allowedExtra = Math.max(
+    0,
+    500 - draft.desc.trim().length - Number(Boolean(draft.desc.trim())),
+  );
+  const projectSummary = projectQuestions.flatMap(({ key, options }) => {
+    const option = options.find(([value]) => value === projectChoices[key]);
+    return option ? [option[2]] : [];
+  });
+
+  function submitContact(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setContactSubmitted(true);
+    const result = demoContactSchema.safeParse(contact);
+    if (!result.success) {
+      const field = String(result.error.issues[0]?.path[0]);
+      const input = event.currentTarget.elements.namedItem(field);
+      if (input instanceof HTMLInputElement) input.focus();
+      return;
+    }
+    onNavigate('confirmation');
+  }
+
+  const title = expert
+    ? 'Échange avec un expert'
+    : (selected?.label ?? 'Votre composition');
+  const subtitle = `Pour votre ${product}`;
+
+  if (step === 'choisir' && response && !response.sans_resultat) {
+    const edits: { label: string; step: ComposerStep }[] = [
+      {
+        label: productLabel(
+          draft.product || response.compris.type_produit || 'produit',
+        ),
+        step: 'produit',
+      },
+      {
+        label: frenchList.format(response.compris.aromes.map(fruitLabel)),
+        step: 'gout',
+      },
+      ...(draft.q1 && draft.q1 !== 'nsp'
+        ? [
+            {
+              label: {
+                mure: 'Bien mûre et juteuse',
+                acidulee: 'Vive et acidulée',
+                exotique: 'Nuance exotique',
+              }[draft.q1],
+              step: 'nuance' as const,
+            },
+          ]
+        : []),
+      {
+        label: draft.sugar
+          ? {
+              classique: 'Sucré comme d’habitude',
+              peu: 'Peu sucré',
+              sans: 'Sans sucre ajouté',
+            }[draft.sugar]
+          : 'Sucre à préciser',
+        step: 'precisions',
+      },
+      ...(draft.q2
+        ? [
+            {
+              label: draft.q2 === 'onctueux' ? 'Onctueux' : 'Ferme',
+              step: 'precisions' as const,
+            },
+          ]
+        : []),
+      ...(draft.envie
+        ? [{ label: envieLabel(draft.envie), step: 'envie' as const }]
+        : []),
+    ];
+
+    return (
+      <section
+        className="composer-wrap composer-outcome"
+        aria-labelledby="composer-outcome-title"
+      >
+        <OutcomeTop onBack={() => onNavigate('recap')} />
+        <h1
+          className="composer-title"
+          id="composer-outcome-title"
+          tabIndex={-1}
+        >
+          {recommendationTitle(response, product)}
+        </h1>
+        <fieldset
+          className="composer-recommendation-grid"
+          aria-labelledby="composer-outcome-title"
+        >
+          {response.aromes.map((recommendation) => (
+            <RecommendationCard
+              key={recommendation.id}
+              recommendation={recommendation}
+              selected={recommendation.id === selectedId}
+              onSelect={() => onSelect(recommendation.id)}
+            />
+          ))}
+        </fieldset>
+        <div className="composer-understood">
+          <p>Ce que nous avons compris</p>
+          {edits
+            .filter(({ label }) => label)
+            .map(({ label, step: editStep }) => (
+              <button
+                type="button"
+                key={`${editStep}-${label}`}
+                onClick={() => onNavigate(editStep)}
+                aria-label={`Modifier ${label}`}
+              >
+                {label} <Pencil size={14} aria-hidden="true" />
+              </button>
+            ))}
+        </div>
+        <div className="composer-outcome-attribution">
+          <p>{response.attribution}</p>
+          {!!response.remarques.length && (
+            <details>
+              <summary>À propos de ces recommandations</summary>
+              <ul>
+                {response.remarques.map((remark, index) => (
+                  <li key={`${index}-${remark}`}>{remark}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+        <div className="composer-choose-actions">
+          {!selected && (
+            <p className="composer-choice-prompt" id="composer-sample-hint">
+              <Info size={18} aria-hidden="true" /> Choisissez d’abord un arôme.
+            </p>
+          )}
+          <div className="composer-outcome-actions">
+            <button
+              type="button"
+              className="composer-primary"
+              disabled={!selected}
+              aria-describedby={selected ? undefined : 'composer-sample-hint'}
+              onClick={() => onNavigate('projet')}
+            >
+              {selected
+                ? `Demander un échantillon de « ${selected.label} »`
+                : 'Demander un échantillon'}
+              <ArrowRight size={20} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="composer-secondary"
+              onClick={() => onNavigate('ajuster')}
+            >
+              Aucun ne me convient
+            </button>
+          </div>
+          <p className="composer-outcome-note">
+            La demande d’échantillon est simulée pour la démonstration.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  if (step === 'ajuster') {
+    return (
+      <section
+        className="composer-wrap composer-outcome"
+        aria-labelledby="composer-outcome-title"
+      >
+        <OutcomeTop
+          label="Retour aux arômes"
+          onBack={() => onNavigate('choisir')}
+        />
+        <form
+          className="composer-outcome-narrow composer-outcome-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const extra = adjustment.trim();
+            if (extra && extra.length <= allowedExtra) onAdjust(extra);
+          }}
+        >
+          <div>
+            <h1
+              className="composer-title"
+              id="composer-outcome-title"
+              tabIndex={-1}
+            >
+              Dites-nous ce qui ne convient pas
+            </h1>
+            <p className="composer-outcome-lead">
+              Précisez une contrainte ou modifiez les goûts pour relancer la
+              recherche.
+            </p>
+          </div>
+          {error && (
+            <p className="composer-outcome-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="composer-outcome-field">
+            <label htmlFor={`${formId}-adjust`}>
+              Ce qui manque ou ne correspond pas
+            </label>
+            <textarea
+              id={`${formId}-adjust`}
+              value={adjustment}
+              onChange={(event) => setAdjustment(event.target.value)}
+              maxLength={allowedExtra}
+              rows={3}
+              aria-describedby={`${formId}-adjust-hint`}
+            />
+            <p id={`${formId}-adjust-hint`} className="composer-outcome-note">
+              {allowedExtra > 0
+                ? 'Par exemple : je cherche un arôme sans colorant.'
+                : 'La description a atteint sa longueur maximale. Vous pouvez la modifier dans le récapitulatif.'}
+            </p>
+          </div>
+          <div className="composer-outcome-actions">
+            <button
+              type="submit"
+              className="composer-primary"
+              disabled={
+                !adjustment.trim() || adjustment.trim().length > allowedExtra
+              }
+            >
+              Voir d’autres arômes <ArrowRight size={20} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="composer-secondary"
+              onClick={() => onNavigate('gout')}
+            >
+              Modifier mes choix
+            </button>
+            <button type="button" className="composer-link" onClick={onExpert}>
+              Parler de mon projet à un expert
+            </button>
+          </div>
+        </form>
+      </section>
+    );
+  }
+
+  if (step === 'sans-resultat' || step === 'choisir') {
+    const noMatch = response?.sans_resultat || step === 'sans-resultat';
+    return (
+      <section
+        className="composer-wrap composer-outcome composer-outcome-empty"
+        aria-labelledby="composer-outcome-title"
+      >
+        <div>
+          <h1
+            className="composer-title"
+            id="composer-outcome-title"
+            tabIndex={-1}
+          >
+            {noMatch
+              ? 'Nous n’avons pas encore d’arôme assez proche de votre projet'
+              : 'Les recommandations sont indisponibles'}
+          </h1>
+          <p className="composer-outcome-lead">
+            {noMatch
+              ? 'Cette composition peut faire l’objet d’une demande sur mesure.'
+              : 'Retournez au récapitulatif pour relancer la recherche.'}
+          </p>
+          {response?.attribution && (
+            <p className="composer-outcome-note">{response.attribution}</p>
+          )}
+          <div className="composer-outcome-actions">
+            {noMatch && (
+              <button
+                type="button"
+                className="composer-primary"
+                onClick={onExpert}
+              >
+                Être contacté par un expert{' '}
+                <ArrowRight size={20} aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              className="composer-secondary"
+              onClick={() => onNavigate('recap')}
+            >
+              Modifier mon produit
+            </button>
+          </div>
+        </div>
+        <div className="composer-empty-visual">{composition}</div>
+      </section>
+    );
+  }
+
+  if (step === 'projet') {
+    return (
+      <section
+        className="composer-wrap composer-outcome"
+        aria-labelledby="composer-outcome-title"
+      >
+        <OutcomeTop
+          label={expert ? 'Retour' : 'Changer d’arôme'}
+          part={1}
+          onBack={() =>
+            onNavigate(
+              expert
+                ? response?.sans_resultat
+                  ? 'sans-resultat'
+                  : response
+                    ? 'ajuster'
+                    : 'recap'
+                : 'choisir',
+            )
+          }
+        />
+        <div className="composer-project-layout">
+          <div className="composer-outcome-form">
+            <div>
+              <h1
+                className="composer-title"
+                id="composer-outcome-title"
+                tabIndex={-1}
+              >
+                Trois questions pour préparer votre demande
+              </h1>
+              <p className="composer-outcome-lead">
+                Ces réponses résument votre besoin et pourront être précisées
+                avec un expert.
+              </p>
+            </div>
+            {projectQuestions.map(({ key, title: question, options }) => (
+              <fieldset key={key} className="composer-project-fieldset">
+                <legend>{question}</legend>
+                <div className="composer-project-options">
+                  {options.map(([value, label]) => (
+                    <label className="composer-project-option" key={value}>
+                      <input
+                        type="radio"
+                        name={`${formId}-${key}`}
+                        value={value}
+                        checked={projectChoices[key] === value}
+                        onChange={() => onProjectChoice(key, value)}
+                      />
+                      <span
+                        className="composer-project-tick"
+                        aria-hidden="true"
+                      >
+                        <Check size={14} />
+                      </span>
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+            <div className="composer-outcome-actions">
+              <button
+                type="button"
+                className="composer-primary"
+                onClick={() => onNavigate('coordonnees')}
+                disabled={projectSummary.length < projectQuestions.length}
+              >
+                Continuer <ArrowRight size={20} aria-hidden="true" />
+              </button>
+              {projectSummary.length < projectQuestions.length && (
+                <span className="composer-outcome-note">
+                  Répondez aux trois questions pour continuer.
+                </span>
+              )}
+            </div>
+          </div>
+          <aside
+            className="composer-project-visual"
+            aria-label="Votre composition"
+          >
+            {composition}
+          </aside>
+        </div>
+      </section>
+    );
+  }
+
+  if (step === 'coordonnees') {
+    return (
+      <section
+        className="composer-wrap composer-outcome"
+        aria-labelledby="composer-outcome-title"
+      >
+        <OutcomeTop part={2} onBack={() => onNavigate('projet')} />
+        <h1
+          className="composer-title"
+          id="composer-outcome-title"
+          tabIndex={-1}
+        >
+          {expert ? 'Demandez à être contacté' : 'Demandez votre échantillon'}
+        </h1>
+        <div className="composer-request-layout">
+          <div>
+            <section
+              className="composer-request-summary"
+              aria-label="Récapitulatif de la demande"
+            >
+              <div className="composer-request-heading">
+                <h2>{title}</h2>
+                <p>{subtitle}</p>
+              </div>
+              <div className="composer-request-composition">{composition}</div>
+              <div className="composer-request-details">
+                <ul>
+                  {projectSummary.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className="composer-link"
+                  onClick={() => onNavigate('projet')}
+                >
+                  Modifier
+                </button>
+              </div>
+            </section>
+            <div className="composer-request-next">
+              <h2>Dans une demande réelle</h2>
+              <ol>
+                <li>
+                  Un expert Givaudan échange avec vous sur le projet et les
+                  quantités.
+                </li>
+                {!expert && (
+                  <li>
+                    S’il confirme l’envoi, il vous demande votre adresse de
+                    livraison.
+                  </li>
+                )}
+                {!expert && (
+                  <li>Vous testez l’échantillon et partagez vos retours.</li>
+                )}
+              </ol>
+            </div>
+          </div>
+          <form
+            className="composer-outcome-form composer-contact-form"
+            noValidate
+            onSubmit={submitContact}
+          >
+            <p className="composer-outcome-note">
+              Coordonnées fictives préremplies pour la démonstration. La
+              simulation reste dans cette page.
+            </p>
+            {contactFields.map(
+              ({ key, label, type, autoComplete, maxLength, required }) => {
+                const fieldId = `${formId}-${key}`;
+                const issue = contactIssues.find(
+                  ({ path }) => path[0] === key,
+                )?.message;
+                return (
+                  <div className="composer-outcome-field" key={key}>
+                    <label htmlFor={fieldId}>
+                      {label}{' '}
+                      <small>({required ? 'obligatoire' : 'facultatif'})</small>
+                    </label>
+                    <input
+                      id={fieldId}
+                      name={key}
+                      type={type}
+                      autoComplete={autoComplete}
+                      value={contact[key]}
+                      maxLength={maxLength}
+                      required={required}
+                      onChange={(event) =>
+                        setContact((value) => ({
+                          ...value,
+                          [key]: event.target.value,
+                        }))
+                      }
+                      aria-invalid={Boolean(issue)}
+                      aria-describedby={issue ? `${fieldId}-error` : undefined}
+                    />
+                    {issue && (
+                      <p
+                        className="composer-outcome-error"
+                        id={`${fieldId}-error`}
+                        role="alert"
+                      >
+                        {issue}
+                      </p>
+                    )}
+                  </div>
+                );
+              },
+            )}
+            <button type="submit" className="composer-primary">
+              Simuler ma demande <ArrowRight size={20} aria-hidden="true" />
+            </button>
+          </form>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      className="composer-wrap composer-outcome composer-outcome-done"
+      aria-labelledby="composer-outcome-title"
+    >
+      <div className="composer-done-visual">
+        {composition}
+        <span className="composer-done-check" aria-hidden="true">
+          <Check size={40} />
+        </span>
+      </div>
+      <h1 className="composer-title" id="composer-outcome-title" tabIndex={-1}>
+        Demande simulée
+      </h1>
+      <p className="composer-outcome-lead">
+        Votre demande est prête dans cette démonstration. Aucun message ni
+        échantillon n’a été envoyé.
+      </p>
+      <div className="composer-done-summary">
+        <strong>{title}</strong>
+        <p>{subtitle}</p>
+      </div>
+      <button type="button" className="composer-primary" onClick={onRestart}>
+        Composer un autre arôme <ArrowRight size={20} aria-hidden="true" />
+      </button>
+    </section>
+  );
+}
