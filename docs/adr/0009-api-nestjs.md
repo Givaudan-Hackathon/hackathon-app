@@ -71,6 +71,22 @@ Les routes de diagnostic restent accessibles en développement, où NestJS
 relaie toujours la conversation vers Python. L’ADR 0012 cadre la lecture du
 cache pour le mode public.
 
+## Extension pour les recommandations du parcours
+
+`POST /api/parcours` reçoit les choix structurés du parcours « Composer un
+arôme » et les transmet à `POST /parcours` de la brique Data, qui calcule les
+recommandations à la demande en développement. NestJS valide la requête, filtre
+les propriétés hors contrat, dont les coordonnées, et valide la réponse contenant
+trois recommandations ainsi que l’indicateur `sans_resultat`.
+
+Le relais réutilise `DATA_API_BASE_URL` et `DATA_API_TIMEOUT_MS`. Le délai
+inclut la lecture du corps. Une entrée invalide ou refusée par Data retourne 422. Le relais distingue une réponse inexploitable (502), une indisponibilité
+(503) et un délai dépassé (504). En mode `public-demo`, une requête valide
+retourne 503 jusqu’au raccordement du cache. Les recommandations ne
+déclenchent aucune écriture en base.
+
+[Contrat de l’API applicative](../../openapi.yaml)
+
 Sources : [NestJS et son architecture](https://docs.nestjs.com/),
 [validation](https://docs.nestjs.com/techniques/validation),
 [génération OpenAPI](https://docs.nestjs.com/openapi/introduction).

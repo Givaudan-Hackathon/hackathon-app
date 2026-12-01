@@ -4,7 +4,7 @@ info:
   version: 0.2.0
   description: >-
     Contrat des routes implémentées dans l'API NestJS.
-    Expose les sondes de santé et les routes de conversation.
+    Expose les sondes de santé, la conversation et les recommandations du parcours.
     Les questions de diagnostic et le relais vers Python sont disponibles en développement.
 servers:
   - url: http://localhost:3000
@@ -13,6 +13,7 @@ tags:
   - name: Santé
   - name: Questions de démonstration
   - name: Conversation (Data)
+  - name: Parcours (Data)
 paths:
   /api/health/live:
     get:
@@ -168,6 +169,53 @@ paths:
         '504':
           $ref: '#/components/responses/Erreur504'
 
+  /api/parcours:
+    post:
+      operationId: recommanderAromesParcours
+      tags: [Parcours (Data)]
+      summary: Recommander des arômes à partir des choix du parcours
+      description: >-
+        En développement, NestJS transmet les choix vérifiés à la route /parcours de Data,
+        qui calcule les recommandations à la demande. Le délai DATA_API_TIMEOUT_MS
+        couvre l’appel et la lecture du corps (30 000 ms par défaut, de 1 à 120 000 ms).
+        En mode public-demo, une requête valide reçoit 503 jusqu’au raccordement du cache.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParcoursRequest'
+            examples:
+              yaourtManguePassion:
+                value:
+                  product: yaourt
+                  fruits: [mangue, fruit-de-la-passion]
+                  q1: mure
+                  q2: onctueux
+      responses:
+        '200':
+          description: Recommandations calculées par Data et indicateur de besoin de création sur mesure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParcoursResponse'
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '422':
+          description: Choix invalides ou absents, ou demande refusée par Data (400 ou 422).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '500':
+          $ref: '#/components/responses/ErreurInterne'
+        '502':
+          $ref: '#/components/responses/Erreur502'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+        '504':
+          $ref: '#/components/responses/Erreur504'
+
 components:
   schemas:
     Sante:
@@ -309,6 +357,179 @@ components:
           type: string
         attribution:
           type: string
+
+    ParcoursRequest:
+      type: object
+      description: >-
+        Seuls les choix ci-dessous sont transmis à Data. Les propriétés supplémentaires,
+        dont les coordonnées, le volume et le budget, sont écartées.
+      required: [product]
+      anyOf:
+        - required: [fruits]
+          properties:
+            fruits:
+              contains:
+                pattern: '\S'
+        - required: [tastes]
+          properties:
+            tastes:
+              type: string
+              pattern: '\S'
+      properties:
+        product:
+          type: string
+          minLength: 2
+          maxLength: 100
+          description: Identifiant du produit choisi, ou description libre du type de produit.
+        fruits:
+          type: array
+          maxItems: 4
+          default: []
+          description: Identifiants ou libellés, dans l’ordre choisi. Le premier fruit est le goût principal.
+          items:
+            type: string
+        tastes:
+          type: [string, 'null']
+          maxLength: 200
+          description: Autres goûts, séparés par des virgules.
+        q1:
+          enum: [mure, acidulee, exotique, nsp, null]
+          description: Nuance. La valeur exotique ajoute le fruit de la passion.
+        q2:
+          enum: [onctueux, ferme, null]
+          description: Texture.
+        sugar:
+          enum: [classique, peu, sans, null]
+          description: Niveau de sucre. La valeur sans signifie sans sucre ajouté.
+        desc:
+          type: [string, 'null']
+          maxLength: 500
+          description: Description libre pour préciser les contraintes.
+
+    ParcoursResponse:
+      type: object
+      description: Réponse validée par NestJS. Les champs additionnels de Data sont conservés.
+      required:
+        [
+          compris,
+          nb_produits_etudies,
+          aromes,
+          sans_resultat,
+          remarques,
+          version_modele,
+          attribution,
+        ]
+      properties:
+        compris:
+          type: object
+          required: [type_produit, aromes, contraintes]
+          properties:
+            type_produit:
+              type: [string, 'null']
+              description: Type reconnu par Data, ou null pour un produit en texte libre hors catalogue.
+            aromes:
+              type: array
+              items:
+                type: string
+              description: Goûts compris, avec le goût principal en premier.
+            contraintes:
+              type: array
+              items:
+                type: string
+        nb_produits_etudies:
+          type: integer
+          minimum: 0
+          maximum: 50
+        aromes:
+          type: array
+          minItems: 3
+          maxItems: 3
+          description: Trois recommandations d’identifiants distincts, ordonnées par rang croissant de 1 à 3.
+          items:
+            $ref: '#/components/schemas/ParcoursArome'
+        sans_resultat:
+          type: boolean
+          description: Vrai si le goût principal est sans référence DEMO, même si une association en possède une.
+        remarques:
+          type: array
+          items:
+            type: string
+        version_modele:
+          type: string
+          minLength: 1
+        attribution:
+          type: string
+          minLength: 1
+          description: Mention de la licence des données à afficher.
+
+    ParcoursArome:
+      type: object
+      required:
+        [
+          id,
+          rang,
+          label,
+          aromes,
+          proximite,
+          description,
+          explication,
+          profil_sur_5,
+          usage,
+          references,
+          sans_reference,
+          nb_produits_marche,
+        ]
+      properties:
+        id:
+          type: string
+          minLength: 1
+        rang:
+          type: integer
+          enum: [1, 2, 3]
+        label:
+          type: string
+          minLength: 1
+        aromes:
+          type: array
+          items:
+            type: string
+        proximite:
+          enum: [Très proche, Proche, Alternative]
+        description:
+          type: string
+        explication:
+          type: string
+        profil_sur_5:
+          type: [object, 'null']
+          description: Profil fictif issu des références DEMO. La valeur est null en l’absence de référence.
+          required: [Fruité, Sucré, Acidulé]
+          properties:
+            Fruité:
+              type: integer
+              minimum: 1
+              maximum: 5
+            Sucré:
+              type: integer
+              minimum: 1
+              maximum: 5
+            Acidulé:
+              type: integer
+              minimum: 1
+              maximum: 5
+        usage:
+          type: string
+        references:
+          type: array
+          description: Codes fictifs des références DEMO.
+          items:
+            type: string
+        sans_reference:
+          type: array
+          items:
+            type: string
+        nb_produits_marche:
+          type: integer
+          minimum: 0
 
     Erreur:
       type: object

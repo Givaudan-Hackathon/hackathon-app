@@ -6,14 +6,12 @@ import {
 } from '@nestjs/common';
 import { isPublicDemo } from '../app-mode.js';
 import { snapshotSchema } from '../contracts/conversation.js';
+import {
+  dataRequestTimedOut,
+  getDataApiConfig,
+  postDataJson,
+} from '../shared/data-http.js';
 import { ConversationRequestDto } from './dto/conversation-request.dto.js';
-
-function timedOut(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    ['TimeoutError', 'AbortError'].includes(error.name)
-  );
-}
 
 @Injectable()
 export class ConversationService {
@@ -27,20 +25,9 @@ export class ConversationService {
         'Le parcours de démonstration est en cours de préparation.',
       );
     }
-    const baseUrl = process.env.DATA_API_BASE_URL;
-    const timeout = Number(process.env.DATA_API_TIMEOUT_MS ?? 30_000);
-    let url: URL;
+    let config: ReturnType<typeof getDataApiConfig>;
     try {
-      if (
-        !baseUrl ||
-        !Number.isInteger(timeout) ||
-        timeout < 1 ||
-        timeout > 120_000
-      )
-        throw new Error('Invalid Data configuration');
-      url = new URL(`${baseUrl.replace(/\/+$/, '')}/conversation`);
-      if (!['http:', 'https:'].includes(url.protocol))
-        throw new Error('Invalid protocol');
+      config = getDataApiConfig('conversation');
     } catch {
       throw new HttpException(
         { error: 'La configuration de l’assistant est indisponible.' },
@@ -58,27 +45,23 @@ export class ConversationService {
         400,
       );
 
-    const signal = AbortSignal.timeout(timeout);
+    const signal = AbortSignal.timeout(config.timeout);
     let response: Response;
     try {
-      response = await fetch(url.href, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'ngrok-skip-browser-warning': 'true',
-        },
-        body: JSON.stringify({
+      response = await postDataJson(
+        config.url,
+        {
           session_id: payload.session_id || null,
           message,
           piste_id: pisteId,
           ...(payload.guidage !== undefined
             ? { guidage: payload.guidage }
             : {}),
-        }),
+        },
         signal,
-      });
+      );
     } catch (error) {
-      if (signal.aborted || timedOut(error))
+      if (dataRequestTimedOut(signal, error))
         throw new HttpException(
           {
             error:
@@ -100,7 +83,7 @@ export class ConversationService {
     try {
       data = await response.json();
     } catch (error) {
-      if (signal.aborted || timedOut(error))
+      if (dataRequestTimedOut(signal, error))
         throw new HttpException(
           {
             error:
