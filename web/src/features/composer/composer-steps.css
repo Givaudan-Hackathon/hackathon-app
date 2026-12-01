@@ -11,6 +11,7 @@
   display: grid;
   grid-template-rows: auto minmax(32svh, 1fr) auto;
   min-height: calc(100svh - 64px);
+  overflow-x: clip;
   padding-block: 4px 20px;
   color: var(--steps-ink);
 }

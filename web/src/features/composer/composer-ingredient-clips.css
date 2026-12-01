@@ -1,0 +1,21 @@
+.composer-ingredient-clip {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.composer-ingredient-clip > :is(video, img) {
+  position: absolute;
+  inset-block-start: var(--ingredient-clip-rim, 27%);
+  inset-inline-start: 50%;
+  width: min(58cqh, 54cqw, 245px);
+  height: auto;
+  aspect-ratio: 1;
+  translate: -50% -69%;
+}
+
+.composer-ingredient-clip > video:not([data-decoded='true']) {
+  visibility: hidden;
+}

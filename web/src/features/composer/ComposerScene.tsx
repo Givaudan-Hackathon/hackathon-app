@@ -13,6 +13,7 @@ import {
   filledYogurt,
   yogurtFrameFor,
 } from './ComposerYogurtSequence.tsx';
+import { ComposerIngredientClips } from './ComposerIngredientClips.tsx';
 import { fruitLabel, productLabel } from './catalog.ts';
 import type { ComposerStep } from './composer-types.ts';
 import './composer-scene.css';
@@ -87,14 +88,7 @@ const ingredientSprites = new Map([
 ]);
 
 const yogurtFruitMotion = new Set(['mangue', 'fruit-de-la-passion']);
-const ingredientSlots = [
-  [20, 52, 30, -12],
-  [80, 52, 28, 10],
-  [23, 84, 28, 8],
-  [78, 85, 27, -8],
-  [36, 90, 22, -6],
-  [64, 91, 22, 6],
-] as const;
+const maxSceneIngredients = 6;
 
 function slug(value: string) {
   return value
@@ -294,6 +288,37 @@ function SceneIngredient({
   );
 }
 
+function SceneIngredientSide({
+  fruits,
+  side,
+}: {
+  fruits: readonly string[];
+  side: 'left' | 'right';
+}) {
+  const offset = side === 'left' ? 0 : 1;
+  const items = fruits.filter((_, index) => index % 2 === offset);
+  return (
+    <div
+      className={'composer-scene-side composer-scene-side--' + side}
+      style={
+        { '--ingredient-rows': Math.max(1, items.length) } as CSSProperties
+      }
+    >
+      {items.map((fruit, index) => (
+        <SceneIngredient
+          key={fruit}
+          fruit={fruit}
+          style={
+            {
+              '--ingredient-delay': (index * 2 + offset) * -0.75 + 's',
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
 type SceneProps = {
   product: string;
   fruits: string[];
@@ -353,8 +378,9 @@ export function ComposerScene({
     summary &&
     keys.length === 2 &&
     keys.every((fruit) => yogurtFruitMotion.has(fruit));
+  const arrangedIngredients = keys.slice(0, maxSceneIngredients);
   const [first, ...others] = summary ? keys : [];
-  const sides = animated ? [] : keys;
+  const sides = animated ? [] : arrangedIngredients;
   const productName = product ? productLabel(product) : '';
   const fallbackWord =
     textures.get(q2 ?? '') ??
@@ -390,6 +416,8 @@ export function ComposerScene({
       const surface = scene.querySelector('.composer-scene-product > *');
       const shadow = scene.querySelector('.composer-scene-shadow');
       if (surface && product && shadow) {
+        const offset =
+          getComputedStyle(product).position === 'absolute' ? '-50%' : '0';
         animations.push(
           surface.animate(
             [
@@ -415,9 +443,9 @@ export function ComposerScene({
           ),
           product.animate(
             [
-              { translate: '-50% 0' },
-              { translate: '-50% -5cqh' },
-              { translate: '-50% 0' },
+              { translate: offset + ' 0' },
+              { translate: offset + ' -5cqh' },
+              { translate: offset + ' 0' },
             ],
             effect,
           ),
@@ -444,7 +472,7 @@ export function ComposerScene({
           ingredient.animate(
             [
               {
-                transform: 'translateX(' + direction * 22 + 'cqw)',
+                transform: 'translateY(12%)',
                 opacity: 0.15,
                 filter: 'blur(6px)',
               },
@@ -485,13 +513,7 @@ export function ComposerScene({
         aria-label={label}
       >
         <div className="composer-scene-static-layout">
-          <div className="composer-scene-side composer-scene-side--left">
-            {others
-              .filter((_, index) => index % 2 === 0)
-              .map((fruit) => (
-                <SceneIngredient key={fruit} fruit={fruit} />
-              ))}
-          </div>
+          <SceneIngredientSide fruits={others} side="left" />
           <div className="composer-scene-center">
             {first && (
               <SceneIngredient
@@ -500,13 +522,7 @@ export function ComposerScene({
               />
             )}
           </div>
-          <div className="composer-scene-side composer-scene-side--right">
-            {others
-              .filter((_, index) => index % 2 === 1)
-              .map((fruit) => (
-                <SceneIngredient key={fruit} fruit={fruit} />
-              ))}
-          </div>
+          <SceneIngredientSide fruits={others} side="right" />
         </div>
       </div>
     );
@@ -536,6 +552,15 @@ export function ComposerScene({
         </span>
       )}
       <div ref={focus} className="composer-scene-focus" aria-hidden="true">
+        <ComposerIngredientClips
+          fruits={keys}
+          enabled={
+            !still &&
+            mode === 'compose' &&
+            step === 'gout' &&
+            Boolean(silhouette)
+          }
+        />
         {silhouette && (
           <span
             className="composer-scene-shadow"
@@ -580,26 +605,8 @@ export function ComposerScene({
         )}
         {sides.length > 0 && (
           <div className="composer-scene-ingredients">
-            {sides.map((fruit, index) => {
-              const slot = ingredientSlots[index];
-              if (!slot) return null;
-              const [x, y, width, angle] = slot;
-              return (
-                <SceneIngredient
-                  key={fruit}
-                  fruit={fruit}
-                  style={
-                    {
-                      '--ingredient-x': x + '%',
-                      '--ingredient-y': y + '%',
-                      '--ingredient-width': width + '%',
-                      '--ingredient-angle': angle + 'deg',
-                      '--ingredient-delay': index * -0.75 + 's',
-                    } as CSSProperties
-                  }
-                />
-              );
-            })}
+            <SceneIngredientSide fruits={sides} side="left" />
+            <SceneIngredientSide fruits={sides} side="right" />
           </div>
         )}
       </div>

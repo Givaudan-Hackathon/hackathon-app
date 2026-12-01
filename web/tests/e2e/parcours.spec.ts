@@ -187,6 +187,48 @@ test('la scène d’un même parcours passe de l’animé au statique selon les 
   await expectNoOverflow(page);
 });
 
+test('les vidéos d’ananas et de banane jouent successivement lors du même ajout', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    document.addEventListener(
+      'timeupdate',
+      ({ target }) => {
+        if (
+          !(target instanceof HTMLVideoElement) ||
+          !target.dataset.decoded ||
+          target.currentTime < 0.1 ||
+          target.dataset.observed
+        )
+          return;
+        const fruit = target.closest<HTMLElement>('[data-ingredient-clip]')
+          ?.dataset.ingredientClip;
+        if (!fruit) return;
+        target.dataset.observed = 'true';
+        const documentData = document.documentElement.dataset;
+        documentData.playedIngredients = [documentData.playedIngredients, fruit]
+          .filter(Boolean)
+          .join(',');
+      },
+      true,
+    );
+  });
+
+  await beginYogurt(page);
+  await page
+    .getByRole('textbox', { name: 'Un autre goût ?' })
+    .fill('ananas, banane');
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-played-ingredients',
+    'ananas,banane',
+    { timeout: 10_000 },
+  );
+  await expect(page.locator('[data-ingredient-clip]')).toHaveCount(0);
+  await expect(page.locator('[data-fruit="ananas"]')).toBeVisible();
+  await expect(page.locator('[data-fruit="banane"]')).toBeVisible();
+});
+
 test('les choix du récapitulatif se corrigent sur place en gardant les contraintes', async ({
   page,
 }) => {
