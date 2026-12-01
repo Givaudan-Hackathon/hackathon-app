@@ -341,6 +341,52 @@ ignorés. **Ne jamais envoyer les coordonnées de Q12** (nom, e-mail, téléphon
 - **`nb_produits_marche`** de l'association choisie : 0 tant que le marché étudié compte moins de
   3 produits avec l'arôme principal (les associations ne sont pas mesurées en dessous).
 
+### Cache de `/parcours` pour la démo en ligne (ticket #37)
+
+Le site en ligne n'a ni Python ni Ollama : il lit des réponses de `/parcours` **calculées à
+l'avance** dans `data-brique/data/cache_parcours/`.
+
+- **Fichiers :** un fichier par produit Q1 (`yaourt.json`, `yaourt-boire.json`, `creme.json`…)
+  et `index.json` (version du modèle, date, niveaux couverts, nombre de clés, règle de repli).
+- **Contenu d'un fichier produit :**
+  `{ "produit": "yaourt", "reponses": { "<clé>": { "niveau", "demande", "reponse" } } }`.
+  `reponse` a **exactement** le format de la réponse `200` de `POST /parcours`.
+- **Clé :** `produit|fruit1|fruit2|sucre`, avec les ids du parcours (Q1, Q3, Q6) et `-` si absent.
+  Exemples : `yaourt|fraise|-|-`, `glace|mangue|-|sans`.
+- **Niveaux calculés :**
+  - **N0** : `exemple_reponses_demo` et les 2 exemples de Q7, réponses exactes (avec nuance,
+    texture et phrase). Clés `yaourt|mangue|coco|peu` et `glace|mangue|fruit-de-la-passion|sans` ;
+  - **N1** : produit + 1 fruit ;
+  - **N2** : produit + 1 fruit + sucre. Pour `classique`, la réponse est celle de N1 (aucune
+    contrainte), signalée par `copie_de`.
+
+  N3 (2 fruits) et N4 (2 fruits + sucre) ne sont pas calculés : la règle de repli les ramène à N2
+  ou N1.
+
+- **Pas dans le cache :** produit en texte libre, fruit hors de la liste Q3, goûts de
+  « Un autre goût ? » (`tastes`), nuance (Q4) et texture (Q5), sauf pour les clés N0.
+
+**Règle de repli (côté front ou Nest)** : chercher les clés dans cet ordre et prendre la première
+trouvée.
+
+| Étape | Clé cherchée                                                    | Exemple : yaourt, mangue + coco, sans sucre |
+| ----- | --------------------------------------------------------------- | ------------------------------------------- |
+| 1     | clé exacte `produit\|f1\|f2\|sucre`                             | `yaourt\|mangue\|coco\|sans`                |
+| 2     | sans le sucre `produit\|f1\|f2\|-`                              | `yaourt\|mangue\|coco\|-`                   |
+| 3     | sans le 2e fruit `produit\|f1\|-\|sucre`                        | `yaourt\|mangue\|-\|sans`                   |
+| 4     | produit et 1er fruit seuls `produit\|f1\|-\|-`                  | `yaourt\|mangue\|-\|-`                      |
+| 5     | aucune clé trouvée : écran « pas d'arôme assez proche » (Q8bis) | —                                           |
+
+- Une réponse trouvée avec `sans_resultat: true` mène aussi à l'écran « pas d'arôme assez proche ».
+  **Dans le cache du 01/12, c'est le cas de 74 % des clés** : seuls 16 fruits Q3 sur 54 ont une
+  référence dans la banque DEMO (agrumes, fraise, framboise, cassis, mangue, coco, menthe, pêche).
+  « Mûre » en fait partie à tort : les profils DEMO « fraise mûre » et « mangue mûre » emploient
+  l'adjectif.
+- À partir de l'étape 2, la réponse est **approchée** : elle ne tient pas compte du goût ou du sucre
+  abandonné. Le front peut l'indiquer (« proposition basée sur votre goût principal »).
+- Le cache est daté et lié à une version (`index.json`) : le régénérer avec
+  `scripts/generer_cache_parcours.py` après tout changement du moteur ou de la banque DEMO.
+
 > **V2.2.2 (revue de la PR #18) : uniquement des ajouts de champs**, aucun renommage ni aucune
 > suppression. Nouveaux champs : `compris.profil`, `pistes[].references_sans_label`, et
 > `references_sans_label`, `profil`, `volume` dans `brief` et `echantillons`. Comportements
