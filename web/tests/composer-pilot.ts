@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-export async function beginYogurt(page: Page) {
+export async function openYogurtAmbiances(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Commencer directement' }).click();
   await page
@@ -17,6 +17,10 @@ export async function beginYogurt(page: Page) {
       .filter({ visible: true })
       .first(),
   ).toBeVisible();
+}
+
+export async function beginYogurt(page: Page) {
+  await openYogurtAmbiances(page);
   await page.getByRole('button', { name: /^Exotique/ }).click();
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
 }

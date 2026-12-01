@@ -229,52 +229,6 @@
   object-fit: contain;
 }
 
-.composer-yogurt-fruit {
-  position: absolute;
-  top: 31%;
-  left: 36%;
-  width: 19%;
-  height: 19%;
-  filter: drop-shadow(0 3px 4px #3a1a0440);
-  animation: composer-fruit-land 350ms cubic-bezier(0.23, 1, 0.32, 1) both;
-  transition: filter 240ms ease;
-}
-
-.composer-yogurt-fruit[data-fruit='fruit-de-la-passion'] {
-  left: 51%;
-  top: 35%;
-  width: 16%;
-  height: 16%;
-  animation-duration: 720ms;
-}
-
-@keyframes composer-fruit-land {
-  0% {
-    opacity: 0;
-    transform: translateY(-145%) rotate(-22deg);
-  }
-
-  75% {
-    opacity: 1;
-    transform: translateY(3%) rotate(5deg);
-  }
-
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.composer-scene[data-nuance='mure']
-  .composer-yogurt-fruit[data-fruit='mangue'] {
-  filter: saturate(1.12) drop-shadow(0 3px 4px #3a1a0440);
-}
-
-.composer-scene[data-nuance='acidulee']
-  .composer-yogurt-fruit[data-fruit='mangue'] {
-  filter: hue-rotate(15deg) saturate(0.84) drop-shadow(0 3px 4px #3a1a0440);
-}
-
 .composer-scene-ingredients {
   position: absolute;
   inset: 0;
@@ -287,16 +241,6 @@
 
 .composer-scene--loading .composer-scene-ingredients {
   animation: composer-ingredient-orbit 6s linear infinite;
-}
-
-.composer-scene--loading[data-scene-mode='animated'] .composer-yogurt-art {
-  animation: composer-pilot-search 1.4s cubic-bezier(0.3, 1.4, 0.5, 1);
-}
-
-@keyframes composer-pilot-search {
-  45% {
-    transform: translateY(-4cqh) scale(1.04);
-  }
 }
 
 .composer-scene-ingredients > .composer-scene-ingredient {
@@ -505,11 +449,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .composer-yogurt-fruit,
   .composer-stage-word,
   .composer-scene-product,
   .composer-scene--loading .composer-scene-ingredients,
-  .composer-scene--loading[data-scene-mode='animated'] .composer-yogurt-art,
   .composer-scene-ingredients > .composer-scene-ingredient > img {
     animation: none;
     transition: none;

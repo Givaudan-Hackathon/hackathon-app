@@ -4,6 +4,7 @@ import {
   beginYogurt,
   completeSample,
   expectNoOverflow,
+  openYogurtAmbiances,
   preparePilot,
 } from '../composer-pilot.ts';
 
@@ -132,6 +133,35 @@ test('parcours animé, résultats structurés et fiche Coordonnées fusionnée',
   expect(Object.keys(submitted[0] as object).sort()).toEqual(
     ['product', 'fruits', 'tastes', 'q1', 'q2', 'sugar', 'desc'].sort(),
   );
+});
+
+test('le pot vidéo suit les choix et rembobine quand un fruit est retiré', async ({
+  page,
+}) => {
+  await openYogurtAmbiances(page);
+
+  const frame = page.locator('.composer-yogurt-base canvas');
+  await expect(frame).toHaveAttribute('data-drawn', '62');
+  await page.getByRole('button', { name: /^Exotique/ }).click();
+  await expect(frame).toHaveAttribute('data-drawn', '88');
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+
+  const mango = page.locator('[data-fruit-id="mangue"]');
+  const passion = page.locator('[data-fruit-id="fruit-de-la-passion"]');
+  await mango.click();
+  await expect(frame).toHaveAttribute('data-drawn', '94');
+  await passion.click();
+  await expect(frame).toHaveAttribute('data-drawn', '124');
+  await passion.click();
+  await expect(frame).toHaveAttribute('data-drawn', '94');
+  await passion.click();
+  await expect(frame).toHaveAttribute('data-drawn', '124');
+
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await page.getByRole('button', { name: /^Mûre et juteuse/ }).click();
+  await expect(frame).toHaveAttribute('data-drawn', '160');
+  await page.getByRole('button', { name: /^Onctueux/ }).click();
+  await expect(frame).toHaveAttribute('data-drawn', '196');
 });
 
 test('la scène d’un même parcours passe de l’animé au statique selon les ingrédients', async ({

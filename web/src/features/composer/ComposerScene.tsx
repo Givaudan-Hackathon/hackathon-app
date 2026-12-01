@@ -2,13 +2,17 @@ import {
   type CSSProperties,
   useEffect,
   useRef,
-  useState,
   useSyncExternalStore,
 } from 'react';
 import {
   IngredientImage,
   resolveIngredient,
 } from '../recommendations/IngredientImage.tsx';
+import {
+  ComposerYogurtSequence,
+  filledYogurt,
+  yogurtFrameFor,
+} from './ComposerYogurtSequence.tsx';
 import { fruitLabel, productLabel } from './catalog.ts';
 import type { ComposerStep } from './composer-types.ts';
 import './composer-scene.css';
@@ -60,20 +64,6 @@ function homeFrameAt(progress: number) {
   }
   return homeFrames.length - 1;
 }
-
-// La prise suivante ajoute de la noix de coco. Seul le versement du yaourt
-// est compatible avec toutes les variantes de cette composition.
-const yogurtFrames = framesFor('yogurt', 'p', [
-  ...Array.from({ length: 21 }, (_, i) => 3 * i + 1),
-  63,
-]);
-const filledYogurt = yogurtFrames[yogurtFrames.length - 1];
-// 24 images/s dans les métadonnées du prototype. Le lecteur joue à 115 %,
-// après 520 ms d'arrivée. L'export embarque une image sur trois.
-const yogurtPlayback = {
-  sourceDuration: 62 / (24 * 1.15),
-  entryDelay: 520,
-};
 
 const productImages = new Map([
   ['yaourt', 'pot-onctueux'],
@@ -269,52 +259,6 @@ export function HomeVisual({
   );
 }
 
-function YogurtPour({ animate }: { animate: boolean }) {
-  const still = useReducedMotion();
-  const [play] = useState(animate);
-  const last = yogurtFrames.length - 1;
-  const [frame, setFrame] = useState(() => (play ? 0 : last));
-
-  useEffect(() => {
-    if (!play || still) return;
-    let animation = 0;
-    let start: number | undefined;
-    let painted = 0;
-    function tick(now: number) {
-      start ??= now;
-      const elapsed = Math.max(0, now - start - yogurtPlayback.entryDelay);
-      const progress = elapsed / (yogurtPlayback.sourceDuration * 1000);
-      const next = Math.min(last, Math.floor(progress * last));
-      if (next !== painted) {
-        painted = next;
-        setFrame(next);
-      }
-      if (next < last) animation = requestAnimationFrame(tick);
-    }
-    animation = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animation);
-  }, [last, play, still]);
-
-  return still || !play || !animate ? (
-    <img
-      className="composer-yogurt-base"
-      src={filledYogurt}
-      alt=""
-      width={500}
-      height={551}
-    />
-  ) : (
-    <FrameSurface
-      frames={yogurtFrames}
-      frame={frame}
-      poster={frame === last ? filledYogurt : yogurtFrames[0]}
-      width={500}
-      height={551}
-      className="composer-yogurt-base"
-    />
-  );
-}
-
 function SceneIngredient({
   fruit,
   className = '',
@@ -391,11 +335,20 @@ export function ComposerScene({
     productKey === 'yaourt' && q2 === 'ferme'
       ? 'pot-ferme'
       : productImages.get(productKey);
-  const hasYogurt = !summary && productKey === 'yaourt' && q2 !== 'ferme';
+  const hasYogurt = !summary && productKey === 'yaourt';
   const animated =
     hasYogurt &&
     (!envie || envie === 'exotique') &&
     keys.every((fruit) => yogurtFruitMotion.has(fruit));
+  const yogurtTarget = animated
+    ? yogurtFrameFor(step, keys, envie, q1, q2, sugar)
+    : undefined;
+  const yogurtStart =
+    animated && mode === 'loading'
+      ? yogurtFrameFor('recap', keys, envie, q1, q2, sugar)
+      : animated && !envie && (step === 'produit' || step === 'envie')
+        ? 0
+        : undefined;
   const mangoPassionPhoto =
     summary &&
     keys.length === 2 &&
@@ -415,11 +368,11 @@ export function ComposerScene({
   const className = 'composer-scene composer-scene--' + mode;
   const still = useReducedMotion();
   const focus = useRef<HTMLDivElement>(null);
-  const previous = useRef({ step, q1, q2, sugar, silhouette });
+  const previous = useRef({ step, silhouette });
 
   useEffect(() => {
     const last = previous.current;
-    previous.current = { step, q1, q2, sugar, silhouette };
+    previous.current = { step, silhouette };
     const scene = focus.current;
     if (!scene || still) return;
 
@@ -428,30 +381,7 @@ export function ComposerScene({
       Number(
         getComputedStyle(scene).getPropertyValue('--composer-direction').trim(),
       ) || 1;
-    const profileChanged =
-      last.q1 !== q1 || last.q2 !== q2 || last.sugar !== sugar;
-
-    if (animated && profileChanged) {
-      // Dans la source, une nouvelle garniture signale ces choix. Les
-      // prises correspondantes comportent déjà de la coco ou de la vanille.
-      const yogurt = scene.querySelector('.composer-yogurt-art');
-      if (yogurt) {
-        animations.push(
-          yogurt.animate(
-            [
-              { transform: 'none' },
-              { transform: 'translateY(-2cqh) rotate(-2deg) scale(1.025)' },
-              { transform: 'none' },
-            ],
-            { duration: 620, easing: 'cubic-bezier(.16, 1, .3, 1)' },
-          ),
-        );
-      }
-    }
-
-    if (step === last.step || !last.step || mode === 'loading') {
-      return () => animations.forEach((effect) => effect.cancel());
-    }
+    if (step === last.step || !last.step || mode === 'loading') return;
 
     if (!animated && silhouette && silhouette === last.silhouette) {
       const easing = 'cubic-bezier(.45, .05, .3, 1)';
@@ -530,7 +460,7 @@ export function ComposerScene({
         );
       });
     return () => animations.forEach((effect) => effect.cancel());
-  }, [animated, mode, q1, q2, silhouette, step, still, sugar]);
+  }, [animated, mode, silhouette, step, still]);
 
   if (mangoPassionPhoto) {
     return (
@@ -586,9 +516,6 @@ export function ComposerScene({
     <div
       className={className}
       data-scene-mode={animated ? 'animated' : 'static'}
-      data-nuance={q1 || undefined}
-      data-texture={q2 || undefined}
-      data-sugar={sugar || undefined}
       aria-label={label}
       role="img"
     >
@@ -615,28 +542,27 @@ export function ComposerScene({
             data-yogurt={productKey === 'yaourt' || undefined}
           />
         )}
-        {hasYogurt ? (
+        {hasYogurt && (animated || q2 !== 'ferme') ? (
           <div
             className="composer-scene-product composer-yogurt"
-            data-form="onctueux"
+            data-form={q2 === 'ferme' ? 'ferme' : 'onctueux'}
           >
             <div className="composer-yogurt-art">
-              <YogurtPour
-                animate={
-                  animated &&
-                  mode === 'compose' &&
-                  keys.length === 0 &&
-                  (!step || step === 'produit' || step === 'envie')
-                }
-              />
-              {animated &&
-                keys.map((fruit) => (
-                  <SceneIngredient
-                    key={fruit}
-                    fruit={fruit}
-                    className="composer-yogurt-fruit"
-                  />
-                ))}
+              {yogurtTarget !== undefined ? (
+                <ComposerYogurtSequence
+                  target={yogurtTarget}
+                  from={yogurtStart}
+                  still={still}
+                />
+              ) : (
+                <img
+                  className="composer-yogurt-base"
+                  src={filledYogurt}
+                  alt=""
+                  width={500}
+                  height={551}
+                />
+              )}
             </div>
           </div>
         ) : silhouette ? (
