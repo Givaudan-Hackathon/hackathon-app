@@ -122,6 +122,10 @@ test('parcours animé, résultats structurés et fiche Coordonnées fusionnée',
   await expectNoOverflow(page);
   await completeSample(page);
   await expectNoOverflow(page);
+  await page.goBack();
+  await expect(page.locator('[data-screen="coordonnees"]')).toBeVisible();
+  await page.goForward();
+  await expect(page.locator('[data-screen="confirmation"]')).toBeVisible();
   expect(submitted).toEqual([
     expect.objectContaining({
       product: 'yaourt',
@@ -183,6 +187,101 @@ test('la scène d’un même parcours passe de l’animé au statique selon les 
   await expectNoOverflow(page);
 });
 
+test('les choix du récapitulatif se corrigent sur place en gardant les contraintes', async ({
+  page,
+}) => {
+  const submitted: unknown[] = [];
+  await page.route('**/api/parcours', async (route) => {
+    submitted.push(route.request().postDataJSON());
+    await route.fulfill({ json: result });
+  });
+  await preparePilot(page);
+  const constraints = page.getByRole('textbox', {
+    name: /^Contraintes supplémentaires/,
+  });
+  await constraints.fill('Sans colorant');
+  const editTaste = page.getByRole('button', { name: /Modifier le goût/ });
+  const passion = page.locator('[data-fruit-id="fruit-de-la-passion"]');
+  await editTaste.click();
+  await passion.click();
+  await page.getByRole('button', { name: 'Annuler la modification' }).click();
+  await expect(editTaste).toContainText('Fruit de la passion');
+  await expect(editTaste).toBeFocused();
+
+  await editTaste.click();
+  await passion.click();
+  await page
+    .getByRole('button', { name: 'Enregistrer la modification' })
+    .click();
+  await expect(editTaste).not.toContainText('Fruit de la passion');
+  await expect(constraints).toHaveValue('Sans colorant');
+
+  const editSugar = page.getByRole('button', { name: /Modifier le sucre/ });
+  await editSugar.click();
+  await expect(page.locator('[data-edit-field="sucre"]')).toBeFocused();
+  await page.getByRole('button', { name: 'Sans sucre ajouté' }).click();
+  await page
+    .getByRole('button', { name: 'Enregistrer la modification' })
+    .click();
+  await expect(editSugar).toContainText('Sans sucre ajouté');
+  await expect(constraints).toHaveValue('Sans colorant');
+  await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
+  await expect(page.locator('[data-screen="choisir"]')).toBeVisible();
+  expect(submitted).toEqual([
+    expect.objectContaining({
+      fruits: ['mangue'],
+      q1: 'mure',
+      q2: 'onctueux',
+      sugar: 'sans',
+      desc: 'Sans colorant',
+    }),
+  ]);
+
+  await page.getByRole('button', { name: 'Modifier Onctueux' }).click();
+  await page.getByRole('button', { name: 'Annuler la modification' }).click();
+  await expect(page.locator('[data-screen="choisir"]')).toBeVisible();
+});
+
+test('la contrainte saisie dans Ajuster résiste à un échec', async ({
+  page,
+}) => {
+  const submitted: unknown[] = [];
+  await page.route('**/api/parcours', async (route) => {
+    submitted.push(route.request().postDataJSON());
+    if (submitted.length === 2) {
+      await route.fulfill({
+        status: 503,
+        json: { error: 'Le service est en cours de préparation.' },
+      });
+    } else {
+      await route.fulfill({ json: result });
+    }
+  });
+  await preparePilot(page);
+  await page
+    .getByRole('textbox', { name: /^Contraintes supplémentaires/ })
+    .fill('Bio');
+  await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
+  await page.getByRole('button', { name: 'Aucun ne me convient' }).click();
+  const extra = page.getByRole('textbox');
+  await extra.fill('Sans colorant');
+  const submit = page.getByRole('button', {
+    name: 'Relancer avec cette contrainte',
+  });
+  await submit.click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Le service est en cours de préparation.',
+  );
+  await expect(extra).toHaveValue('Sans colorant');
+  await submit.click();
+  await expect(page.locator('[data-screen="choisir"]')).toBeVisible();
+  expect(submitted).toEqual([
+    expect.objectContaining({ desc: 'Bio' }),
+    expect.objectContaining({ desc: 'Bio Sans colorant' }),
+    expect.objectContaining({ desc: 'Bio Sans colorant' }),
+  ]);
+});
+
 test('une panne garde le récapitulatif et autorise une nouvelle recherche', async ({
   page,
 }) => {
@@ -200,7 +299,7 @@ test('une panne garde le récapitulatif et autorise une nouvelle recherche', asy
   });
   await preparePilot(page);
   const description = page.getByRole('textbox', {
-    name: 'Votre produit et le goût recherché',
+    name: /^Contraintes supplémentaires/,
   });
   await description.fill('Sans colorant');
   await page.getByRole('button', { name: 'Trouver mes arômes' }).click();

@@ -20,6 +20,7 @@ import type {
   ComposerProject,
   ComposerStep,
   OutcomeStep,
+  RecapField,
 } from './composer-types.ts';
 import './composer-outcome.css';
 
@@ -177,6 +178,11 @@ function RecommendationCard({
   const { main, supporting, source } = recommendationVisual(recommendation);
   const profile = recommendation.profil_sur_5;
   const marketCount = recommendation.nb_produits_marche;
+  const description = recommendation.description.trim();
+  const explanation = recommendation.explication.trim();
+  const describedBy = [id + '-proximity', description && id + '-description']
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <article className="composer-recommendation">
@@ -187,7 +193,7 @@ function RecommendationCard({
         checked={selected}
         onChange={onSelect}
         aria-labelledby={`${id}-label`}
-        aria-describedby={`${id}-content`}
+        aria-describedby={describedBy}
       />
       <div
         className="composer-recommendation-visual"
@@ -209,20 +215,30 @@ function RecommendationCard({
           )}
         </div>
         <div className="composer-recommendation-badges">
-          <span data-solid={recommendation.rang === 1}>
+          <span id={id + '-proximity'} data-solid={recommendation.rang === 1}>
             {recommendation.proximite}
           </span>
-          {selected && (
-            <span data-solid="true" aria-hidden="true">
-              <Check size={16} aria-hidden="true" /> Sélectionné
-            </span>
-          )}
+          <span data-solid={selected} aria-hidden="true">
+            {selected ? (
+              <>
+                <Check size={16} aria-hidden="true" /> Sélectionné
+              </>
+            ) : (
+              'Choisir'
+            )}
+          </span>
         </div>
       </div>
-      <div className="composer-recommendation-content" id={`${id}-content`}>
+      <div className="composer-recommendation-content">
         <div className="composer-recommendation-intro">
-          <h2 id={`${id}-label`}>{recommendation.label}</h2>
-          <p>{recommendation.description}</p>
+          <h2 id={id + '-label'}>{recommendation.label}</h2>
+          {description && <p id={id + '-description'}>{description}</p>}
+          {explanation && explanation !== description && (
+            <div className="composer-recommendation-reason">
+              <h3>Pourquoi cette piste ?</h3>
+              <p>{explanation}</p>
+            </div>
+          )}
         </div>
         <div className="composer-recommendation-profile">
           {profile ? (
@@ -253,28 +269,20 @@ function RecommendationCard({
             <p>Profil de goût à définir</p>
           )}
         </div>
+        {marketCount > 0 && (
+          <p className="composer-recommendation-market">
+            {(supporting ?? main) && (
+              <IngredientImage ingredient={supporting ?? main} decorative />
+            )}
+            <span>
+              Repère marché · {marketCount}{' '}
+              {marketCount === 1 ? 'produit étudié' : 'produits étudiés'}
+            </span>
+          </p>
+        )}
         <p className="composer-recommendation-use">
           <HandPlatter size={18} aria-hidden="true" /> {recommendation.usage}
         </p>
-        <div className="composer-recommendation-evidence">
-          {marketCount > 0 && (
-            <p className="composer-recommendation-market">
-              {(supporting ?? main) && (
-                <IngredientImage ingredient={supporting ?? main} decorative />
-              )}
-              <span>
-                {marketCount}{' '}
-                {marketCount === 1
-                  ? 'produit étudié appuie'
-                  : 'produits étudiés appuient'}{' '}
-                cette piste
-              </span>
-            </p>
-          )}
-          <p className="composer-recommendation-explanation">
-            {recommendation.explication}
-          </p>
-        </div>
       </div>
     </article>
   );
@@ -316,6 +324,9 @@ type ComposerOutcomeProps = {
   expert: boolean;
   onExpert(): void;
   onNavigate(step: ComposerStep): void;
+  onEditField(field: RecapField): void;
+  adjustment: string;
+  onAdjustmentChange(value: string): void;
   onAdjust(description: string): void;
   onRestart(): void;
   composition: ReactNode;
@@ -333,6 +344,9 @@ export function ComposerOutcome({
   expert,
   onExpert,
   onNavigate,
+  onEditField,
+  adjustment,
+  onAdjustmentChange,
   onAdjust,
   onRestart,
   composition,
@@ -342,7 +356,6 @@ export function ComposerOutcome({
   const sampleHint = useRef<HTMLParagraphElement>(null);
   const [contact, setContact] = useState(exampleContact);
   const [contactSubmitted, setContactSubmitted] = useState(false);
-  const [adjustment, setAdjustment] = useState('');
   const selected = response?.aromes.find((arome) => arome.id === selectedId);
   const product = productLabel(
     response?.compris.type_produit || draft.product || 'produit',
@@ -399,16 +412,19 @@ export function ComposerOutcome({
   );
 
   if (step === 'choisir' && response && !response.sans_resultat) {
-    const edits: { label: string; step: ComposerStep }[] = [
+    const edits: { label: string; field: RecapField }[] = [
       {
         label: productLabel(
           response.compris.type_produit || draft.product || 'produit',
         ),
-        step: 'produit',
+        field: 'produit',
       },
       {
-        label: frenchList.format(response.compris.aromes.map(fruitLabel)),
-        step: 'gout',
+        label:
+          frenchList.format(response.compris.aromes.map(fruitLabel)) ||
+          frenchList.format(draft.fruits.map(fruitLabel)) ||
+          draft.tastes.trim(),
+        field: 'gout',
       },
       ...(draft.q1 && draft.q1 !== 'nsp'
         ? [
@@ -418,7 +434,7 @@ export function ComposerOutcome({
                 acidulee: 'Vive et acidulée',
                 exotique: 'Nuance exotique',
               }[draft.q1],
-              step: 'nuance' as const,
+              field: 'nuance' as const,
             },
           ]
         : []),
@@ -430,18 +446,18 @@ export function ComposerOutcome({
               sans: 'Sans sucre ajouté',
             }[draft.sugar]
           : 'Sucre à préciser',
-        step: 'precisions',
+        field: 'sucre',
       },
       ...(draft.q2
         ? [
             {
               label: draft.q2 === 'onctueux' ? 'Onctueux' : 'Ferme',
-              step: 'precisions' as const,
+              field: 'texture' as const,
             },
           ]
         : []),
       ...(draft.envie
-        ? [{ label: envieLabel(draft.envie), step: 'envie' as const }]
+        ? [{ label: envieLabel(draft.envie), field: 'envie' as const }]
         : []),
     ];
 
@@ -471,22 +487,10 @@ export function ComposerOutcome({
             />
           ))}
         </fieldset>
-        <div className="composer-understood">
-          <p>Ce que nous avons compris (cliquez pour modifier)</p>
-          {edits
-            .filter(({ label }) => label)
-            .map(({ label, step: editStep }) => (
-              <button
-                type="button"
-                key={`${editStep}-${label}`}
-                onClick={() => onNavigate(editStep)}
-                aria-label={`Modifier ${label}`}
-              >
-                {label} <Pencil size={14} aria-hidden="true" />
-              </button>
-            ))}
-        </div>
-        <div className="composer-outcome-attribution">
+        <aside
+          className="composer-outcome-attribution"
+          aria-label="Source des repères marché"
+        >
           <p>{response.attribution}</p>
           {!!response.remarques.length && (
             <details>
@@ -498,6 +502,21 @@ export function ComposerOutcome({
               </ul>
             </details>
           )}
+        </aside>
+        <div className="composer-understood">
+          <p>Ce que nous avons compris (cliquez pour modifier)</p>
+          {edits
+            .filter(({ label }) => label)
+            .map(({ label, field }) => (
+              <button
+                type="button"
+                key={field}
+                onClick={() => onEditField(field)}
+                aria-label={`Modifier ${label}`}
+              >
+                {label} <Pencil size={14} aria-hidden="true" />
+              </button>
+            ))}
         </div>
         <div className="composer-choose-actions">
           {!selected && (
@@ -578,8 +597,8 @@ export function ComposerOutcome({
               Dites-nous ce qui ne convient pas
             </h1>
             <p className="composer-outcome-lead">
-              Précisez une contrainte ou modifiez les goûts pour relancer la
-              recherche.
+              Ajoutez une contrainte à la recherche. Pour changer le produit,
+              les goûts ou la texture, revenez au récapitulatif.
             </p>
           </div>
           {error && (
@@ -588,40 +607,53 @@ export function ComposerOutcome({
             </p>
           )}
           <div className="composer-outcome-field">
-            <label htmlFor={`${formId}-adjust`}>
-              Ce qui manque ou ne correspond pas
-            </label>
+            <label htmlFor={`${formId}-adjust`}>Contrainte à ajouter</label>
             <textarea
               id={`${formId}-adjust`}
               value={adjustment}
-              onChange={(event) => setAdjustment(event.target.value)}
+              onChange={(event) => onAdjustmentChange(event.target.value)}
               maxLength={allowedExtra}
+              disabled={allowedExtra === 0}
               rows={3}
               aria-describedby={`${formId}-adjust-hint`}
             />
             <p id={`${formId}-adjust-hint`} className="composer-outcome-note">
               {allowedExtra > 0
                 ? 'Par exemple : je cherche un arôme sans colorant.'
-                : 'La description a atteint sa longueur maximale. Vous pouvez la modifier dans le récapitulatif.'}
+                : 'La description a atteint sa longueur maximale.'}
             </p>
           </div>
           <div className="composer-outcome-actions">
-            <button
-              type="submit"
-              className="composer-primary"
-              disabled={
-                !adjustment.trim() || adjustment.trim().length > allowedExtra
-              }
-            >
-              Voir d’autres arômes <ArrowRight size={20} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="composer-secondary"
-              onClick={() => onNavigate('gout')}
-            >
-              Modifier mes choix
-            </button>
+            {allowedExtra > 0 ? (
+              <button
+                type="submit"
+                className="composer-primary"
+                disabled={
+                  !adjustment.trim() || adjustment.trim().length > allowedExtra
+                }
+              >
+                Relancer avec cette contrainte{' '}
+                <ArrowRight size={20} aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="composer-primary"
+                onClick={() => onNavigate('recap')}
+              >
+                Modifier la description{' '}
+                <ArrowRight size={20} aria-hidden="true" />
+              </button>
+            )}
+            {allowedExtra > 0 && (
+              <button
+                type="button"
+                className="composer-secondary"
+                onClick={() => onNavigate('recap')}
+              >
+                Modifier mes choix
+              </button>
+            )}
             <button type="button" className="composer-link" onClick={onExpert}>
               Parler de mon projet à un expert
             </button>

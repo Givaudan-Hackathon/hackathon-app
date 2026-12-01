@@ -269,7 +269,20 @@
   overflow-wrap: anywhere;
 }
 .composer-recommendation-intro > p {
+  margin-top: 10px;
+}
+.composer-recommendation-reason {
+  display: grid;
+  gap: 4px;
   margin-top: 14px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--outcome-line);
+  color: var(--outcome-muted);
+  font-size: 15px;
+}
+.composer-recommendation-reason h3 {
+  font: 700 14px / 1.4 var(--composer-body);
+  color: var(--composer-ink);
 }
 .composer-recommendation-content h2,
 .composer-request-heading h2,
@@ -282,10 +295,14 @@
 }
 .composer-recommendation-profile,
 .composer-recommendation-use,
-.composer-recommendation-evidence {
+.composer-recommendation-market {
   margin-top: 15px;
   color: var(--outcome-muted);
   font-size: 15px;
+}
+.composer-recommendation-profile {
+  border-top: 1px solid var(--outcome-line);
+  padding-top: 14px;
 }
 .composer-recommendation-profile > p:first-child {
   margin-bottom: 8px;
@@ -322,16 +339,12 @@
   padding-top: 8px;
   font-size: 14px;
 }
-.composer-recommendation-evidence {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  font-size: 14px;
-}
 .composer-recommendation-market {
+  grid-row: 3;
   display: flex;
   gap: 8px;
   align-items: center;
+  font-size: 14px;
   font-weight: 600;
 }
 .composer-recommendation-market img {
@@ -341,6 +354,7 @@
   flex: none;
 }
 .composer-recommendation-use {
+  grid-row: 4;
   border-top: 1px solid var(--outcome-line);
   padding-top: 14px;
   display: flex;
@@ -378,7 +392,7 @@
   border-color: var(--composer-ink);
 }
 .composer-outcome-attribution {
-  margin-top: 12px;
+  margin-top: 16px;
   font-size: 14px;
   color: var(--outcome-muted);
 }
@@ -818,8 +832,13 @@
   }
   .composer-recommendation,
   .composer-recommendation-content {
-    grid-row: auto;
     grid-template-rows: auto;
+  }
+  .composer-recommendation,
+  .composer-recommendation-content,
+  .composer-recommendation-market,
+  .composer-recommendation-use {
+    grid-row: auto;
   }
   .composer-empty-visual {
     grid-row: 1;
@@ -833,6 +852,12 @@
 @media (max-width: 720px) {
   .composer-outcome {
     padding-block: 20px 96px;
+  }
+  .composer-recommendation-visual {
+    aspect-ratio: 2 / 1;
+  }
+  .composer-recommendation-content {
+    padding: 18px 18px 20px;
   }
   .composer-outcome-progress {
     font-size: 14px;

@@ -1,6 +1,9 @@
 export type CompositionStep =
   'produit' | 'envie' | 'gout' | 'nuance' | 'precisions' | 'recap';
 
+export type RecapField =
+  'produit' | 'envie' | 'gout' | 'nuance' | 'texture' | 'sucre';
+
 export type OutcomeStep =
   | 'choisir'
   | 'ajuster'

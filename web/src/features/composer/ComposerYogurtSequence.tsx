@@ -8,6 +8,10 @@ const entryDelay = 520;
 const shortestTransition = 0.35;
 const width = 500;
 const height = 551;
+const lookAhead = 12;
+const rewindBuffer = 32;
+const nextGestureFrames = 5;
+const maxPendingFrames = 12;
 
 // Repères, à partir de zéro, de la prise détourée du prototype.
 const marks = {
@@ -56,8 +60,7 @@ export function yogurtFrameFor(
 
 type Frame = {
   image: HTMLImageElement;
-  ready: boolean;
-  decoded: Promise<boolean>;
+  status: 'loading' | 'ready' | 'failed';
 };
 
 export function ComposerYogurtSequence({
@@ -86,10 +89,13 @@ export function ComposerYogurtSequence({
     const context = node?.getContext('2d');
     if (!node || !context) return;
 
-    let current = true;
     let animation = 0;
     let previousTime = 0;
     const frames = buffer.current;
+    let displayed = node.dataset.drawn ? Number(node.dataset.drawn) : null;
+    // Si la précédente transition attendait des images, le nouveau geste
+    // repart de l'image visible et ne saute pas à sa position théorique.
+    position.current = displayed ?? position.current;
     const direction = target < position.current ? -1 : 1;
     const speed = Math.min(
       sourceFps * (direction > 0 ? 1.15 : 2.3),
@@ -98,41 +104,83 @@ export function ComposerYogurtSequence({
     holdUntil.current ??=
       firstFrame === marks.empty ? performance.now() + entryDelay : 0;
 
-    function load(index: number) {
+    function load(index: number, priority: 'high' | 'auto' = 'auto') {
       const cached = frames.get(index);
-      if (cached) return cached;
+      if (cached) {
+        if (priority === 'high') cached.image.fetchPriority = 'high';
+        return cached;
+      }
       const image = new Image();
+      image.fetchPriority = priority;
       image.src = frameUrl(index);
-      const frame: Frame = {
-        image,
-        ready: false,
-        decoded: image.decode().then(
-          () => (frame.ready = true),
-          () => false,
-        ),
-      };
+      const frame: Frame = { image, status: 'loading' };
+      void image.decode().then(
+        () => (frame.status = 'ready'),
+        () => (frame.status = 'failed'),
+      );
       frames.set(index, frame);
       return frame;
     }
 
-    function paint(index: number, frame: Frame) {
-      if (!current || !node || !context || node.dataset.drawn === String(index))
-        return;
-      context.clearRect(0, 0, width, height);
-      context.drawImage(frame.image, 0, 0, width, height);
-      node.dataset.drawn = String(index);
+    const start = Math.round(position.current);
+    const targetFrame = load(target, 'high');
+    load(start, 'high');
+    // Charge les premières images après le repère pendant le geste actuel.
+    // Les requêtes d'une transition longue ne retardent ainsi pas le début
+    // de la suivante derrière toute sa file d'images intermédiaires.
+    for (let offset = 1; offset <= nextGestureFrames; offset++) {
+      const next = target + direction * offset;
+      if (next >= 0 && next < frameCount) load(next);
+    }
+
+    function paintReady(index: number) {
+      if (!node || !context) return;
+      const previous = displayed ?? start - direction;
+      // Sur un débit limité, une image peut se décoder après son échéance.
+      // Affiche la plus récente déjà prête, sans remonter le geste.
+      for (
+        let candidate = index;
+        (candidate - previous) * direction > 0;
+        candidate -= direction
+      ) {
+        const frame = frames.get(candidate);
+        if (frame?.status !== 'ready') continue;
+        context.clearRect(0, 0, width, height);
+        context.drawImage(frame.image, 0, 0, width, height);
+        node.dataset.drawn = String(candidate);
+        displayed = candidate;
+        break;
+      }
     }
 
     function prepare(index: number) {
-      // Garde un petit voisinage décodé pour l'aller et le retour, au lieu
-      // de décoder toute la vidéo dès l'entrée sur le parcours.
-      for (const cachedIndex of frames.keys()) {
-        if (cachedIndex !== target && Math.abs(cachedIndex - index) > 16)
+      let pending = 0;
+      for (const [cachedIndex, frame] of frames) {
+        if (frame.status === 'loading') {
+          pending += 1;
+          continue;
+        }
+        const offset = (cachedIndex - index) * direction;
+        const nextGesture = (cachedIndex - target) * direction;
+        if (
+          (offset < -rewindBuffer || offset > lookAhead) &&
+          (nextGesture < 0 || nextGesture > nextGestureFrames)
+        ) {
           frames.delete(cachedIndex);
+        }
       }
-      for (let offset = -5; offset <= 12; offset++) {
+      // Évite qu'une file d'images déjà dépassées monopolise le débit
+      // pendant le geste actuel et le clic suivant.
+      for (
+        let offset = 0;
+        offset <= lookAhead && pending < maxPendingFrames;
+        offset++
+      ) {
         const neighbor = index + direction * offset;
-        if (neighbor >= 0 && neighbor < frameCount) load(neighbor);
+        if (neighbor < 0 || neighbor >= frameCount || frames.has(neighbor))
+          continue;
+        load(neighbor);
+        pending += 1;
       }
     }
 
@@ -149,26 +197,16 @@ export function ComposerYogurtSequence({
       }
 
       const index = Math.round(position.current);
-      const frame = load(index);
-      if (frame.ready) paint(index, frame);
+      paintReady(index);
       prepare(index);
-      if (position.current !== target) {
+      if (position.current !== target || targetFrame.status === 'loading') {
         animation = requestAnimationFrame(play);
-      } else if (!frame.ready) {
-        void frame.decoded.then((ready) => {
-          if (ready) paint(index, frame);
-        });
       }
     }
 
-    load(Math.round(position.current));
-    load(target);
-    prepare(Math.round(position.current));
+    prepare(start);
     animation = requestAnimationFrame(play);
-    return () => {
-      current = false;
-      cancelAnimationFrame(animation);
-    };
+    return () => cancelAnimationFrame(animation);
   }, [firstFrame, still, target]);
 
   const poster = still ? target : firstFrame;

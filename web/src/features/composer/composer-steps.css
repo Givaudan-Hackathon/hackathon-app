@@ -47,7 +47,7 @@
   margin: 0;
   color: #fff;
   text-shadow:
-    0 1px 2px rgb(40 22 6 / 40%),
+    0 0 2px rgb(40 22 6 / 85%),
     0 8px 30px rgb(40 22 6 / 18%);
   font-family: var(--composer-display);
   letter-spacing: -0.03em;
@@ -496,6 +496,14 @@
 }
 
 .composer-dock-inline input,
+.composer-recap-field label {
+  text-align: start;
+  font-weight: 700;
+}
+.composer-recap-field label span {
+  color: var(--steps-muted);
+  font-weight: 500;
+}
 .composer-recap-field textarea {
   border: 1.5px solid var(--steps-border);
   color: var(--steps-ink);
@@ -602,7 +610,10 @@
 }
 .composer-dock-error {
   flex-basis: 100%;
-  color: #87251e;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fff0eb;
+  color: #681a15;
   font-size: 0.87rem;
   font-weight: 600;
   text-align: center;
@@ -791,28 +802,36 @@
   gap: 6px;
   margin: 0;
 }
-.composer-recap-profile > div {
+.composer-recap-profile > button {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   max-width: 100%;
+  min-height: 44px;
   border: 1px solid var(--steps-border);
   border-radius: 999px;
   padding: 6px 14px;
   background: var(--steps-glass);
+  color: var(--composer-ink);
+  text-align: start;
   font-size: 14px;
 }
-.composer-recap-profile dt {
+.composer-recap-profile > button:hover {
+  border-color: var(--composer-ink);
+}
+.composer-recap-profile button span {
   color: var(--steps-muted);
   white-space: nowrap;
 }
-.composer-recap-profile dt::after {
+.composer-recap-profile button span::after {
   content: ' :';
 }
-.composer-recap-profile dd {
-  margin: 0;
+.composer-recap-profile button strong {
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+.composer-recap-profile button svg {
+  flex: none;
 }
 .composer-recap-profile [data-pending] {
   color: var(--steps-muted);

@@ -1,22 +1,18 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, Check, List } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import type { ParcoursResponse } from '../../../../api/src/contracts/parcours.ts';
 import { recommanderAromes } from '../../services/parcours-service.ts';
 import { ComposerHome } from './ComposerHome.tsx';
 import { ComposerOutcome } from './ComposerOutcome.tsx';
 import { ComposerScene } from './ComposerScene.tsx';
 import { ComposerSteps } from './ComposerSteps.tsx';
-import {
-  buildDescription,
-  effectiveFruits,
-  tasteTerms,
-  productLabel,
-} from './catalog.ts';
+import { effectiveFruits, tasteTerms, productLabel } from './catalog.ts';
 import type {
   ComposerDraft,
   ComposerProject,
   ComposerStep,
   CompositionStep,
+  RecapField,
 } from './composer-types.ts';
 import { compositionTheme } from './composer-theme.ts';
 import './composer.css';
@@ -58,21 +54,13 @@ const screenOrder: readonly ComposerStep[] = [
 ];
 const outcomeSteps = screenOrder.slice(screenOrder.indexOf('choisir'));
 
-const screenLabels: Readonly<Record<ComposerStep, string>> = {
-  accueil: 'Accueil · La recette se compose au défilement',
-  produit: 'Composer · Le produit',
-  envie: 'Composer · L’envie',
-  gout: 'Composer · Le goût',
-  nuance: 'Composer · La nuance de la mangue',
-  precisions: 'Composer · Les précisions',
-  recap: 'Composer · Le récapitulatif',
-  chargement: 'Recherche des arômes',
-  choisir: 'Choisir · Les arômes',
-  ajuster: 'Aucun ne me convient',
-  'sans-resultat': 'Pas d’arôme assez proche',
-  projet: 'Demande · Votre projet',
-  coordonnees: 'Demande · Vos coordonnées',
-  confirmation: 'Demande simulée',
+const editScreens: Record<RecapField, CompositionStep> = {
+  produit: 'produit',
+  envie: 'envie',
+  gout: 'gout',
+  nuance: 'nuance',
+  texture: 'precisions',
+  sucre: 'precisions',
 };
 
 function compositionSteps(draft: ComposerDraft): CompositionStep[] {
@@ -93,14 +81,6 @@ function updateDraft(
   const next = { ...current, ...patch };
   if (!next.fruits.includes('mangue')) next.q1 = null;
   if (next.product !== 'yaourt') next.q2 = null;
-  const before = { ...current, desc: '' };
-  const after = { ...next, desc: '' };
-  if (
-    patch.desc === undefined &&
-    JSON.stringify(before) !== JSON.stringify(after)
-  ) {
-    next.desc = '';
-  }
   return next;
 }
 
@@ -124,15 +104,24 @@ export function ComposerApp() {
   const [step, setStep] = useState<ComposerStep>(() =>
     window.location.hash === '#produit' ? 'produit' : 'accueil',
   );
-  const [draft, setDraft] = useState(emptyDraft);
+  const [savedDraft, setDraft] = useState(emptyDraft);
+  const [edit, setEdit] = useState<{
+    field: RecapField;
+    draft: ComposerDraft;
+    source: 'recap' | 'choisir';
+  } | null>(null);
+  const draft = edit?.draft ?? savedDraft;
+  const editingField = edit?.field;
+  const [adjustment, setAdjustment] = useState('');
   const [projectChoices, setProjectChoices] = useState(emptyProject);
   const projectReady = Object.values(projectChoices).every(Boolean);
   const [response, setResponse] = useState<ParcoursResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expert, setExpert] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mainElement = useRef<HTMLElement>(null);
-  const screensMenu = useRef<HTMLDetailsElement>(null);
+  const returnFocus = useRef<RecapField | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
   const searchFrom = useRef<'recap' | 'ajuster'>('recap');
   const [scrolled, setScrolled] = useState(false);
@@ -171,26 +160,48 @@ export function ComposerApp() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (step === 'accueil') return;
+
+    if (step === 'recap' && returnFocus.current) {
+      const field = returnFocus.current;
+      returnFocus.current = null;
+      const button = mainElement.current?.querySelector<HTMLButtonElement>(
+        `[data-recap-field="${field}"]`,
+      );
+      if (button) {
+        button.focus();
+        return;
+      }
+    }
+
+    if (editingField === 'texture' || editingField === 'sucre') {
+      mainElement.current
+        ?.querySelector<HTMLElement>(`[data-edit-field="${editingField}"]`)
+        ?.focus();
+      return;
+    }
+
     const heading = mainElement.current?.querySelector('h1');
     heading?.setAttribute('tabindex', '-1');
     heading?.focus({ preventScroll: true });
-  }, [step]);
+  }, [step, editingField]);
 
   useEffect(() => {
     function restoreStep() {
+      setEdit(null);
       activeRequest.current?.abort();
       activeRequest.current = null;
       const hash = window.location.hash.slice(1);
-      const wizard = compositionSteps(draft);
+      const wizard = compositionSteps(savedDraft);
       const composition = wizard.find((screen) => hash === screen);
       const result = outcomeSteps.find((screen) => hash === screen);
-      const hasTaste = draft.fruits.length > 0 || Boolean(draft.tastes.trim());
+      const hasTaste =
+        savedDraft.fruits.length > 0 || Boolean(savedDraft.tastes.trim());
       if (!hash || hash === 'accueil') {
         setStep('accueil');
       } else if (
         composition === 'produit' ||
         (composition &&
-          draft.product &&
+          savedDraft.product &&
           (composition === 'envie' || composition === 'gout' || hasTaste))
       ) {
         setStep(composition);
@@ -200,7 +211,8 @@ export function ComposerApp() {
       } else if (
         (result === 'ajuster' && response && !response.sans_resultat) ||
         (result === 'sans-resultat' && response?.sans_resultat) ||
-        (result === 'projet' && (expert || selectedId))
+        (result === 'projet' && (expert || selectedId)) ||
+        (result === 'confirmation' && confirmed)
       ) {
         setStep(result);
       } else if (result === 'coordonnees' && (expert || selectedId)) {
@@ -208,7 +220,11 @@ export function ComposerApp() {
         window.history.replaceState(null, '', '#' + target);
         setStep(target);
       } else {
-        const fallback = draft.product ? 'produit' : 'accueil';
+        const fallback = hasTaste
+          ? 'recap'
+          : savedDraft.product
+            ? 'produit'
+            : 'accueil';
         window.history.replaceState(null, '', '#' + fallback);
         setStep(fallback);
       }
@@ -216,24 +232,26 @@ export function ComposerApp() {
     }
     window.addEventListener('popstate', restoreStep);
     return () => window.removeEventListener('popstate', restoreStep);
-  }, [draft, response, selectedId, expert, projectReady]);
+  }, [savedDraft, response, selectedId, expert, projectReady, confirmed]);
 
-  function navigate(target: ComposerStep) {
+  function navigate(target: ComposerStep, replace = false) {
     setDirection(
       screenOrder.indexOf(target) < screenOrder.indexOf(step) ? -1 : 1,
     );
     if (window.location.hash !== '#' + target) {
-      window.history.pushState(null, '', '#' + target);
+      if (replace) window.history.replaceState(null, '', '#' + target);
+      else window.history.pushState(null, '', '#' + target);
     }
     setStep(target);
     setError(null);
   }
 
   function goTo(target: ComposerStep) {
-    if (target === 'choisir') setExpert(false);
-    if (target === 'recap' && !draft.desc) {
-      setDraft({ ...draft, desc: buildDescription(draft) });
+    if (target === 'choisir' && expert) {
+      setExpert(false);
+      setConfirmed(false);
     }
+    if (target === 'confirmation') setConfirmed(true);
     navigate(target);
   }
 
@@ -242,35 +260,63 @@ export function ComposerApp() {
     setSelectedId(null);
     setProjectChoices(emptyProject);
     setExpert(false);
+    setConfirmed(false);
+    setAdjustment('');
+  }
+
+  function commitDraft(next: ComposerDraft) {
+    if (JSON.stringify(next) === JSON.stringify(savedDraft)) return;
+    invalidateResults();
+    setDraft(next);
   }
 
   function patchDraft(patch: Partial<ComposerDraft>) {
     const next = updateDraft(draft, patch);
-    if (JSON.stringify(next) !== JSON.stringify(draft)) {
-      invalidateResults();
-      setDraft(next);
-    }
+    if (edit) setEdit({ ...edit, draft: next });
+    else commitDraft(next);
     return next;
   }
 
+  function editField(field: RecapField, source: 'recap' | 'choisir' = 'recap') {
+    setEdit({ field, draft: savedDraft, source });
+    navigate(editScreens[field]);
+  }
+
+  function returnToRecap(field: RecapField) {
+    returnFocus.current = field;
+    setEdit(null);
+    navigate('recap', true);
+  }
+
   function goNext(patch: Partial<ComposerDraft> = {}) {
+    if (edit) {
+      commitDraft(updateDraft(draft, patch));
+      returnToRecap(edit.field);
+      return;
+    }
     const next = patchDraft(patch);
     const screens = compositionSteps(next);
     const target = screens[screens.findIndex((screen) => screen === step) + 1];
-    if (!target) return;
-    if (target === 'recap' && !next.desc) {
-      setDraft({ ...next, desc: buildDescription(next) });
-    }
-    navigate(target);
+    if (target) navigate(target);
   }
 
   function goBack() {
+    if (edit) {
+      if (edit.source === 'choisir') {
+        setEdit(null);
+        navigate('choisir', true);
+      } else {
+        returnToRecap(edit.field);
+      }
+      return;
+    }
     const previous =
       itinerary[itinerary.findIndex((screen) => screen === step) - 1];
     goTo(previous ?? 'accueil');
   }
 
   function stopSearch(target: ComposerStep) {
+    setEdit(null);
     activeRequest.current?.abort();
     activeRequest.current = null;
     navigate(target);
@@ -301,7 +347,10 @@ export function ComposerApp() {
       if (controller.signal.aborted) return;
       setResponse(result);
       setSelectedId(null);
+      setProjectChoices(emptyProject);
       setExpert(false);
+      setConfirmed(false);
+      setAdjustment('');
       if (extra.trim()) setDraft({ ...draft, desc });
       navigate(result.sans_resultat ? 'sans-resultat' : 'choisir');
     } catch (issue) {
@@ -360,36 +409,6 @@ export function ComposerApp() {
         )
       : theme.word;
 
-  const hasTaste = draft.fruits.length > 0 || Boolean(draft.tastes.trim());
-  const availableScreens = screenOrder.filter((screen) => {
-    switch (screen) {
-      case 'accueil':
-      case 'produit':
-        return true;
-      case 'envie':
-      case 'gout':
-        return Boolean(draft.product);
-      case 'nuance':
-        return draft.fruits.includes('mangue');
-      case 'precisions':
-      case 'recap':
-        return Boolean(draft.product) && hasTaste;
-      case 'choisir':
-      case 'ajuster':
-        return Boolean(response && !response.sans_resultat);
-      case 'sans-resultat':
-        return Boolean(response?.sans_resultat);
-      case 'projet':
-        return Boolean(expert || selectedId);
-      case 'coordonnees':
-        return projectReady && Boolean(expert || selectedId);
-      case 'confirmation':
-        return step === 'confirmation';
-      default:
-        return false;
-    }
-  });
-
   return (
     <div
       className="composer"
@@ -426,8 +445,14 @@ export function ComposerApp() {
           </button>
           <nav aria-label="Étapes du parcours" className="composer-progress">
             <p className="composer-progress-label">
-              <strong>{phases[phase] ?? '4 étapes'}</strong>
-              {detail ? ' · ' + detail : ''}
+              {step === 'coordonnees' ? (
+                <strong>{detail}</strong>
+              ) : (
+                <>
+                  <strong>{phases[phase] ?? '4 étapes'}</strong>
+                  {detail ? ' · ' + detail : ''}
+                </>
+              )}
             </p>
             <ol>
               {phases.map((label, index) => {
@@ -484,6 +509,8 @@ export function ComposerApp() {
             onPatch={patchDraft}
             onNext={goNext}
             onBack={goBack}
+            onEdit={editField}
+            editingField={editingField}
             onSubmit={() => void search('recap')}
             scene={
               <ComposerScene
@@ -519,19 +546,26 @@ export function ComposerApp() {
               response={response}
               selectedId={selectedId}
               projectChoices={projectChoices}
-              onProjectChoice={(key, value) =>
-                setProjectChoices((choices) => ({ ...choices, [key]: value }))
-              }
+              onProjectChoice={(key, value) => {
+                if (projectChoices[key] === value) return;
+                setConfirmed(false);
+                setProjectChoices((choices) => ({ ...choices, [key]: value }));
+              }}
               onSelect={(id) => {
+                if (id !== selectedId) setConfirmed(false);
                 setSelectedId(id);
                 setExpert(false);
               }}
               expert={expert}
               onExpert={() => {
+                setConfirmed(false);
                 setExpert(true);
                 navigate('projet');
               }}
               onNavigate={goTo}
+              onEditField={(field) => editField(field, 'choisir')}
+              adjustment={adjustment}
+              onAdjustmentChange={setAdjustment}
               onAdjust={(description) => void search('ajuster', description)}
               onRestart={restart}
               composition={
@@ -550,56 +584,6 @@ export function ComposerApp() {
           </div>
         )}
       </main>
-      <footer className="composer-footer">
-        <div className="composer-wrap composer-footer-inner">
-          <span>
-            Repères marché : Open Food Facts (ODbL) · Visuels générés avec
-            Gemini
-          </span>
-          <details
-            ref={screensMenu}
-            className="composer-screen-menu"
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape' || !screensMenu.current?.open) return;
-              screensMenu.current.open = false;
-              screensMenu.current.querySelector('summary')?.focus();
-            }}
-          >
-            <summary>
-              <List size={16} aria-hidden="true" /> Écrans du prototype
-            </summary>
-            <div className="composer-screen-menu-panel">
-              <h2>Aller à un écran disponible</h2>
-              <ol>
-                {availableScreens.map((target, index) => (
-                  <li key={target}>
-                    <button
-                      type="button"
-                      aria-current={target === step ? 'step' : undefined}
-                      onClick={() => {
-                        if (screensMenu.current)
-                          screensMenu.current.open = false;
-                        if (target === step) {
-                          mainElement.current?.focus();
-                        } else {
-                          activeRequest.current?.abort();
-                          activeRequest.current = null;
-                          goTo(target);
-                        }
-                      }}
-                    >
-                      <span aria-hidden="true">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      {screenLabels[target]}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </details>
-        </div>
-      </footer>
     </div>
   );
 }
