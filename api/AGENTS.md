@@ -7,7 +7,8 @@ décisions dans `../docs/adr/`. Ce fichier est maintenu par les Tech leads.
 
 - Depuis la racine : `npm run dev -w api` démarre l’API NestJS sur 3000 en watch mode ; `npm run build -w api` produit `dist/main.js`.
 - `npm run start:prod -w api` exécute le code compilé depuis `dist/main` ; la configuration locale vient de `api/.env`, préparé depuis `.env.example` et chargé dans `src/main.ts` via `process.loadEnvFile()`.
-- GET `/api/health` vérifie réellement PostgreSQL et retourne `{ status, timestamp, db }` avec `db` = `SELECT version()`. GET `/api/questions` lit les échanges ; POST `/api/questions` utilise le fournisseur IA puis insère une ligne.
+- GET `/api/health/live` vérifie que NestJS répond. GET `/api/health` vérifie PostgreSQL et retourne `{ status, timestamp, db }`. En développement, `db` contient la version réelle. GET `/api/questions` lit les échanges et POST `/api/questions` utilise le fournisseur IA puis insère une ligne en développement.
+- `APP_MODE=public-demo` sert le build React, retire les routes de diagnostic et impose TLS vérifié pour PostgreSQL. La conversation publique répond 503 jusqu’au raccordement du cache. Voir l’[ADR 0011](../docs/adr/0011-deploiement.md).
 
 ## Frontières et contrat
 

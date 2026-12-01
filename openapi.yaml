@@ -4,8 +4,8 @@ info:
   version: 0.2.0
   description: >-
     Contrat des routes implémentées dans l'API NestJS.
-    Expose les routes de démonstration (santé, questions) et le relais vers
-    l'assistant Python (conversation) pour la création de briefs.
+    Expose les sondes de santé et les routes de conversation.
+    Les questions de diagnostic et le relais vers Python sont disponibles en développement.
 servers:
   - url: http://localhost:3000
     description: API NestJS locale ; le front Vite utilise son proxy /api.
@@ -14,6 +14,26 @@ tags:
   - name: Questions de démonstration
   - name: Conversation (Data)
 paths:
+  /api/health/live:
+    get:
+      operationId: lireDisponibilite
+      tags: [Santé]
+      summary: Vérifier que NestJS répond
+      description: Sonde de vie sans appel à PostgreSQL.
+      responses:
+        '200':
+          description: Le processus HTTP répond.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    const: ok
+              example:
+                status: ok
+
   /api/health:
     get:
       operationId: lireSante
@@ -21,7 +41,7 @@ paths:
       summary: Vérifier la connexion à PostgreSQL
       responses:
         '200':
-          description: PostgreSQL répond ; sa version réelle est renvoyée.
+          description: PostgreSQL répond. Sa version est incluse en développement et le nom PostgreSQL est renvoyé en mode public.
           content:
             application/json:
               schema:
@@ -32,13 +52,19 @@ paths:
                 db: PostgreSQL 17
         '500':
           $ref: '#/components/responses/ErreurInterne'
+        '503':
+          description: En mode public, la connexion à PostgreSQL est indisponible.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
 
   /api/questions:
     get:
       operationId: listerQuestions
       tags: [Questions de démonstration]
       summary: Lire les dix derniers échanges au maximum
-      description: Tri par identifiant décroissant, du plus récent au plus ancien.
+      description: Route de développement. Tri par identifiant décroissant, du plus récent au plus ancien.
       responses:
         '200':
           description: Liste éventuellement vide des échanges enregistrés.
@@ -49,12 +75,15 @@ paths:
                 maxItems: 10
                 items:
                   $ref: '#/components/schemas/Echange'
+        '404':
+          $ref: '#/components/responses/DiagnosticIndisponible'
         '500':
           $ref: '#/components/responses/ErreurInterne'
     post:
       operationId: creerQuestion
       tags: [Questions de démonstration]
       summary: Obtenir une réponse IA puis enregistrer l’échange
+      description: Route de développement.
       requestBody:
         required: true
         content:
@@ -70,6 +99,8 @@ paths:
                 $ref: '#/components/schemas/Echange'
         '400':
           $ref: '#/components/responses/Erreur400'
+        '404':
+          $ref: '#/components/responses/DiagnosticIndisponible'
         '500':
           $ref: '#/components/responses/ErreurInterne'
         '502':
@@ -85,8 +116,9 @@ paths:
       tags: [Conversation (Data)]
       summary: Relayer un message à l'assistant Python (Data)
       description: >-
-        Transmet un message au moteur Python et valide son snapshot complet. Permet de décrire
-        un besoin, de choisir une piste d'arôme (via son ID) et de générer un brief.
+        En développement, transmet un message au moteur Python et valide son snapshot complet.
+        Permet de décrire un besoin, de choisir une piste d'arôme (via son ID) et de générer un brief.
+        Le mode public répond 503 pendant la préparation du cache.
       requestBody:
         required: true
         content:
@@ -286,6 +318,12 @@ components:
           type: string
 
   responses:
+    DiagnosticIndisponible:
+      description: Route de diagnostic absente du mode public.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
     Erreur400:
       description: Requête invalide.
       content:
@@ -303,7 +341,7 @@ components:
           example:
             error: Le service a renvoyé une erreur illisible.
     Erreur503:
-      description: Service distant injoignable, en panne (5xx) ou limité (429).
+      description: Service distant injoignable, en panne (5xx) ou limité (429), ou parcours public en préparation.
       content:
         application/json:
           schema:

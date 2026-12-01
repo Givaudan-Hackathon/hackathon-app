@@ -5,6 +5,11 @@ import { HealthService } from './health.service.js';
 export class HealthController {
   constructor(private readonly health: HealthService) {}
 
+  @Get('live')
+  live() {
+    return { status: 'ok' as const };
+  }
+
   @Get()
   check() {
     return this.health.check();

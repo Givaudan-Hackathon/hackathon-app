@@ -1,4 +1,10 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import {
+  HttpException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { isPublicDemo } from '../app-mode.js';
 import { snapshotSchema } from '../contracts/conversation.js';
 import { ConversationRequestDto } from './dto/conversation-request.dto.js';
 
@@ -16,6 +22,11 @@ export class ConversationService {
   async relayToPython(
     payload: ConversationRequestDto,
   ): Promise<Record<string, unknown>> {
+    if (isPublicDemo()) {
+      throw new ServiceUnavailableException(
+        'Le parcours de démonstration est en cours de préparation.',
+      );
+    }
     const baseUrl = process.env.DATA_API_BASE_URL;
     const timeout = Number(process.env.DATA_API_TIMEOUT_MS ?? 30_000);
     let url: URL;

@@ -65,6 +65,39 @@ VS Code le démarre explicitement avec `db` via `runServices`.
 Le tag `m2` publié sur `0283185` précède ce changement : il ne sera pas déplacé
 sans validation de la nouvelle version, avant le passage de l’équipe.
 
+## Image de production — essai local
+
+L’image Node 24 sert React et l’API NestJS depuis une seule origine. Elle
+utilise une connexion PostgreSQL avec TLS vérifié. Renseigner `DATABASE_URL`
+dans l’environnement avant de lancer le conteneur.
+
+```bash
+docker build -f Dockerfile.production -t hackathon-app:production .
+docker run --rm -p 127.0.0.1:3080:3000 --env DATABASE_URL hackathon-app:production
+```
+
+Ouvrir http://localhost:3080. `GET /api/health/live` répond sans solliciter
+PostgreSQL et sert de sonde Render. `GET /api/health` vérifie la connexion
+PostgreSQL. Le mode public renvoie 503 pour la conversation pendant la
+préparation du cache. Voir les [décisions de déploiement](docs/adr/0011-deploiement.md)
+et de [cache conversationnel](docs/adr/0012-cache-conversationnel.md).
+
+### Vérifier la connexion à Neon en local
+
+Pour un essai local, copier la chaîne de connexion depuis le bouton
+**Connect** dans la console Neon et l’affecter à `DATABASE_URL` dans
+`.env.local` à la racine. NestJS utilise cette variable avec le pool
+PostgreSQL existant en mode public.
+
+```bash
+npm run build
+APP_MODE=public-demo PORT=3080 node --env-file=.env.local api/dist/main.js
+```
+
+Dans un autre terminal, `curl --fail http://127.0.0.1:3080/api/health` vérifie
+la connexion à Neon par une requête SQL. Dans Render, renseigner la même
+variable dans l’environnement du service.
+
 ## Prototype client React
 
 Le [cadrage web](docs/ARCHITECTURE-WEB.md), livré dans le ticket #19 / PR #22,
