@@ -707,8 +707,12 @@ class MoteurV22(MoteurV21):
         return masque
 
     def etude(self, division: str, arome: str | None, type_produit: str | None, requete: str,
-              contraintes: list[str], k: int = 3) -> dict:
-        """Pistes V2.1 sur les produits du type demande qui respectent les contraintes."""
+              contraintes: list[str], k: int = 3, motifs_contraintes: dict | None = None) -> dict:
+        """Pistes V2.1 sur les produits du type demande qui respectent les contraintes.
+
+        motifs_contraintes : motifs (client, produit) a utiliser a la place de _CONTRAINTES ; seul
+        POST /parcours s'en sert (contrainte « sans sucre ajouté »). /conversation ne le passe pas."""
+        motifs_contraintes = motifs_contraintes or _CONTRAINTES
         df, sims, recherche = self._classer(division, requete)
         retenus = np.ones(len(df), dtype=bool)
         bilan_type = None
@@ -718,7 +722,7 @@ class MoteurV22(MoteurV21):
         textes_filtre = self._textes(df)[1]
         bilan = []
         for nom in contraintes:
-            motif = _CONTRAINTES[nom][1]
+            motif = motifs_contraintes[nom][1]
             if motif is None:
                 if nom not in SOLUTIONS:
                     bilan.append({"contrainte": nom, "appliquee": False,

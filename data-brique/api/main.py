@@ -3,6 +3,8 @@
 - POST /recommander : brief client -> top k produits (baseline V1, inchange).
 - POST /conversation : assistant conversationnel V2.2 (pistes d'aromes, references DEMO,
   demande d'echantillons), un message par appel, etat garde par session_id.
+- POST /parcours : reponses structurees du parcours Product (Q1 a Q7) -> 3 aromes au format de
+  l'ecran Q8 (sans etat, sans prix ni dosage).
 
 Lancement (depuis data-brique/) : .venv/Scripts/uvicorn api.main:app --port 8000
 Swagger : http://127.0.0.1:8000/docs
@@ -26,6 +28,7 @@ from src.moteur_v2 import CATALOGUE_COMPLET
 from src.moteur_v22 import ATTRIBUTION as ATTRIBUTION_V22
 from src.moteur_v22 import VERSION_V22, AssistantV22, MoteurV22, NomsDuCommerce
 from src.moteur_v22 import BANQUE_DEFAUT, TYPES, SOUS_TYPES, PROFILS
+from src.parcours import VERSION_PARCOURS, Parcours
 
 ATTRIBUTION = "Contient des données d'Open Food Facts / Open Beauty Facts, licence ODbL"
 
@@ -60,6 +63,7 @@ EXEMPLE_REPONSE = {
 moteur: MoteurV1 | None = None
 moteur_v22: MoteurV22 | None = None
 noms_du_commerce: NomsDuCommerce | None = None
+parcours: Parcours | None = None
 
 # sessions en memoire (prototype) : au plus MAX_SESSIONS, oubliees apres DUREE_SESSION
 MAX_SESSIONS = 500
@@ -72,12 +76,13 @@ verrou_sessions = threading.Lock()
 async def lifespan(_: FastAPI):
     # index TF-IDF construit une fois au demarrage (~1 s) ; moteur V2.2 partage entre les
     # sessions, modeles et vecteurs precharges (sans Ollama, l'assistant passe en repli)
-    global moteur, moteur_v22, noms_du_commerce
+    global moteur, moteur_v22, noms_du_commerce, parcours
     moteur = MoteurV1()
     moteur_v22 = MoteurV22()
     chemins = [CATALOGUE_DEFAUT] + ([CATALOGUE_COMPLET] if moteur_v22.catalogue == "complet" else [])
     noms_du_commerce = NomsDuCommerce(chemins)
     AssistantV22(moteur_v22, noms_du_commerce).prechauffer()
+    parcours = Parcours(moteur_v22, noms_du_commerce)
     yield
 
 
@@ -391,6 +396,91 @@ def _guider(reponse: ReponseConversation, session: dict, demande: MessageConvers
     return reponse
 
 
+# --- POST /parcours : écrans Q1 à Q7 du parcours Product -> écran Q8 -----------------------------
+
+class DemandeParcours(BaseModel):
+    product: str = Field(min_length=2, max_length=100,
+                         description="Q1 : id du parcours (yaourt, yaourt-boire, creme, glace, soda, the, "
+                                     "eau, sirop, vegetale) ou texte libre (« une sauce »).")
+    fruits: list[str] = Field(default=[], max_length=4,
+                              description="Q3 : fruits choisis, dans l'ordre du client (id ou libellé) ; "
+                                          "le 1er est l'arôme principal.")
+    tastes: str | None = Field(default=None, max_length=200,
+                               description="Q3 « Un autre goût ? » : texte libre, goûts séparés par des virgules.")
+    q1: Literal["mure", "acidulee", "exotique", "nsp"] | None = Field(
+        default=None, description="Q4 : nuance (exotique ajoute le fruit de la passion).")
+    q2: Literal["onctueux", "ferme"] | None = Field(default=None, description="Q5 : texture.")
+    sugar: Literal["classique", "peu", "sans"] | None = Field(
+        default=None, description="Q6 : « sans » donne la contrainte « sans sucre ajouté », "
+                                  "distincte de « peu sucré ».")
+    desc: str | None = Field(default=None, max_length=500,
+                             description="Q7 : phrase récapitulative ; sert seulement aux contraintes en "
+                                         "plus (bio, sans colorant…). Le produit, les goûts, le sucre et "
+                                         "la texture viennent des champs structurés.")
+
+    @model_validator(mode="after")
+    def _au_moins_un_gout(self):
+        if not any(f.strip() for f in self.fruits) and not (self.tastes or "").strip():
+            raise ValueError("aucun goût : fournir au moins un fruit (fruits) ou un goût (tastes)")
+        return self
+
+
+class ProfilSur5(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    fruite: int = Field(alias="Fruité", ge=1, le=5)
+    sucre: int = Field(alias="Sucré", ge=1, le=5)
+    acidule: int = Field(alias="Acidulé", ge=1, le=5)
+
+
+class AromeParcours(BaseModel):
+    id: str = Field(examples=["mangue+coco"])
+    rang: int = Field(ge=1, le=3)
+    label: str = Field(examples=["Mangue + coco"])
+    aromes: list[str] = Field(description="Arômes de la piste, le principal en premier.")
+    proximite: Literal["Très proche", "Proche", "Alternative"] = Field(
+        description="Rang 1, 2, 3 -> Très proche, Proche, Alternative.")
+    description: str = Field(description="Profils sensoriels des références DEMO, ou création sur mesure.")
+    explication: str = Field(description="Justification tirée de l'étude de marché.")
+    profil_sur_5: ProfilSur5 | None = Field(
+        description="Moyenne des profils FICTIFS des références DEMO ; null sans référence.")
+    usage: str = Field(description="Phrase construite à partir de la colonne applications des références.")
+    references: list[str] = Field(description="Codes DEMO fictifs.", examples=[["DEMO-025", "DEMO-026"]])
+    sans_reference: list[str] = Field(description="Arômes sans référence : création sur mesure.")
+    nb_produits_marche: int = Field(description="Produits du marché étudié qui justifient la piste.")
+
+
+class CompriParcours(BaseModel):
+    type_produit: str | None = Field(description="Type du moteur ; null pour un produit en texte libre.")
+    aromes: list[str] = Field(description="Arômes du client, dans son ordre ; le 1er est le principal.")
+    contraintes: list[str] = Field(examples=[["peu sucré"]])
+
+
+class ReponseParcours(BaseModel):
+    compris: CompriParcours
+    nb_produits_etudies: int = Field(description="Produits du marché étudiés (au plus 50).")
+    aromes: list[AromeParcours] = Field(min_length=3, max_length=3, description="Toujours 3 arômes.")
+    sans_resultat: bool = Field(description="true si aucun des 3 arômes n'a de référence DEMO "
+                                            "(écran « pas d'arôme assez proche »).")
+    remarques: list[str] = Field(description="Limites de l'étude à afficher ou journaliser.")
+    version_modele: str
+    attribution: str
+
+
+EXEMPLES_PARCOURS = {
+    "demo_product": {"summary": "Exemple du Product (yaourt mangue + coco)",
+                     "value": {"product": "yaourt", "fruits": ["mangue", "coco"], "q1": "mure",
+                               "q2": "onctueux", "sugar": "peu",
+                               "desc": "Un yaourt onctueux et peu sucré au goût de mangue bien mûre et "
+                                       "juteuse et de noix de coco."}},
+    "glace": {"summary": "Glace exotique sans sucre ajouté",
+              "value": {"product": "glace", "fruits": ["mangue", "fruit-de-la-passion"], "q1": "exotique",
+                        "sugar": "sans"}},
+    "libre": {"summary": "Produit en texte libre",
+              "value": {"product": "une sauce", "fruits": ["goyave"]}},
+}
+
+
 def _valeur(v):
     return None if pd.isna(v) else v
 
@@ -432,3 +522,15 @@ def conversation(demande: MessageConversation = Body(openapi_examples=EXEMPLES_C
         except ValueError as erreur:
             raise HTTPException(status_code=422, detail=str(erreur)) from erreur
         return _guider(vers_contrat(session_id, r), session, demande)
+
+
+@app.post("/parcours", response_model=ReponseParcours, tags=["parcours"],
+          summary="Parcours Product : réponses Q1 à Q7 -> 3 arômes (écran Q8)",
+          responses={422: {"description": "aucun goût, ou valeur hors liste pour q1, q2 ou sugar"}})
+def parcours_aromes(demande: DemandeParcours = Body(openapi_examples=EXEMPLES_PARCOURS)) -> ReponseParcours:
+    projet = parcours.projet(demande.product, demande.fruits, demande.tastes, demande.q1, demande.q2,
+                             demande.sugar, demande.desc)
+    if not projet["aromes"]:
+        raise HTTPException(status_code=422, detail="aucun goût reconnu dans fruits ou tastes")
+    return ReponseParcours(**parcours.aromes(projet), version_modele=VERSION_PARCOURS,
+                           attribution=ATTRIBUTION_V22)

@@ -15,7 +15,8 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[1]
 SORTIE = RACINE / "data" / "processed" / "banque_references_demo.csv"
 COLONNES = ["code", "nom", "gamme", "famille", "profil_sensoriel", "forme", "labels",
-            "applications", "inspire_de"]
+            "applications", "inspire_de", "profil_fruite", "profil_sucre", "profil_acidule"]
+DATE_CREATION = "2026-11-12T09:21:25+00:00"  # premiere generation ; les mises a jour gardent cette date
 ESSENTIALS = "Givaudan, présentation publique de la gamme TasteEssentials® (famille {})"
 COLLECTIONS = "Givaudan, présentation publique de la gamme TasteCollections (fruits et épices)"
 SOLUTIONS = "Givaudan, présentation publique de la gamme TasteSolutions® ({})"
@@ -118,9 +119,27 @@ def inspiration(gamme: str, famille: str, nom: str) -> str:
     return COLLECTIONS
 
 
+# Profil sur 5 (fruite, sucre, acidule) : valeurs FICTIVES, ecrites a la main pour rester
+# coherentes avec le profil sensoriel (« acidulé » -> acidule 4 ou 5, « sucrée » -> sucre 4, une
+# vanille ou un cafe ne sont pas fruites). Utilisees par POST /parcours (champ profil_sur_5).
+PROFILS_SUR_5 = {
+    "Citron jaune zesté": (4, 1, 3), "Citron jaune bio": (4, 2, 4), "Citron vert frais": (4, 1, 5),
+    "Citron vert bio": (4, 2, 3), "Citron vert et menthe": (3, 1, 4), "Orange douce": (5, 4, 2),
+    "Orange bio": (4, 3, 2), "Pamplemousse": (4, 1, 3), "Pamplemousse rose": (4, 2, 3),
+    "Yuzu": (4, 2, 4), "Bergamote": (3, 1, 3), "Agrumes mélangés": (4, 2, 3),
+    "Agrumes mélangés bio": (4, 2, 3), "Vanille bourbon": (1, 4, 1), "Vanille bio": (1, 4, 1),
+    "Café torréfié": (1, 1, 2), "Thé vert": (1, 1, 2), "Thé noir pêche": (3, 2, 2),
+    "Crème fraîche": (1, 2, 1), "Chocolat noir": (1, 2, 1), "Menthe poivrée": (1, 1, 1),
+    "Menthe verte": (1, 2, 1), "Fruits rouges": (5, 3, 3), "Fraise mûre": (5, 4, 2),
+    "Mangue Alphonso": (5, 4, 2), "Noix de coco": (3, 3, 1), "Gingembre": (1, 1, 2),
+    "Sweetness": (1, 4, 1), "Mouthfeel": (1, 2, 1), "Saltiness": (1, 1, 1),
+}
+
+
 def main() -> None:
     lignes = [dict(zip(COLONNES, (f"DEMO-{i:03d}", nom, gamme, famille, profil, forme, labels,
-                                  applications, inspiration(gamme, famille, nom))))
+                                  applications, inspiration(gamme, famille, nom),
+                                  *PROFILS_SUR_5[nom])))
               for i, (nom, gamme, famille, profil, forme, labels, applications)
               in enumerate(REFERENCES, 1)]
     with open(SORTIE, "w", encoding="utf-8", newline="") as fichier:
@@ -139,7 +158,8 @@ def main() -> None:
         "a_valider": "La répartition des familles entre TasteEssentials et TasteCollections est "
                      "une hypothèse : le document de Product « Défi 02 : les arômes du catalogue "
                      "Givaudan » n'a pas été transmis avec la demande.",
-        "date_creation": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "date_creation": DATE_CREATION,
+        "date_mise_a_jour": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "script": "scripts/creer_banque_references.py",
         "licence": "Données fictives créées par l'équipe G15, libres de réutilisation pour le "
                    "hackathon.",
@@ -153,7 +173,12 @@ def main() -> None:
             "labels": "séparés par | : naturel, vegan, bio, halal, casher, sans allergène",
             "applications": "séparées par | : boissons, sucré, laitier, salé",
             "inspire_de": "référence publique d'origine (gamme et famille)",
+            "profil_fruite": "FICTIF : entier de 1 à 5, écrit à la main d'après profil_sensoriel",
+            "profil_sucre": "FICTIF : entier de 1 à 5, écrit à la main d'après profil_sensoriel",
+            "profil_acidule": "FICTIF : entier de 1 à 5, écrit à la main d'après profil_sensoriel",
         },
+        "profils_sur_5": "Valeurs fictives pour la démo (écran Q8 du parcours Product, route "
+                         "POST /parcours) : ce ne sont pas des mesures sensorielles.",
         "familles": familles,
         "n_agrumes": sum(ligne["famille"] == "agrumes" for ligne in lignes),
     }

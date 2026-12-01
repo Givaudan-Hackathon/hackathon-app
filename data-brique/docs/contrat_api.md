@@ -195,6 +195,148 @@ complet**, jamais un delta : le front peut remplacer tout son état par la derni
 
 (extrait de la réponse ; les autres champs sont toujours présents)
 
+### Nouvelle route `POST /parcours` (`v2.3.0-parcours`) : écrans Q1 à Q7 → écran Q8
+
+Pour le parcours « Composer un arôme » du Product : le front envoie les réponses **déjà
+structurées** des écrans Q1 à Q7 et reçoit **exactement 3 arômes** au format de l'écran Q8. Route
+sans état (pas de `session_id`). `/conversation` ne change pas.
+
+- **Produit (Q1)** → type de produit du moteur, sans analyse de texte. Un texte libre (« une
+  sauce ») donne `type_produit: null` : l'étude porte alors sur tout le catalogue Flavors.
+- **Fruits (Q3)** → arômes **dans l'ordre du client** : le 1er est l'arôme principal.
+- **Sucre (Q6)** : `"sans"` donne la contrainte « sans sucre ajouté », distincte de « peu sucré ».
+- **Étude** : la même que `/conversation` (les 50 produits les plus proches, filtrés par type et
+  contraintes) et la même construction des pistes. Si le client a choisi 2 goûts ou plus,
+  l'association des 2 premiers passe en rang 1.
+- **Pas de prix ni de dosage** dans la réponse. S'il faut les afficher, ils restent côté front,
+  marqués fictifs.
+
+**Requête**
+
+| Champ     | Type                                                        | Obligatoire | Description                                                                                                  |
+| --------- | ----------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
+| `product` | string                                                      | oui         | Id Q1 (`yaourt`, `yaourt-boire`, `creme`, `glace`, `soda`, `the`, `eau`, `sirop`, `vegetale`) ou texte libre |
+| `fruits`  | string[] (0 à 4)                                            | oui\*       | Ids ou libellés Q3, dans l'ordre du client. \*Au moins un goût dans `fruits` ou `tastes`, sinon `422`        |
+| `tastes`  | string \| null                                              | non         | « Un autre goût ? » : goûts séparés par des virgules                                                         |
+| `q1`      | `"mure"` \| `"acidulee"` \| `"exotique"` \| `"nsp"` \| null | non         | Nuance Q4 (texte ajouté à la recherche) ; `exotique` ajoute le fruit de la passion                           |
+| `q2`      | `"onctueux"` \| `"ferme"` \| null                           | non         | Texture Q5 (texte ajouté à la recherche, **pas** une contrainte « moins gras »)                              |
+| `sugar`   | `"classique"` \| `"peu"` \| `"sans"` \| null                | non         | Sucre Q6                                                                                                     |
+| `desc`    | string \| null                                              | non         | Phrase Q7 : sert **seulement** aux contraintes en plus (bio, sans colorant…)                                 |
+
+Les autres champs du parcours (`envie`, `aroma`, `stage`, `volume`, `budget`) sont acceptés et
+ignorés. **Ne jamais envoyer les coordonnées de Q12** (nom, e-mail, téléphone) à l'API Data.
+
+**Réponse `200`**
+
+| Champ                            | Type             | Description                                                                                                                   |
+| -------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `compris`                        | objet            | `type_produit` (null si texte libre), `aromes` (ordre du client), `contraintes`                                               |
+| `nb_produits_etudies`            | integer          | Produits du marché étudiés (au plus 50)                                                                                       |
+| `aromes`                         | liste (3)        | Toujours 3, triés par `rang`                                                                                                  |
+| `aromes[].id`                    | string           | Comme les `id` de pistes (`"mangue+coco"`)                                                                                    |
+| `aromes[].rang` / `proximite`    | integer / string | 1, 2, 3 → `"Très proche"`, `"Proche"`, `"Alternative"`                                                                        |
+| `aromes[].label`                 | string           | Ex. `"Mangue + coco"`                                                                                                         |
+| `aromes[].aromes`                | string[]         | Arômes de la piste, le principal en premier                                                                                   |
+| `aromes[].description`           | string           | Profils sensoriels des références DEMO, ou « création sur mesure »                                                            |
+| `aromes[].explication`           | string           | Justification tirée de l'étude de marché                                                                                      |
+| `aromes[].profil_sur_5`          | objet \| null    | `{ "Fruité", "Sucré", "Acidulé" }` de 1 à 5 : moyenne des profils **fictifs** des références trouvées ; `null` sans référence |
+| `aromes[].usage`                 | string           | Phrase construite à partir de la colonne `applications` des références                                                        |
+| `aromes[].references`            | string[]         | Codes DEMO fictifs                                                                                                            |
+| `aromes[].sans_reference`        | string[]         | Arômes sans référence : création sur mesure                                                                                   |
+| `aromes[].nb_produits_marche`    | integer          | Produits du marché étudié qui justifient la piste                                                                             |
+| `sans_resultat`                  | boolean          | `true` si aucun des 3 arômes n'a de référence DEMO → écran « pas d'arôme assez proche »                                       |
+| `remarques`                      | string[]         | Limites de l'étude (type approché, peu de produits, contrainte non appliquée…)                                                |
+| `version_modele` / `attribution` | string           | `v2.3.0-parcours` ; mention ODbL **à afficher**                                                                               |
+
+**Exemple réel** (`exemple_reponses_demo` du Product, 01/12) :
+
+```json
+{
+  "product": "yaourt",
+  "fruits": ["mangue", "coco"],
+  "q1": "mure",
+  "q2": "onctueux",
+  "sugar": "peu",
+  "desc": "Un yaourt onctueux et peu sucré au goût de mangue bien mûre et juteuse et de noix de coco."
+}
+```
+
+```json
+{
+  "compris": {
+    "type_produit": "yaourt",
+    "aromes": ["mangue", "coco"],
+    "contraintes": ["peu sucré"]
+  },
+  "nb_produits_etudies": 23,
+  "aromes": [
+    {
+      "id": "mangue+coco",
+      "rang": 1,
+      "label": "Mangue + coco",
+      "aromes": ["mangue", "coco"],
+      "proximite": "Très proche",
+      "description": "Mangue Alphonso : mangue mûre, exotique, juteuse ; Noix de coco : coco lactée, douce, exotique.",
+      "explication": "Mangue + coco : l'association que vous avez choisie. Elle n'apparaît pas encore dans les produits étudiés : à valider en dégustation.",
+      "profil_sur_5": { "Fruité": 4, "Sucré": 4, "Acidulé": 2 },
+      "usage": "Convient aux boissons, aux produits laitiers (yaourts, desserts lactés) et aux produits sucrés (desserts, glaces, confiserie).",
+      "references": ["DEMO-025", "DEMO-026"],
+      "sans_reference": [],
+      "nb_produits_marche": 0
+    },
+    {
+      "id": "mangue",
+      "rang": 2,
+      "label": "Mangue",
+      "aromes": ["mangue"],
+      "proximite": "Proche",
+      "description": "Mangue Alphonso : mangue mûre, exotique, juteuse.",
+      "explication": "Mangue seule : un goût franc, facile à reconnaître. 2 des 23 produits les plus proches de votre projet l'utilisent.",
+      "profil_sur_5": { "Fruité": 5, "Sucré": 4, "Acidulé": 2 },
+      "usage": "Convient aux boissons, aux produits laitiers (yaourts, desserts lactés) et aux produits sucrés (desserts, glaces, confiserie).",
+      "references": ["DEMO-025"],
+      "sans_reference": [],
+      "nb_produits_marche": 2
+    },
+    {
+      "id": "mangue+fleur-d-oranger",
+      "rang": 3,
+      "label": "Mangue + fleur d'oranger",
+      "aromes": ["mangue", "fleur d'oranger"],
+      "proximite": "Alternative",
+      "description": "Mangue Alphonso : mangue mûre, exotique, juteuse ; création sur mesure pour l'arôme fleur d'oranger (aucune référence proche dans la banque).",
+      "explication": "Mangue + fleur d'oranger : un goût rare dans les produits proches (1 produit) et jamais associé à la mangue : une piste originale, à tester.",
+      "profil_sur_5": { "Fruité": 5, "Sucré": 4, "Acidulé": 2 },
+      "usage": "Convient aux boissons, aux produits laitiers (yaourts, desserts lactés) et aux produits sucrés (desserts, glaces, confiserie).",
+      "references": ["DEMO-025"],
+      "sans_reference": ["fleur d'oranger"],
+      "nb_produits_marche": 1
+    }
+  ],
+  "sans_resultat": false,
+  "remarques": [],
+  "version_modele": "v2.3.0-parcours",
+  "attribution": "Étude de marché réalisée sur des données d'Open Food Facts (ODbL)"
+}
+```
+
+**Limites connues de `/parcours`**
+
+- **Eau aromatisée (`eau`)** : pas de type dédié dans le moteur ; l'étude porte sur toutes les
+  boissons aromatisées (une remarque le signale).
+- **Envies à 0 produit** : 13 notes des envies Q2 n'apparaissent dans aucun produit du catalogue
+  (pistache torréfiée, pistache de Sicile, marron glacé, épices de Noël, pomme cuite, pâte à
+  cookie, cerise-cola, noix de pécan caramélisée, bissap, bouye, sésame grillé, chocolat épicé,
+  piment fumé). Envoyée en `tastes` comme seul goût, une de ces notes devient un arôme principal
+  sans produit de marché ni référence (création sur mesure).
+- **Biais citron / limonade** : le motif « citron » reconnaît aussi « lemonade » (environ 280
+  limonades comptées comme citron dans le catalogue) ; les comptages citron sont surestimés.
+- **Glaces** : 45 produits seulement dans le catalogue ; l'étude est limitée (remarque renvoyée).
+- **`profil_sur_5`** : valeurs fictives, moyenne des seules références trouvées (un arôme sur
+  mesure n'y contribue pas).
+- **`nb_produits_marche`** de l'association choisie : 0 tant que le marché étudié compte moins de
+  3 produits avec l'arôme principal (les associations ne sont pas mesurées en dessous).
+
 > **V2.2.2 (revue de la PR #18) : uniquement des ajouts de champs**, aucun renommage ni aucune
 > suppression. Nouveaux champs : `compris.profil`, `pistes[].references_sans_label`, et
 > `references_sans_label`, `profil`, `volume` dans `brief` et `echantillons`. Comportements
