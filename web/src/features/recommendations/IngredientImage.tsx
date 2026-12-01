@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export const ingredientVisuals = {
+const ingredientVisuals = {
   lemon: {
     src: new URL('../../assets/lemon.webp', import.meta.url).href,
     alt: 'Citron jaune et son zeste',
@@ -23,36 +23,69 @@ export const ingredientVisuals = {
   },
 };
 export type IngredientKey = keyof typeof ingredientVisuals;
-const byCode: Record<string, IngredientKey> = {
-  'DEMO-001': 'lemon',
-  'DEMO-002': 'lemon',
-  'DEMO-003': 'lime',
-  'DEMO-004': 'lime',
-  'DEMO-008': 'grapefruit',
-  'DEMO-007': 'grapefruit',
-  'DEMO-013': 'vanilla',
-  'DEMO-014': 'vanilla',
-  'DEMO-024': 'strawberry',
-  'DEMO-023': 'strawberry',
-};
-const byOption: Record<string, IngredientKey> = {
-  'citron-vert': 'lime',
-  'citron-vert+citron': 'lemon',
-  'citron-vert+pamplemousse': 'grapefruit',
-  citron: 'lemon',
-  'citron-jaune': 'lemon',
-  pamplemousse: 'grapefruit',
-  vanille: 'vanilla',
-  fraise: 'strawberry',
-};
-export function resolveIngredient(
-  id: string,
-  codes: string[],
-): IngredientKey | null {
+
+const visuals = new Map<string, { src: string; alt: string }>(
+  Object.entries(ingredientVisuals),
+);
+
+const ingredientPngs = import.meta.glob<string>('../../assets/*.png', {
+  eager: true,
+  import: 'default',
+  query: '?url&no-inline',
+});
+for (const [path, src] of Object.entries(ingredientPngs)) {
+  const name = path.slice('../../assets/'.length, -'.png'.length);
+  visuals.set(name, { src, alt: name.replaceAll('-', ' ') });
+}
+
+const byCode = new Map(
+  Object.entries({
+    'DEMO-001': 'lemon',
+    'DEMO-002': 'lemon',
+    'DEMO-003': 'lime',
+    'DEMO-004': 'lime',
+    'DEMO-008': 'grapefruit',
+    'DEMO-007': 'grapefruit',
+    'DEMO-013': 'vanilla',
+    'DEMO-014': 'vanilla',
+    'DEMO-024': 'strawberry',
+    'DEMO-023': 'strawberry',
+  }),
+);
+const byOption = new Map(
+  Object.entries({
+    'citron-vert': 'lime',
+    'citron-vert+citron': 'lemon',
+    'citron-vert+pamplemousse': 'grapefruit',
+    citron: 'lemon',
+    'citron-jaune': 'lemon',
+    pamplemousse: 'grapefruit',
+    vanille: 'vanilla',
+    fraise: 'strawberry',
+  }),
+);
+
+export function resolveIngredient(id: string, codes: string[]): string | null {
+  const key = id
+    .split('+')
+    .map((arome) =>
+      arome
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/\p{Diacritic}/gu, '')
+        .replace(/\s+/g, '-'),
+    )
+    .join('+');
+  const localKey = key === 'citron-jaune' ? 'citron' : key;
+  const [firstArome] = localKey.split('+', 1);
   return (
-    byOption[id] ??
-    byOption[id.trim().toLowerCase().replace(/\s+/g, '-')] ??
-    codes.map((code) => byCode[code]).find(Boolean) ??
+    [
+      localKey,
+      byOption.get(key),
+      firstArome,
+      ...codes.map((code) => byCode.get(code)),
+    ].find((candidate) => candidate !== undefined && visuals.has(candidate)) ??
     null
   );
 }
@@ -64,7 +97,7 @@ export function IngredientImage({
   decorative = false,
   eager = false,
 }: {
-  ingredient: IngredientKey | null;
+  ingredient: string | null;
   source?: string | null;
   label?: string;
   className?: string;
@@ -72,7 +105,7 @@ export function IngredientImage({
   eager?: boolean;
 }) {
   const [failedSource, setFailedSource] = useState<string | null>(null);
-  const visual = ingredient ? ingredientVisuals[ingredient] : null;
+  const visual = ingredient ? visuals.get(ingredient) : null;
   let imageSource = visual?.src ?? null;
   if (source) {
     try {

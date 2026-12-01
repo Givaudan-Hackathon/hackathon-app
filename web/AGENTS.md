@@ -41,5 +41,5 @@ dépôt applicatif et acceptation commerciale restent des états distincts.
 - Les composants utilisent les interfaces de `src/services/`. L’adaptateur HTTP appelle uniquement Nest (`/api/conversation`) par défaut ; `VITE_CONVERSATION_MODE=demo` est un choix explicite. Aucun repli fictif automatique sur erreur HTTP.
 - Le contrat pur Zod `../api/src/contracts/conversation.ts` est partagé par Nest et React, via `src/services/conversation-service.ts`. Il préserve les champs Data additionnels ; afficher les réponses en texte, sans HTML injecté. Une correction invalide les résultats dépendants.
 - Afficher les questions et choix fournis par Python (`guidage: true`), les profils, volumes, créations sur mesure et labels manquants. Un brouillon `echantillons` conservé ne déclenche le paiement que sur action explicite.
-- Les images Data HTTP(S) sont acceptées ; à défaut, cinq ingrédients ont un visuel local et les autres un remplacement neutre.
+- Les images Data HTTP(S) sont acceptées ; les PNG de `src/assets/` sont associés au nom d’arôme en minuscules, sans accents, avec des tirets entre les mots. Un remplacement neutre est prévu.
 - Conserver les mentions de démonstration, l’attribution reçue et la distinction brouillon/dépôt/commande ; le MVP ne transmet rien à un commercial et ne persiste pas les coordonnées.

@@ -329,7 +329,11 @@ test('retours sans perte, corrections du brief et nouvelle validation du paiemen
 test('refuser puis demander un contact sans paiement, avec images de remplacement', async ({
   page,
 }) => {
-  await page.route('**/*.webp', (route) => route.abort());
+  await page.route(/\.(?:webp|png)(?:\?|$)/, (route) =>
+    route.request().resourceType() === 'image'
+      ? route.abort()
+      : route.fallback(),
+  );
   await start(page);
   await expect(page.locator('.ingredient-fallback').first()).toBeVisible();
   await page
