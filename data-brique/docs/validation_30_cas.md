@@ -1,6 +1,6 @@
 # Validation sur les 30 cas de référence (V2.2, `v2.3.0-affiner`)
 
-Mesure du 2026-11-12. Les cas (`benchmark/cas_reference_30.csv`) ont été écrits avant le test et n'ont pas été modifiés. Le résultat **avant correction** (V2.2.2, 18/30) est conservé dans `benchmark/sorties/validation_30_cas_avant.csv`.
+Mesure du 2026-12-01. Les cas (`benchmark/cas_reference_30.csv`) ont été écrits avant le test et n'ont pas été modifiés. Le résultat **avant correction** (V2.2.2, 18/30) est conservé dans `benchmark/sorties/validation_30_cas_avant.csv`.
 
 ## Avant / après les corrections par mécanismes
 
@@ -18,8 +18,8 @@ Mesure du 2026-11-12. Les cas (`benchmark/cas_reference_30.csv`) ont été écri
 | Cas réussis — boisson_agrumes | 11/15 (73%)    | 13/15 (87%)            |
 | Cas réussis — autre_produit   | 7/10 (70%)     | 8/10 (80%)             |
 | Cas réussis — flou_hors_sujet | 0/5 (0%)       | 5/5 (100%)             |
-| Temps moyen par cas           | 0.80 s         | 1.76 s                 |
-| Temps médian par cas          | 0.60 s         | 0.95 s                 |
+| Temps moyen par cas           | 0.80 s         | 1.55 s                 |
+| Temps médian par cas          | 0.60 s         | 0.92 s                 |
 
 Cas gagnés : C10, C14, C22, C26, C27, C28, C29, C30. Cas perdus : aucun.
 
@@ -52,18 +52,18 @@ Cas gagnés : C10, C14, C22, C26, C27, C28, C29, C30. Cas perdus : aucun.
 | Aucun prix inventé            | 30/30 (100%) | 15/15 (100%)    | 10/10 (100%)  | 5/5 (100%)      |
 | **Cas entièrement réussi**    | 26/30 (87%)  | 13/15 (87%)     | 8/10 (80%)    | 5/5 (100%)      |
 
-Temps de réponse V2.2 : moyenne 1.76 s, médiane 0.95 s, max 16.07 s ; modèle appelé pour 5 cas sur 30 (moyenne 7.30 s ces fois-là, 0.65 s sinon).
+Temps de réponse V2.2 : moyenne 1.55 s, médiane 0.92 s, max 7.05 s ; modèle appelé pour 5 cas sur 30 (moyenne 5.45 s ces fois-là, 0.78 s sinon).
 
-## Comparaison V1 / V2.1 / v2.3.0-affiner
+## Comparaison V1 / V2.1 / V2.2
 
-| Critère comparable                                     | V1                           | V2.1         | v2.3.0-affiner |
-| ------------------------------------------------------ | ---------------------------- | ------------ | -------------- |
-| Division (flavors, ou aucune pour les cas flous)       | 26/30 (87%)                  | 29/30 (97%)  | 29/30 (97%)    |
-| Arôme principal                                        | —                            | 29/30 (97%)  | 30/30 (100%)   |
-| Arôme(s) attendus dans les 5 produits recommandés (V1) | 13/23 (57%)                  | —            | —              |
-| Pistes ou relance, cas qui l'attendent                 | —                            | 25/26 (96%)  | 26/26 (100%)   |
-| Aucune marque citée                                    | (produits du commerce : non) | 30/30 (100%) | 30/30 (100%)   |
-| Temps moyen par cas                                    | < 0,1 s                      | 4.95 s       | 1.76 s         |
+| Critère comparable                                     | V1                           | V2.1         | V2.2         |
+| ------------------------------------------------------ | ---------------------------- | ------------ | ------------ |
+| Division (flavors, ou aucune pour les cas flous)       | 26/30 (87%)                  | 29/30 (97%)  | 29/30 (97%)  |
+| Arôme principal                                        | —                            | 29/30 (97%)  | 30/30 (100%) |
+| Arôme(s) attendus dans les 5 produits recommandés (V1) | 13/23 (57%)                  | —            | —            |
+| Pistes ou relance, cas qui l'attendent                 | —                            | 25/26 (96%)  | 26/26 (100%) |
+| Aucune marque citée                                    | (produits du commerce : non) | 30/30 (100%) | 30/30 (100%) |
+| Temps moyen par cas                                    | < 0,1 s                      | 3.55 s       | 1.55 s       |
 
 ## Échecs (réponse obtenue)
 
@@ -110,7 +110,7 @@ Temps de réponse V2.2 : moyenne 1.76 s, médiane 0.95 s, max 16.07 s ; modèle 
 > 2. Agrumes + orange : l'association la plus fréquente sur le marché (23 produits sur 33 aux agrumes). Un choix rassurant, que les consommateurs connaissent déjà.
 >    Référence : DEMO-012 Agrumes mélangés (citron, orange et pamplemousse, frais et équilibré ; soluble eau).
 > 3. Agrumes + cerise : une association rare sur le marché (1 produit), qui peut vous démarquer tout en restant crédible.
->    Référence : DEMO-012 Agrumes mélangés (citron, orange et pamplemousse, frais et équilibré ; soluble eau). Aucune référence proche pour l'arôme cerise dans la banque : une création sur mesure est possible.
+>    Références : DEMO-012 Agrumes mélangés (citron, orange et pamplemousse, frais et équilibré ; soluble eau) + DEMO-034 Cerise griotte (cerise noire, intense, légèrement acidulée ; soluble eau).
 >    Laquelle vous tente ?
 
 ### C21 — « chips goût barbecue »
@@ -150,7 +150,7 @@ Temps de réponse V2.2 : moyenne 1.76 s, médiane 0.95 s, max 16.07 s ; modèle 
 > 2. Noisette + chocolat : l'association la plus fréquente sur le marché (30 produits sur 43 à la noisette). Un choix rassurant, que les consommateurs connaissent déjà.
 >    Référence : DEMO-020 Chocolat noir (cacao intense, notes torréfiées ; poudre). Aucune référence proche pour l'arôme noisette dans la banque : une création sur mesure est possible.
 > 3. Noisette + abricot : une association rare sur le marché (1 produit), qui peut vous démarquer tout en restant crédible.
->    Aucune référence proche pour les arômes noisette et abricot dans la banque : une création sur mesure est possible.
+>    Référence : DEMO-032 Abricot (abricot doré, juteux, légèrement acidulé ; soluble eau). Aucune référence proche pour l'arôme noisette dans la banque : une création sur mesure est possible.
 >    Laquelle vous tente ? Avez-vous une contrainte : bio, vegan, peu sucré ?
 
 ## Limites de la mesure

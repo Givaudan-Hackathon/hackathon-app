@@ -102,7 +102,12 @@ def test_reformulation_refusee_si_invention(noms):
 
 def test_banque_de_references():
     banque = BanqueReferences(_moteur_hors_ligne())
-    assert len(banque.df) == 30 and banque.df["code"].str.match(r"DEMO-\d{3}$").all()
+    # 30 references d'origine + DEMO-031 a DEMO-053 (fruits du parcours Product, 01/12)
+    assert len(banque.df) == 53 and banque.df["code"].str.match(r"DEMO-\d{3}$").all()
+    assert banque.df["code"].tolist() == [f"DEMO-{i:03d}" for i in range(1, 54)]
+    # « fraise mûre », « mangue mûre » : adjectif, pas le fruit mûre
+    assert [r["code"] for r in banque.chercher(["mûre"], "laitier", [])["references"]] == ["DEMO-053"]
+    assert "mûre" not in banque.aromes[23] and "mûre" not in banque.aromes[24]
     assert (banque.df["famille"] == "agrumes").sum() >= 8
     bio = banque.chercher(["citron vert"], "boissons", ["bio"])
     assert [r["code"] for r in bio["references"]] == ["DEMO-004"]
