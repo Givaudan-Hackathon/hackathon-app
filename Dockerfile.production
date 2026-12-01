@@ -1,0 +1,30 @@
+FROM node:24-trixie-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY api/package.json ./api/
+COPY web/package.json ./web/
+RUN npm ci --no-audit --no-fund
+COPY api ./api
+COPY web ./web
+ENV VITE_CONVERSATION_MODE=http
+RUN npm run build
+
+FROM node:24-trixie-slim AS dependencies
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY api/package.json ./api/
+COPY web/package.json ./web/
+# Install the API runtime only. Git hooks are prepared in working copies.
+RUN npm ci --workspace api --omit=dev --ignore-scripts --no-audit --no-fund
+
+FROM node:24-trixie-slim
+WORKDIR /app
+ENV NODE_ENV=production APP_MODE=public-demo PORT=3000
+COPY --from=dependencies /app ./
+COPY --from=build /app/api/dist ./api/dist
+COPY --from=build /app/web/dist/index.html /app/web/dist/favicon.svg ./web/dist/
+COPY --from=build /app/web/dist/assets ./web/dist/assets
+USER node
+WORKDIR /app/api
+EXPOSE 3000
+CMD ["node", "dist/main.js"]

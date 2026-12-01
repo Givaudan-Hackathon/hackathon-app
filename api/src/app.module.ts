@@ -8,8 +8,11 @@ import { QuestionsModule } from './questions/questions.module.js';
 import { ConversationModule } from './conversation/conversation.module.js';
 
 @Module({
-  imports: [DatabaseModule, QuestionsModule, ConversationModule],
+  imports: [DatabaseModule, ConversationModule],
   controllers: [AppController, HealthController],
   providers: [AppService, HealthService],
 })
+export class CoreModule {}
+
+@Module({ imports: [CoreModule, QuestionsModule] })
 export class AppModule {}

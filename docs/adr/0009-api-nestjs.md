@@ -63,6 +63,14 @@ relais au socle, sans persister la conversation ni créer de commande.
 - À revoir si le coût de migration menace la tranche verticale ou si les besoins
   validés restent limités aux quelques routes actuelles.
 
+## Extension pour la démonstration publique
+
+L’[ADR 0011](0011-deploiement.md) introduit `APP_MODE=public-demo`. NestJS sert
+le build React sur la même origine et expose une sonde de vie sans requête SQL.
+Les routes de diagnostic restent accessibles en développement, où NestJS
+relaie toujours la conversation vers Python. L’ADR 0012 cadre la lecture du
+cache pour le mode public.
+
 Sources : [NestJS et son architecture](https://docs.nestjs.com/),
 [validation](https://docs.nestjs.com/techniques/validation),
 [génération OpenAPI](https://docs.nestjs.com/openapi/introduction).

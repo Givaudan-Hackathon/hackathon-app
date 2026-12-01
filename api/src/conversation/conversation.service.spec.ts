@@ -27,6 +27,7 @@ const snapshot = () => ({
 describe('ConversationService', () => {
   let service: ConversationService;
   beforeEach(async () => {
+    vi.stubEnv('APP_MODE', 'development');
     vi.stubEnv('DATA_API_BASE_URL', 'http://fake-python/');
     vi.stubEnv('DATA_API_TIMEOUT_MS', '30000');
     const module = await Test.createTestingModule({
@@ -38,6 +39,17 @@ describe('ConversationService', () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
+  it('garde la conversation indisponible sans appeler Python en mode public', async () => {
+    vi.stubEnv('APP_MODE', 'public-demo');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      service.relayToPython({ message: 'Bonjour' }),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('rejette un message vide sans piste', async () => {
     await expect(service.relayToPython({ message: ' ' })).rejects.toMatchObject(
       { status: 400 },
