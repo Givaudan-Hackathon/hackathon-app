@@ -479,11 +479,15 @@ voir « Changements pour le front » dans `docs/contrat_api.md`. Tests : `tests/
   sucre), un seul arôme cité. Le moteur pose alors 2 questions (goût, intensité) au lieu de
   proposer les pistes. L'étude de marché est déjà calculée, mais les pistes ne sont renvoyées
   qu'après la réponse.
-- **Choix générés, sans liste par arôme :**
+- **Choix générés à partir du catalogue et des références DEMO :**
   - **Variantes de l'arôme :** tirées des noms de produits du catalogue (`variantes_arome` : mot ou
     « de X » qui suit l'arôme dans au moins 3 noms). Sont exclus les mots de format ou d'emballage,
     les autres arômes, les marques et le vocabulaire du moteur. Exemples : fraise des bois, chocolat
     noir, vanille bourbon, pêche blanche, menthe verte.
+  - **Complément écrit à la main (`VARIANTES_CONNUES`, 7 arômes) :** une petite liste dans
+    `src/moteur_v22.py` complète ces variantes. Elle sert surtout en mode échantillon, trop petit
+    pour révéler les variantes (il faut 3 produits) : une variante déjà précisée (« fraise des
+    bois ») y est ainsi reconnue, et Affiner ne repose pas la question.
   - **Profils sensoriels :** ceux des références de la banque DEMO pour cet arôme (« fraise mûre »,
     « juteuse »).
   - **Compléments :** des choix génériques (fruité, gourmand, acidulé, frais) jusqu'à 4 choix ;
