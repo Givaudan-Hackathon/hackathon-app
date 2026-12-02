@@ -24,21 +24,49 @@ couverts ne sont pas remplacés silencieusement. Une demande hors cache
 conserve ses choix et peut être modifiée, ou orientée vers un expert
 (simulation). Aucun calcul IA n’est exécuté en production.
 
-**Limite connue :** le parcours pilote yaourt, mangue + passion, mûre et
-juteuse, onctueux, n’a pas de réponse exacte dans cet export. Le repli sur
-la mangue est signalé. Pito et Product doivent valider les réponses
-précalculées de ce pilote avant de présenter le résultat comme complet.
-Les deux exemples N0 sont yaourt mangue + coco peu sucré et glace mangue +
-passion sans sucre, avec leurs précisions et descriptions propres.
+**Limite de l’export original :** le parcours pilote yaourt, mangue +
+passion, mûre et juteuse, onctueux, n’a pas de réponse exacte. Les deux
+exemples N0 sont yaourt mangue + coco peu sucré et glace mangue + passion
+sans sucre, avec leurs précisions et descriptions propres.
+
+## Complément du parcours pilote (à valider)
+
+Conserver les réponses de Myriem et compléter le pilote en appelant le
+service Data local actuel. Le script ne modifie ni le code Data, ni
+l’export d’origine, ni PostgreSQL. Il calcule huit réponses N0 (les deux
+ordres de sélection des fruits × les quatre valeurs possibles du sucre,
+y compris aucune sélection), avec les précisions validées et sans texte
+libre supplémentaire. Le manifeste référence le parcours recommandé.
+
+```bash
+# URL du service Data local, à adapter au port exposé.
+node scripts/preparer-cache-pilote.mjs \
+  --data-url http://127.0.0.1:8000 --output .scratch/cache-pilote-v1
+npm run cache:import -- --version parcours-2026-12-02-v2.3.0-pilote-v1 \
+  --source .scratch/cache-pilote-v1 --check
+```
+
+La nouvelle version contient 1 954 réponses. Data et Product doivent
+valider le contenu des huit nouvelles recommandations et conserver cet
+export exact avant import. Un parcours non couvert ou partiel reste
+explicitement signalé ; les choix recommandés proviennent du manifeste
+actif. Les autres réponses exactes restent utilisables. En développement,
+aucune lecture du cache n’est effectuée.
+
+Après cette validation, utiliser le même dossier et le même identifiant
+pour l’import réel en retirant `--check` de la seconde commande. Activer
+seulement ensuite la version correspondante dans Render. Cette génération
+ne doit pas être exécutée automatiquement au démarrage de production.
 
 ## Appliquer la migration et importer (après revue)
 
 Depuis le dev container ou un terminal Ubuntu avec Node 24 et psql,
-à la racine du dépôt :
+à la racine du dépôt, après génération et revue du complément :
 
 ```bash
 npm ci
-npm run cache:import -- --version parcours-2026-12-01-v2.3.0 --check
+npm run cache:import -- --version parcours-2026-12-02-v2.3.0-pilote-v1 \
+  --source .scratch/cache-pilote-v1 --check
 ```
 
 Cette commande vérifie le manifeste, le contenu et l’unicité des clés, les
@@ -63,8 +91,11 @@ psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 \
 # Remplacer app_reader par le nom réel du rôle applicatif dédié.
 psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 -v reader_role=app_reader \
   -f db/roles/parcours-cache-lecture.sql
-npm run cache:import -- --version parcours-2026-12-01-v2.3.0
-npm run cache:import -- --version parcours-2026-12-01-v2.3.0
+npm run cache:import -- --version parcours-2026-12-02-v2.3.0-pilote-v1 \
+  --source .scratch/cache-pilote-v1
+# Une deuxième exécution du même import vérifie son idempotence.
+npm run cache:import -- --version parcours-2026-12-02-v2.3.0-pilote-v1 \
+  --source .scratch/cache-pilote-v1
 unset DATABASE_MIGRATION_URL
 ```
 
@@ -81,15 +112,15 @@ Render au démarrage de NestJS.
 
 ## Activer dans Render (après validation de la PR)
 
-| Paramètre              | Valeur                                     |
-| ---------------------- | ------------------------------------------ |
-| Branche                | `main`                                     |
-| Dockerfile             | `./Dockerfile.production`                  |
-| APP_MODE               | `public-demo` (défaut Dockerfile)          |
-| NODE_ENV               | `production`                               |
-| DATABASE_URL           | Connexion Neon du rôle de lecture, secrète |
-| PARCOURS_CACHE_VERSION | `parcours-2026-12-01-v2.3.0`               |
-| Health Check Path      | `/api/health/live`                         |
+| Paramètre              | Valeur                                                    |
+| ---------------------- | --------------------------------------------------------- |
+| Branche                | `main`                                                    |
+| Dockerfile             | `./Dockerfile.production`                                 |
+| APP_MODE               | `public-demo` (défaut Dockerfile)                         |
+| NODE_ENV               | `production`                                              |
+| DATABASE_URL           | Connexion Neon du rôle de lecture, secrète                |
+| PARCOURS_CACHE_VERSION | `parcours-2026-12-02-v2.3.0-pilote-v1` (après validation) |
+| Health Check Path      | `/api/health/live`                                        |
 
 Activer le jeu avant le déploiement du code qui le lit. Le mode de
 développement conserve le relais Nest vers Python et ne lit pas le cache.
@@ -99,10 +130,12 @@ Aucun secret Data/IA n’est requis dans Render pour ce parcours.
 
 - Construire et exécuter `Dockerfile.production`, vérifier `/api/health/live`,
   `/api/health` et les ressources statiques par la même origine.
-- En mode public, rechercher une composition couverte (par exemple glace,
-  banane, sans sucre), une composition partielle (pilote mangue + passion)
-  et une demande libre non couverte. Vérifier les messages, la provenance,
-  les trois cartes quand une réponse existe et l’absence de cartes sinon.
+- En mode public, rechercher le pilote mangue + passion, mûre et juteuse,
+  onctueux avec le jeu complété, une autre composition couverte (glace,
+  banane, sans sucre), une composition partielle (autre nuance du pilote)
+  et une demande libre non couverte. Vérifier les messages, le guidage,
+  la provenance, les trois cartes quand une réponse existe et l’absence
+  de cartes sinon.
 - Rejouer le parcours jusqu’à la confirmation simulée, puis les retours par
   les étapes. Vérifier les formats ordinateur/mobile et les routes
   de diagnostic indisponibles en public.

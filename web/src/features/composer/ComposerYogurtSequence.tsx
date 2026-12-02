@@ -13,6 +13,8 @@ const lookAhead = 18;
 const rewindBuffer = 32;
 const nextGestureFrames = 5;
 const maxPendingFrames = 18;
+const initialDecodedFrames = 12;
+const minimumEntryFrames = 24;
 
 // Repères, à partir de zéro, de la prise détourée du prototype.
 const marks = {
@@ -29,18 +31,42 @@ const marks = {
 const frameUrl = (frame: number) =>
   frameDirectory + 'p' + String(frame + 1).padStart(3, '0') + '.webp';
 
-export const filledYogurt = frameUrl(marks.yogurt);
+// Arrêts 2×, alignés sur le même cadre que la séquence. Le pot garni utilise
+// la photographie source ; aux autres repères, le contenu est celui de la
+// prise vidéo et la partie inférieure est issue de la même photo HD.
+const restingStills = new Map<number, string>([
+  [marks.yogurt, 'rest-063.webp'],
+  [marks.coconut, 'rest-089.webp'],
+  [marks.mango, 'rest-095.webp'],
+  [marks.passion, 'rest-125.webp'],
+  [marks.coulis, 'rest-161.webp'],
+  [marks.vanilla, 'rest-garni.webp'],
+  [marks.aroma, 'rest-garni.webp'],
+]);
+const restUrl = (frame: number) => {
+  const filename = restingStills.get(frame);
+  return filename ? frameDirectory + filename : undefined;
+};
+
+export const filledYogurt = frameDirectory + 'rest-063.webp';
 
 const frameSource = createFrameSource(frameUrl);
+// La première prise doit être disponible avant les repères et les
+// chutes suivantes : ne pas consommer le débit pour des images éloignées.
+const entryFrames = Array.from(
+  { length: marks.yogurt + 1 },
+  (_, index) => index,
+);
 const warmOrder = [
   ...new Set([
+    ...entryFrames,
     ...Object.values(marks),
     ...Array.from({ length: frameCount }, (_, index) => index),
   ]),
 ];
 
-export function preloadYogurtSequence() {
-  return frameSource.preload(warmOrder);
+export function preloadYogurtSequence(entryOnly = false) {
+  return frameSource.preload(entryOnly ? entryFrames : warmOrder);
 }
 
 const compositionSteps: readonly ComposerStep[] = [
@@ -90,6 +116,16 @@ export function ComposerYogurtSequence({
   const [firstFrame] = useState(() => (still ? target : (from ?? target)));
   const position = useRef<number>(firstFrame);
   const holdUntil = useRef<number | null>(null);
+  const [settled, setSettled] = useState<number | null>(null);
+  const [loadedStill, setLoadedStill] = useState<string | null>(null);
+  const stillUrl = restUrl(target);
+  // Invalider au changement de repère, même si l'utilisateur revient
+  // immédiatement à l'arrêt précédent pendant un rembobinage.
+  if (settled !== null && settled !== target) setSettled(null);
+  if (loadedStill !== null && loadedStill !== stillUrl) setLoadedStill(null);
+  const showStill = Boolean(
+    stillUrl && loadedStill === stillUrl && (still || settled === target),
+  );
 
   useEffect(() => {
     if (still) {
@@ -133,13 +169,47 @@ export function ComposerYogurtSequence({
     let processed = displayed ?? start - direction;
     const targetFrame = load(target);
     load(start);
-    // Charge les premières images après le repère pendant le geste actuel.
-    // Les requêtes d'une transition longue ne retardent ainsi pas le début
-    // de la suivante derrière toute sa file d'images intermédiaires.
-    for (let offset = 1; offset <= nextGestureFrames; offset++) {
-      const next = target + direction * offset;
-      if (next >= 0 && next < frameCount) load(next);
+    const entering =
+      firstFrame === marks.empty &&
+      start === marks.empty &&
+      target >= marks.yogurt;
+    let entryStarted = !entering;
+    const entryPreparedAt = performance.now();
+    const bufferedEntryFrames = () => {
+      let count = 0;
+      while (count < entryFrames.length && frameSource.hasFetched(count))
+        count++;
+      return count;
+    };
+    const initiallyBuffered = entering ? bufferedEntryFrames() : 0;
+
+    function entryBufferReady(time: number) {
+      // Décoder les premières images dès maintenant ; les suivantes restent
+      // compressées dans le cache, pour limiter la mémoire du navigateur.
+      for (let index = 0; index < initialDecodedFrames; index++) {
+        const frame = frames.get(index);
+        if (!frame || frame.status === 'loading') return false;
+      }
+      const buffered = bufferedEntryFrames();
+      if (buffered === entryFrames.length) return true;
+      if (buffered < minimumEntryFrames) return false;
+      const elapsed = Math.max(0.2, (time - entryPreparedAt) / 1000);
+      const downloadedPerSecond = (buffered - initiallyBuffered) / elapsed;
+      if (downloadedPerSecond <= 0) return false;
+      const remainingDownload =
+        (entryFrames.length - buffered) / downloadedPerSecond;
+      // Démarrer quand le téléchargement restant peut se terminer avant
+      // la fin de la prise, avec une marge pour la latence et le décodage.
+      return remainingDownload <= (marks.yogurt / speed) * 0.7;
     }
+
+    function warmNextGesture() {
+      for (let offset = 1; offset <= nextGestureFrames; offset++) {
+        const next = target + direction * offset;
+        if (next >= 0 && next < frameCount) load(next);
+      }
+    }
+    if (!entering) warmNextGesture();
 
     // Ne jamais sauter une image encore en cours de chargement. Quand le
     // débit est insuffisant, l'horloge attend le tampon plutôt que de
@@ -203,7 +273,13 @@ export function ComposerYogurtSequence({
 
     function play(time: number) {
       let next = position.current;
-      if (time >= (holdUntil.current ?? 0)) {
+      prepare(Math.round(position.current));
+      const held = time < (holdUntil.current ?? 0);
+      if (!entryStarted && !held && entryBufferReady(time)) {
+        entryStarted = true;
+        warmNextGesture();
+      }
+      if (entryStarted && !held) {
         const elapsed = previousTime ? Math.min(64, time - previousTime) : 16.7;
         previousTime = time;
         const advance = (speed * elapsed) / 1000;
@@ -214,7 +290,6 @@ export function ComposerYogurtSequence({
             : position.current + direction * advance;
       }
       const index = Math.round(next);
-      prepare(Math.round(position.current));
       const painted = paintThrough(index);
       position.current = painted ? next : (displayed ?? start);
       // Si une image manque définitivement, préserver la dernière image
@@ -224,6 +299,10 @@ export function ComposerYogurtSequence({
         (!painted && targetFrame.status === 'loading')
       ) {
         animation = requestAnimationFrame(play);
+      } else if (displayed === target) {
+        // Le canvas reste visible tant que le visuel HD n'est pas chargé.
+        // Un seul changement React par arrêt, jamais à chaque image.
+        setSettled(target);
       }
     }
 
@@ -234,9 +313,30 @@ export function ComposerYogurtSequence({
 
   const poster = still ? target : firstFrame;
   return (
-    <div className="composer-yogurt-base">
+    <div
+      className="composer-yogurt-base"
+      data-still-frame={showStill ? target : undefined}
+    >
       {!still && <canvas ref={canvas} width={width} height={height} />}
-      <img src={frameUrl(poster)} alt="" width={width} height={height} />
+      <img
+        className="composer-yogurt-poster"
+        src={frameUrl(poster)}
+        alt=""
+        width={width}
+        height={height}
+      />
+      {stillUrl && (
+        <img
+          key={stillUrl}
+          className="composer-yogurt-still"
+          src={stillUrl}
+          alt=""
+          width={width * 2}
+          height={height * 2}
+          decoding="async"
+          onLoad={() => setLoadedStill(stillUrl)}
+        />
+      )}
     </div>
   );
 }

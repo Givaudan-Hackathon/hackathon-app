@@ -7,6 +7,7 @@ import {
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import {
+  parcoursCacheGuideSchema,
   parcoursDataResponseSchema,
   parcoursRequestSchema,
   type ParcoursIgnoredField,
@@ -22,7 +23,10 @@ type CacheRow = {
   reponse: unknown;
 };
 
-const manifestSchema = z.object({ version_modele: z.string().min(1) });
+const manifestSchema = z.object({
+  version_modele: z.string().min(1),
+  parcours_recommande: parcoursCacheGuideSchema.optional(),
+});
 
 function cacheUnavailable() {
   return new ServiceUnavailableException(
@@ -163,6 +167,8 @@ export class ParcoursCacheService {
     const manifest = manifestSchema.safeParse(rows[0].manifest);
     if (!manifest.success) throw cacheInvalid();
     const model = manifest.data.version_modele;
+    const choices = manifest.data.parcours_recommande?.choix;
+    const guidance = choices ? { choix_recommandes: choices } : {};
     const entries = new Map(rows.map((row) => [row.cache_key, row]));
     for (const candidate of keys) {
       const entry = entries.get(candidate);
@@ -181,17 +187,15 @@ export class ParcoursCacheService {
       return {
         ...result.data,
         provenance: 'cache',
-        cache: {
-          version,
-          statut: ignored.length ? 'partiel' : 'exact',
-          champs_ignores: ignored,
-        },
+        cache: ignored.length
+          ? { version, statut: 'partiel', champs_ignores: ignored, ...guidance }
+          : { version, statut: 'exact', champs_ignores: [] },
       };
     }
 
     return {
       provenance: 'cache',
-      cache: { version, statut: 'absent', champs_ignores: [] },
+      cache: { version, statut: 'absent', champs_ignores: [], ...guidance },
       compris: { type_produit: null, aromes: [], contraintes: [] },
       nb_produits_etudies: 0,
       aromes: [],

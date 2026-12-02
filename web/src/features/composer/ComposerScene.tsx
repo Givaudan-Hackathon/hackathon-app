@@ -376,6 +376,7 @@ export function ComposerScene({
   const hasYogurt = !summary && productKey === 'yaourt';
   const animated =
     hasYogurt &&
+    q2 !== 'ferme' &&
     (!envie || envie === 'exotique') &&
     keys.every((fruit) => yogurtFruitMotion.has(fruit));
   const yogurtTarget = animated
@@ -387,10 +388,6 @@ export function ComposerScene({
       : animated && !envie && (step === 'produit' || step === 'envie')
         ? 0
         : undefined;
-  const mangoPassionPhoto =
-    summary &&
-    keys.length === 2 &&
-    keys.every((fruit) => yogurtFruitMotion.has(fruit));
   const arrangedIngredients = keys.slice(0, maxSceneIngredients);
   const [first, ...others] = summary ? keys : [];
   const productName = product ? productLabel(product) : '';
@@ -398,7 +395,11 @@ export function ComposerScene({
     textures.get(q2 ?? '') ??
     nuances.get(q1 ?? '') ??
     (keys[0] ? fruitLabel(keys[0]) : productName);
-  const stageWord = !summary && (word ?? fallbackWord);
+  const stageWord =
+    !summary &&
+    step !== 'projet' &&
+    step !== 'confirmation' &&
+    (word ?? fallbackWord);
   const label = [
     summary ? 'Composition' : productName || 'Votre produit',
     ...keys.map(fruitLabel),
@@ -406,9 +407,18 @@ export function ComposerScene({
   const className = 'composer-scene composer-scene--' + mode;
   const still = useReducedMotion();
   const warmSequence =
-    !still && mode === 'compose' && (step === 'produit' || animated);
+    !still && mode === 'compose'
+      ? step === 'produit'
+        ? 'entry'
+        : animated
+          ? 'all'
+          : null
+      : null;
   useEffect(
-    () => (warmSequence ? preloadYogurtSequence() : undefined),
+    () =>
+      warmSequence
+        ? preloadYogurtSequence(warmSequence === 'entry')
+        : undefined,
     [warmSequence],
   );
   const fullSceneAnanas = hasYogurt && q2 !== 'ferme';
@@ -488,20 +498,6 @@ export function ComposerScene({
     };
   }, [animated, composedYogurt, mode, silhouette, step, still, turn]);
 
-  if (mangoPassionPhoto) {
-    return (
-      <div className={className} data-scene-mode="static">
-        <img
-          className="composer-scene-photo"
-          src={mediaRoot + '/stills/11-mangue-passion.jpg'}
-          alt="Composition de mangue et fruit de la passion"
-          width={1024}
-          height={1024}
-        />
-      </div>
-    );
-  }
-
   if (summary) {
     return (
       <div
@@ -510,7 +506,10 @@ export function ComposerScene({
         role="img"
         aria-label={label}
       >
-        <div className="composer-scene-static-layout">
+        <div
+          className="composer-scene-static-layout"
+          data-composition-count={keys.length}
+        >
           <SceneIngredientSide fruits={others} side="left" />
           <div className="composer-scene-center">
             {first && (

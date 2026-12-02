@@ -943,8 +943,8 @@ function RecapStep({
   useEffect(() => {
     const show = window.setTimeout(() => {
       if (!promptTouched.current) setShowTip(true);
-    }, 2000);
-    const hide = window.setTimeout(() => setShowTip(false), 7500);
+    }, 6000);
+    const hide = window.setTimeout(() => setShowTip(false), 10_000);
     return () => {
       window.clearTimeout(show);
       window.clearTimeout(hide);

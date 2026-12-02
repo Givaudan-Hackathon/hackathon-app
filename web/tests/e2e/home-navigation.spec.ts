@@ -1,6 +1,20 @@
 import { expect, test } from '@playwright/test';
 import { beginYogurt } from '../composer-pilot.ts';
 
+test('l’accueil conserve le logo sans afficher le parcours avant de commencer', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const progress = page.getByRole('navigation', { name: 'Étapes du parcours' });
+  await expect(
+    page.getByRole('button', { name: 'Givaudan, retour à l’accueil' }),
+  ).toBeVisible();
+  await expect(progress).toHaveCount(0);
+  await page.getByRole('button', { name: 'Commencer directement' }).click();
+  await expect(progress).toBeVisible();
+  await expect(progress.locator('li')).toHaveCount(4);
+});
+
 test('le logo demande confirmation et recommence avec une composition vide', async ({
   page,
 }) => {
@@ -27,6 +41,9 @@ test('le logo demande confirmation et recommence avec une composition vide', asy
   await home.click();
   await accepted;
   await expect(page.locator('[data-screen="accueil"]')).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Étapes du parcours' }),
+  ).toHaveCount(0);
   await page.getByRole('button', { name: 'Commencer directement' }).click();
   await expect(
     page.locator('.composer-choice--product[aria-pressed="true"]'),

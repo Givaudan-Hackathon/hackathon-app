@@ -85,7 +85,9 @@ inclut la lecture du corps. Une entrée invalide ou refusée par Data retourne 4
 PostgreSQL de la version explicitement activée ; une demande non couverte
 reçoit 200 sans recommandation, et une base ou un jeu indisponible reçoit 503.
 La réponse indique sa provenance et le caractère exact, partiel ou absent
-du cache. Les recommandations ne déclenchent aucune écriture en base.
+du cache. En cas de correspondance partielle ou absente, le manifeste
+actif peut fournir un parcours de démonstration recommandé, validé à
+l’import. Les recommandations ne déclenchent aucune écriture en base.
 Voir [la procédure du cache](../CACHE-PARCOURS.md).
 
 [Contrat de l’API applicative](../../openapi.yaml)

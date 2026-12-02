@@ -411,6 +411,45 @@ describe('POST /api/parcours', () => {
       .expect(({ body }) => expect(body.cache.statut).toBe('absent'));
   });
 
+  it.each(['exact', 'partiel', 'absent'] as const)(
+    'propose le pilote uniquement si la réponse du cache est %s',
+    async (statut) => {
+      const choix_recommandes = ['Yaourt', 'Exotique', 'Mangue puis passion'];
+      const guideManifest = {
+        ...manifest,
+        parcours_recommande: {
+          cle: 'yaourt|mangue|fruit-de-la-passion|-',
+          choix: choix_recommandes,
+        },
+      };
+      const candidate =
+        statut === 'exact'
+          ? row('yaourt|mangue|fruit-de-la-passion|-', choix)
+          : statut === 'partiel'
+            ? row('yaourt|mangue|-|-', {
+                product: 'yaourt',
+                fruits: ['mangue'],
+              })
+            : { cache_key: null, demande: null, reponse: null };
+      const fetchMock = publicMode([{ ...candidate, manifest: guideManifest }]);
+      const response = await request(app.getHttpServer())
+        .post('/api/parcours')
+        .send(choix)
+        .expect(200);
+      expect(response.body.cache.statut).toBe(statut);
+      if (statut === 'exact')
+        expect(response.body.cache).not.toHaveProperty('choix_recommandes');
+      else
+        expect(response.body.cache.choix_recommandes).toEqual(
+          choix_recommandes,
+        );
+      expect(parcoursResponseSchema.safeParse(response.body).success).toBe(
+        true,
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
   it('distingue une demande hors cache d’une indisponibilité SQL', async () => {
     publicMode([{ manifest, cache_key: null, demande: null, reponse: null }]);
 

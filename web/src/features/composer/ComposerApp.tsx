@@ -652,85 +652,91 @@ export function ComposerApp() {
             <span aria-hidden="true" />
             Givaudan
           </button>
-          <nav aria-label="Étapes du parcours" className="composer-progress">
-            <p className="composer-progress-label">
-              {step === 'coordonnees' ? (
-                <strong>{detail}</strong>
-              ) : (
-                <>
-                  <strong>{phases[phase] ?? '4 étapes'}</strong>
-                  {detail ? ' · ' + detail : ''}
-                </>
-              )}
-            </p>
-            <ol>
-              {phases.map((label, index) => {
-                const target = phaseTargets[index];
-                const complete =
-                  index < phase ||
-                  (target !== null &&
-                    index < furthestPhase &&
-                    index !== phase) ||
-                  (index === 3 && confirmed);
-                const current = index === phase;
-                const enabled = Boolean(
-                  target && target !== step && !edit && step !== 'chargement',
-                );
-                const fill = current
-                  ? progress
-                  : complete
-                    ? 1
-                    : target
-                      ? 0.5
-                      : 0;
-                return (
-                  <li key={label} data-current={current} data-done={complete}>
-                    <button
-                      type="button"
-                      className="composer-progress-button"
-                      disabled={!enabled}
-                      aria-current={current ? 'step' : undefined}
-                      aria-label={
-                        'Étape ' +
-                        (index + 1) +
-                        ' sur 4 · ' +
-                        label +
-                        (current && detail ? ' · ' + detail : '')
-                      }
-                      title={
-                        enabled
-                          ? 'Aller à l’étape « ' + label + ' »'
-                          : undefined
-                      }
-                      onClick={() => goToPhase(target)}
-                    >
-                      <span
-                        className="composer-progress-step"
-                        aria-hidden="true"
-                      >
-                        <small>
-                          {complete ? <Check size={12} /> : index + 1}
-                        </small>
-                        <span className="composer-progress-name">{label}</span>
-                        {current && detail && (
-                          <span className="composer-progress-detail">
-                            {' '}
-                            · {detail}
-                          </span>
-                        )}
-                      </span>
-                      <i
-                        aria-hidden="true"
-                        style={
-                          { '--composer-progress-fill': fill } as CSSProperties
+          {step !== 'accueil' && (
+            <nav aria-label="Étapes du parcours" className="composer-progress">
+              <p className="composer-progress-label">
+                {step === 'coordonnees' ? (
+                  <strong>{detail}</strong>
+                ) : (
+                  <>
+                    <strong>{phases[phase] ?? '4 étapes'}</strong>
+                    {detail ? ' · ' + detail : ''}
+                  </>
+                )}
+              </p>
+              <ol>
+                {phases.map((label, index) => {
+                  const target = phaseTargets[index];
+                  const complete =
+                    index < phase ||
+                    (target !== null &&
+                      index < furthestPhase &&
+                      index !== phase) ||
+                    (index === 3 && confirmed);
+                  const current = index === phase;
+                  const enabled = Boolean(
+                    target && target !== step && !edit && step !== 'chargement',
+                  );
+                  const fill = current
+                    ? progress
+                    : complete
+                      ? 1
+                      : target
+                        ? 0.5
+                        : 0;
+                  return (
+                    <li key={label} data-current={current} data-done={complete}>
+                      <button
+                        type="button"
+                        className="composer-progress-button"
+                        disabled={!enabled}
+                        aria-current={current ? 'step' : undefined}
+                        aria-label={
+                          'Étape ' +
+                          (index + 1) +
+                          ' sur 4 · ' +
+                          label +
+                          (current && detail ? ' · ' + detail : '')
                         }
-                      />
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
+                        title={
+                          enabled
+                            ? 'Aller à l’étape « ' + label + ' »'
+                            : undefined
+                        }
+                        onClick={() => goToPhase(target)}
+                      >
+                        <span
+                          className="composer-progress-step"
+                          aria-hidden="true"
+                        >
+                          <small>
+                            {complete ? <Check size={12} /> : index + 1}
+                          </small>
+                          <span className="composer-progress-name">
+                            {label}
+                          </span>
+                          {current && detail && (
+                            <span className="composer-progress-detail">
+                              {' '}
+                              · {detail}
+                            </span>
+                          )}
+                        </span>
+                        <i
+                          aria-hidden="true"
+                          style={
+                            {
+                              '--composer-progress-fill': fill,
+                            } as CSSProperties
+                          }
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          )}
         </div>
       </header>
 

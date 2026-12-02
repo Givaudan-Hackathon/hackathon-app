@@ -38,6 +38,36 @@
   visibility: hidden;
 }
 
+.composer-yogurt-base {
+  --yogurt-still-fade: 220ms;
+}
+
+.composer-yogurt-base .composer-yogurt-still {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* Le visuel HD se fond sur la dernière image déjà peinte. Les deux
+   calques partagent le même cadre ; aucun zoom ni déplacement. */
+.composer-yogurt-base[data-still-frame] .composer-yogurt-still {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity var(--yogurt-still-fade) cubic-bezier(0.25, 0.6, 0.35, 1);
+}
+
+.composer-yogurt-base[data-still-frame] canvas,
+.composer-yogurt-base[data-still-frame] .composer-yogurt-poster {
+  visibility: hidden;
+  /* Garder le pot précédent opaque pendant toute l'arrivée du visuel. */
+  transition: visibility 0s linear var(--yogurt-still-fade);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-yogurt-base {
+    --yogurt-still-fade: 0ms;
+  }
+}
+
 .composer-scene {
   --product-scale: 1.25;
   --product-max: 77.5cqh;
@@ -343,6 +373,33 @@
   height: 100%;
   min-height: 0;
   container-type: inline-size;
+}
+
+.composer-scene-static-layout[data-composition-count='2'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 0;
+  width: min(calc(100% - 28px), 420px);
+}
+.composer-scene-static-layout[data-composition-count='2']
+  .composer-scene-side--left {
+  justify-self: center;
+}
+.composer-scene-static-layout[data-composition-count='2']
+  .composer-scene-side--left
+  .composer-scene-ingredient {
+  width: min(170px, 70cqh, 44cqw);
+}
+.composer-scene-static-layout[data-composition-count='2']
+  .composer-scene-center {
+  justify-self: center;
+}
+.composer-scene-static-layout[data-composition-count='2']
+  .composer-scene-main-ingredient {
+  width: min(190px, 76cqh, 46cqw);
+}
+.composer-scene-static-layout[data-composition-count='2']
+  .composer-scene-side--right {
+  display: none;
 }
 
 .composer-scene-center {

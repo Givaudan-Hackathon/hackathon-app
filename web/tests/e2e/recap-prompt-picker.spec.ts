@@ -84,15 +84,19 @@ test('la saisie des ingrédients reste délimitée sans recevoir le focus', asyn
   await expect(input).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 
-test('un conseil de saisie du prompt apparaît après deux secondes puis disparaît', async ({
+test('un conseil de saisie du prompt apparaît après six secondes et reste quatre secondes', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await preparePilot(page);
   const tip = page.locator('.composer-recap-tip');
   await expect(tip).toHaveCount(0);
-  await expect(tip).toContainText('sans colorant', { timeout: 3500 });
-  await expect(tip).toHaveCount(0, { timeout: 7000 });
+  await page.waitForTimeout(4500);
+  await expect(tip).toHaveCount(0);
+  await expect(tip).toContainText('sans colorant', { timeout: 3000 });
+  await page.waitForTimeout(2500);
+  await expect(tip).toHaveCount(1);
+  await expect(tip).toHaveCount(0, { timeout: 3000 });
   await expect(
     page.getByRole('textbox', { name: 'Votre demande' }),
   ).not.toBeFocused();

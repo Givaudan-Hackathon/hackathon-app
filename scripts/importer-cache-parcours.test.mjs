@@ -78,6 +78,24 @@ describe('export Data du cache du parcours', () => {
     assert.equal(data.rows.filter((row) => row.copie_de).length, 486);
     assert.match(data.digest, /^[a-f0-9]{64}$/);
   });
+  it('valide le guide seulement s’il cible une réponse N0 utilisable', async (t) => {
+    const key = Object.keys(dataFile.reponses).find(
+      (key) => dataFile.reponses[key].niveau === 'N0',
+    );
+    const guide = { cle: key, choix: ['Yaourt', 'Mangue et coco'] };
+    const valid = await fixture(t, (file, manifest) => {
+      manifest.parcours_recommande = guide;
+      file.reponses[key].reponse.sans_resultat = false;
+    });
+    assert.deepEqual(
+      (await readCacheExport(valid)).manifest.parcours_recommande,
+      guide,
+    );
+    const invalid = await fixture(t, (_, manifest) => {
+      manifest.parcours_recommande = { ...guide, cle: 'yaourt|mangue|-|-' };
+    });
+    await assert.rejects(readCacheExport(invalid), /réponse N0 utilisable/);
+  });
   it('produit la même empreinte en CRLF et LF', async (t) => {
     const a = await readCacheExport(await fixture(t));
     const b = await readCacheExport(await fixture(t, undefined, true));

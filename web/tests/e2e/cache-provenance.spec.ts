@@ -36,6 +36,13 @@ const fixture: ParcoursResponse = {
 };
 
 const version = 'test-cache-v1';
+const choix_recommandes = [
+  'Yaourt',
+  'Exotique',
+  'Mangue puis fruit de la passion',
+  'Mûre et juteuse',
+  'Onctueux',
+];
 
 test('une réponse partielle identifie ses limites avant les recommandations', async ({
   page,
@@ -50,6 +57,7 @@ test('une réponse partielle identifie ses limites avant les recommandations', a
           statut: 'partiel',
           version,
           champs_ignores: ['fruits', 'q1', 'q2'],
+          choix_recommandes,
         },
       },
     }),
@@ -66,6 +74,7 @@ test('une réponse partielle identifie ses limites avant les recommandations', a
   await expect(notice).toContainText('certains goûts sélectionnés');
   await expect(notice).toContainText('la nuance gustative');
   await expect(notice).toContainText('la texture');
+  await expect(notice.locator('ol > li')).toHaveText(choix_recommandes);
   const title = page.getByRole('heading', { level: 1 });
   await expect(title).toHaveText(/^Voici 3 arômes.*mangue$/i);
   await expect(title).not.toContainText(/passion/i);
@@ -125,7 +134,12 @@ test('une demande non couverte ne présente pas de résultat de marché fictif',
         aromes: [],
         sans_resultat: true,
         provenance: 'cache',
-        cache: { statut: 'absent', version, champs_ignores: [] },
+        cache: {
+          statut: 'absent',
+          version,
+          champs_ignores: [],
+          choix_recommandes,
+        },
         attribution: 'Aucune réponse précalculée pour cette demande.',
       },
     }),
@@ -142,6 +156,9 @@ test('une demande non couverte ne présente pas de résultat de marché fictif',
     page.getByRole('complementary', { name: 'Origine des recommandations' }),
   ).toContainText(
     'ne permet pas de conclure sur les arômes disponibles sur le marché',
+  );
+  await expect(page.locator('.composer-cache-guide ol > li')).toHaveText(
+    choix_recommandes,
   );
   await expect(page.locator('.composer-recommendation')).toHaveCount(0);
   await expect(page.getByText(/pas encore d’arôme assez proche/)).toHaveCount(
@@ -195,6 +212,7 @@ for (const provenance of ['cache', 'direct'] as const) {
     );
     await expect(page.locator('.composer-recommendation')).toHaveCount(3);
     await expect(page.getByText(/Correspondance partielle/)).toHaveCount(0);
+    await expect(page.locator('.composer-cache-guide')).toHaveCount(0);
     await expectNoOverflow(page);
   });
 }

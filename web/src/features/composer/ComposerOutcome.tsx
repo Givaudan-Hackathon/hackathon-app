@@ -215,6 +215,17 @@ function ResultSource({ response }: { response: ParcoursResponse }) {
             </p>
           </>
         )}
+        {cache.choix_recommandes?.length ? (
+          <div className="composer-cache-guide">
+            <strong>Pour essayer le parcours complet :</strong>
+            <ol>
+              {cache.choix_recommandes.map((choice) => (
+                <li key={choice}>{choice}</li>
+              ))}
+            </ol>
+            <p>Revenez à la composition pour sélectionner ces choix.</p>
+          </div>
+        ) : null}
       </div>
     </aside>
   );
@@ -478,12 +489,10 @@ export function ComposerOutcome({
       expert ? '' : selected?.label,
     ),
   } as CSSProperties;
-  const compositionDetails = [
-    frenchList.format(draft.fruits.map(fruitLabel)),
-    !expert && selected ? 'Arôme ' + selected.label : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const compositionDetails =
+    !expert && selected
+      ? 'Arôme ' + selected.label
+      : frenchList.format(draft.fruits.map(fruitLabel));
   const caption = (
     <div className="composer-project-caption">
       <strong>
@@ -956,9 +965,10 @@ export function ComposerOutcome({
           <div>
             <section
               className="composer-request-summary"
+              style={compositionStyle}
               aria-label="Récapitulatif de la demande"
             >
-              <div className="composer-request-visual" style={compositionStyle}>
+              <div className="composer-request-visual">
                 <div className="composer-request-heading">
                   <h2>{title}</h2>
                   <p>{subtitle}</p>
@@ -1105,18 +1115,24 @@ export function ComposerOutcome({
         Dans une demande réelle, un expert Givaudan vous contacte par e-mail
         pour parler de votre projet.
       </p>
-      <div className="composer-done-summary">
-        <div className="composer-done-thumbnail" style={compositionStyle}>
+      <div className="composer-done-summary" style={compositionStyle}>
+        <div
+          className="composer-done-thumbnail"
+          data-pair={Boolean(selectedVisual?.supporting)}
+        >
           <IngredientImage
-            ingredient={selectedVisual?.main ?? null}
-            source={
-              selectedVisual?.source ??
-              (!selectedVisual
-                ? '/assets/composer/stills/08-accueil-ingredients.jpg'
-                : undefined)
+            ingredient={
+              selectedVisual?.main ??
+              resolveIngredient(draft.fruits[0] ?? '', [])
             }
             decorative
           />
+          {selectedVisual?.supporting && (
+            <IngredientImage
+              ingredient={selectedVisual.supporting}
+              decorative
+            />
+          )}
         </div>
         <div>
           <strong>{title}</strong>

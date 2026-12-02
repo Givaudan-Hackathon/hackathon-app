@@ -10,6 +10,7 @@ import { fileURLToPath, URL } from 'node:url';
 import pg from 'pg';
 import { z } from 'zod';
 import {
+  parcoursCacheGuideSchema,
   parcoursDataResponseSchema,
   parcoursRequestSchema,
 } from '../api/src/contracts/parcours.ts';
@@ -55,6 +56,7 @@ const manifestSchema = z
       )
       .length(5),
     avertissement: z.string().min(1),
+    parcours_recommande: parcoursCacheGuideSchema.optional(),
   })
   .passthrough();
 const demandeFields = new Set([
@@ -324,6 +326,13 @@ export async function readCacheExport(directory = sourceDefault) {
       original?.niveau === 'N1' &&
         isDeepStrictEqual(original.reponse, row.reponse),
       'Entrée ' + row.cache_key + ' : copie différente de la réponse N1.',
+    );
+  }
+  if (manifest.parcours_recommande) {
+    const recommended = rows.get(manifest.parcours_recommande.cle);
+    requireValue(
+      recommended?.niveau === 'N0' && !recommended.reponse.sans_resultat,
+      'Le parcours recommandé doit désigner une réponse N0 utilisable.',
     );
   }
   return { manifest, rows: [...rows.values()], digest: hash.digest('hex') };

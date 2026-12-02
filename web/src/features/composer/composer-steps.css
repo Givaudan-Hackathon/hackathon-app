@@ -876,7 +876,7 @@
   position: absolute;
   z-index: 3;
   inset-inline-end: 10px;
-  inset-block-end: calc(100% + 10px);
+  inset-block-end: calc(100% - 10px);
   width: min(330px, calc(100% - 20px));
   display: flex;
   gap: 10px;
@@ -890,7 +890,7 @@
   line-height: 1.4;
   box-shadow: 0 10px 30px rgb(30 26 21 / 22%);
   pointer-events: none;
-  animation: composer-recap-tip-arrive 5.5s var(--steps-ease) both;
+  animation: composer-recap-tip-arrive 4s var(--steps-ease) both;
 }
 .composer-recap-tip svg {
   flex: none;

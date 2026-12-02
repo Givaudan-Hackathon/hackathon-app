@@ -146,28 +146,40 @@ test('le pot vidéo suit les choix et rembobine quand un fruit est retiré', asy
 }) => {
   await openYogurtAmbiances(page);
 
-  const frame = page.locator('.composer-yogurt-base canvas');
-  await expect(frame).toHaveAttribute('data-drawn', '62');
+  const base = page.locator('.composer-yogurt-base');
+  const frame = base.locator('canvas');
+  const sharp = base.locator('.composer-yogurt-still');
+  const expectRest = async (target: number) => {
+    await expect(frame).toHaveAttribute('data-drawn', String(target));
+    await expect(base).toHaveAttribute('data-still-frame', String(target));
+    await expect(sharp).toBeVisible();
+    await expect(frame).toBeHidden();
+    await expect(sharp).toHaveJSProperty('naturalWidth', 1000);
+    await expect(sharp).toHaveJSProperty('naturalHeight', 1102);
+  };
+  await expectRest(62);
   await page.getByRole('button', { name: /^Exotique/ }).click();
-  await expect(frame).toHaveAttribute('data-drawn', '88');
+  await expectRest(88);
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
 
   const mango = page.locator('[data-fruit-id="mangue"]');
   const passion = page.locator('[data-fruit-id="fruit-de-la-passion"]');
   await mango.click();
-  await expect(frame).toHaveAttribute('data-drawn', '94');
+  await expectRest(94);
   await passion.click();
-  await expect(frame).toHaveAttribute('data-drawn', '124');
+  await expectRest(124);
   await passion.click();
-  await expect(frame).toHaveAttribute('data-drawn', '94');
+  await expectRest(94);
   await passion.click();
-  await expect(frame).toHaveAttribute('data-drawn', '124');
+  await expectRest(124);
 
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: /^Mûre et juteuse/ }).click();
-  await expect(frame).toHaveAttribute('data-drawn', '160');
+  await expectRest(160);
   await page.getByRole('button', { name: /^Onctueux/ }).click();
-  await expect(frame).toHaveAttribute('data-drawn', '196');
+  await expectRest(196);
+  await page.getByRole('button', { name: 'Voir le récapitulatif' }).click();
+  await expectRest(196);
 });
 
 test('la scène d’un même parcours passe de l’animé au statique selon les ingrédients', async ({
@@ -414,4 +426,80 @@ test('une panne garde le récapitulatif et autorise une nouvelle recherche', asy
     page.getByRole('heading', { name: /pas encore d’arôme assez proche/ }),
   ).toBeVisible();
   expect(requests).toBe(2);
+});
+
+test('les cartes de fin de parcours séparent le visuel des informations et restent lisibles en thème sombre', async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.route('**/api/parcours', (route) =>
+    route.fulfill({ json: result }),
+  );
+  await preparePilot(page);
+  await page.getByRole('button', { name: /Modifier la texture/ }).click();
+  await page.getByRole('button', { name: /^Ferme/ }).click();
+  await page
+    .getByRole('button', { name: 'Enregistrer la modification' })
+    .click();
+  await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
+  await page
+    .getByRole('radio', { name: 'Mangue + fruit de la passion', exact: true })
+    .check();
+  await page.getByRole('button', { name: /^Demander un échantillon/ }).click();
+
+  if (!isMobile) {
+    const project = page.locator('.composer-project-visual');
+    const caption = project.locator('.composer-project-caption');
+    await expect(caption).toContainText('Yaourt ferme');
+    await expect(
+      project.locator('.composer-scene-product[data-form="ferme"]'),
+    ).toBeVisible();
+    await expect(caption).toHaveCSS('color', 'rgb(255, 250, 243)');
+    await expect(project.locator('[data-stage-word]')).toHaveCount(0);
+    const title = await caption.boundingBox();
+    const scene = await project.locator('.composer-scene').boundingBox();
+    expect(title!.y + title!.height).toBeLessThanOrEqual(scene!.y + 1);
+  }
+
+  await page.getByRole('radio', { name: 'Je teste une recette' }).check();
+  await page
+    .getByRole('radio', { name: 'Moins de 500 kg', exact: true })
+    .check();
+  await page
+    .getByRole('radio', { name: 'Moins de 200 €', exact: true })
+    .check();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+  const summary = page.getByRole('region', {
+    name: 'Récapitulatif de la demande',
+  });
+  await expect(summary).toHaveCSS('color', 'rgb(247, 241, 232)');
+  await expect(summary).toHaveCSS('background-color', 'rgb(31, 26, 21)');
+  await expect(summary.locator('.composer-request-visual')).toHaveCSS(
+    'color',
+    'rgb(255, 250, 243)',
+  );
+  await expect(summary.locator('.composer-request-visual')).not.toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  );
+  await expect(summary.locator('.composer-request-details')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  );
+  await expect(summary.locator('.composer-scene-photo')).toHaveCount(0);
+  await expect(summary.locator('[data-fruit="mangue"] img')).toBeVisible();
+  await expect(
+    summary.locator('[data-fruit="fruit-de-la-passion"] img'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Simuler ma demande' }).click();
+  await expect(
+    page.locator('.composer-done-stage [data-stage-word]'),
+  ).toHaveCount(0);
+  const restart = page.getByRole('button', {
+    name: 'Faire une nouvelle recherche',
+  });
+  await expect(restart).toHaveCSS('color', 'rgb(247, 241, 232)');
+  await restart.click();
+  await expect(page.locator('[data-screen="accueil"]')).toBeVisible();
 });

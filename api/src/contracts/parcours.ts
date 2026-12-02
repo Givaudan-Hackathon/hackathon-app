@@ -75,6 +75,14 @@ const ignoredFieldSchema = z.enum([
   'tastes',
 ]);
 const cacheVersionSchema = z.string().min(1);
+const cacheGuideChoicesSchema = z
+  .array(z.string().min(1).max(160))
+  .min(1)
+  .max(8);
+export const parcoursCacheGuideSchema = z.object({
+  cle: z.string().min(1).max(500),
+  choix: cacheGuideChoicesSchema,
+});
 
 const exactCacheSchema = z.object({
   statut: z.literal('exact'),
@@ -85,11 +93,13 @@ const partialCacheSchema = z.object({
   statut: z.literal('partiel'),
   version: cacheVersionSchema,
   champs_ignores: z.array(ignoredFieldSchema).min(1),
+  choix_recommandes: cacheGuideChoicesSchema.optional(),
 });
 const absentCacheSchema = z.object({
   statut: z.literal('absent'),
   version: cacheVersionSchema,
   champs_ignores: z.array(ignoredFieldSchema).length(0),
+  choix_recommandes: cacheGuideChoicesSchema.optional(),
 });
 
 export const parcoursResponseSchema = z.union([

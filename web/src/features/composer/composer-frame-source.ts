@@ -2,6 +2,7 @@
 export function createFrameSource(urlFor: (index: number) => string) {
   const bytes = new Map<number, Promise<Blob | undefined>>();
   const concurrency = 8;
+  const fetched = new Set<number>();
 
   function fetchFrame(index: number): Promise<Blob | undefined> {
     const known = bytes.get(index);
@@ -11,6 +12,9 @@ export function createFrameSource(urlFor: (index: number) => string) {
       .catch(() => undefined)
       .then((blob) => {
         if (!blob) bytes.delete(index);
+        // Une URL manquante ne doit pas bloquer indéfiniment le lecteur :
+        // le décodage signalera ensuite l'échec comme pour les autres images.
+        fetched.add(index);
         return blob;
       });
     bytes.set(index, request);
@@ -49,5 +53,5 @@ export function createFrameSource(urlFor: (index: number) => string) {
     }
   }
 
-  return { preload, decode };
+  return { preload, decode, hasFetched: (index: number) => fetched.has(index) };
 }
