@@ -1,10 +1,10 @@
 {
   "version_modele": "v2.4.0-parcours",
   "version_contrat": "v2.4.0-parcours (issue #44 : champs enrichis ; clés à 4 parties inchangées)",
-  "date": "2026-12-02T14:31:03+00:00",
+  "date": "2026-12-02T18:49:30+00:00",
   "source_parcours": "parcours Product version 2026-12-01",
   "format_cle": "produit|fruit1|fruit2|sucre (ids du parcours Q1, Q3, Q6 ; « - » si absent)",
-  "format_entree": "{niveau, demande, reponse} ; reponse a exactement le format de POST /parcours ; copie_de : clé N1 recopiée (sucre « classique » = aucune contrainte)",
+  "format_entree": "{niveau, demande, reponse} ; reponse a exactement le format de POST /parcours ; copie_de : clé N1 recopiée (sucre « classique » = aucune contrainte), identique sauf profil_demande.Sucré = 4",
   "niveaux_couverts": [
     "N0",
     "N1",
@@ -45,7 +45,7 @@
     "yaourt.json",
     "yaourt-boire.json"
   ],
-  "taille_octets": 8456782,
+  "taille_octets": 8597957,
   "valeurs": {
     "produits": [
       "yaourt",
@@ -147,17 +147,17 @@
       "description": "écran « pas d'arôme assez proche » (Q8bis)"
     }
   ],
-  "duree_moyenne_s_par_reponse": 0.978,
+  "duree_moyenne_s_par_reponse": 1.271,
   "non_calcules": {
     "N3": {
       "cles": 25758,
-      "duree_estimee_h": 7.0,
-      "taille_estimee_mo": 111.9
+      "duree_estimee_h": 9.1,
+      "taille_estimee_mo": 113.8
     },
     "N4": {
       "cles": 77274,
-      "duree_estimee_h": 21.0,
-      "taille_estimee_mo": 335.8
+      "duree_estimee_h": 27.3,
+      "taille_estimee_mo": 341.4
     }
   },
   "avertissement": "Références DEMO et profil_sur_5 fictifs ; profil_demande indicatif ; étude de marché sur Open Food Facts (ODbL), attribution à afficher. Aucune marque ; prix_euro_kg et dosage_pct toujours null (statut « indisponible »)."

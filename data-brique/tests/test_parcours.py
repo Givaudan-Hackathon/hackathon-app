@@ -6,6 +6,7 @@ recopiés ici : le JSON lui-même n'est pas versionné.
 """
 import json
 import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -208,6 +209,12 @@ def test_sans_gout_refuse(client):
 # --- issue #44 : résultats attendus écrits AVANT d'exécuter le code (valeurs du prototype du contrat) ---
 
 def test_pilote_enrichi(client):
+    # les chiffres exacts (1 047 yaourts, 30 à la mangue, arômes observés, pistes) dépendent du
+    # catalogue : ils ne valent qu'avec le catalogue complet (vecteurs bge-m3_complet.npz)
+    if principal.moteur_v22.catalogue != "complet":
+        pytest.skip(f"catalogue « {principal.moteur_v22.catalogue} » chargé : les chiffres exacts du "
+                    "pilote ne valent qu'avec le catalogue complet (scripts/indexer_catalogue_complet.py, "
+                    "voir docs/reproduire.md)")
     r = _parcours(client, PILOTE)
     _format_q8(r)
     a1, a2, a3 = r["aromes"]
@@ -234,8 +241,20 @@ def test_pilote_enrichi(client):
     assert m["arome_principal"] == {"arome": "mangue", "nb_produits_du_type": 30}
     assert m["provenance"] == {"source": "Open Food Facts", "licence": "ODbL 1.0 (base) / DbCL (contenu)",
                                "export": "https://huggingface.co/datasets/openfoodfacts/product-database",
-                               "revision": "99d3492", "date": "2026-11-10", "nb_produits_catalogue": 8943}
+                               "revision": "99d3492", "date": "2026-11-10", "nb_produits_catalogue": 8943,
+                               "catalogue_utilise": "complet", "nb_produits_catalogue_utilise": 8943}
     assert r["sans_resultat"] is False
+
+
+def test_provenance_dit_le_catalogue_reellement_utilise(client):
+    """Valable dans les deux modes : complet (8 943 produits) ou échantillon (repli sans vecteurs)."""
+    p = _parcours(client, FRUIT_RARE)["reperes_marche"]["provenance"]
+    moteur = principal.moteur_v22
+    assert p["catalogue_utilise"] == moteur.catalogue in ("complet", "echantillon")
+    assert p["nb_produits_catalogue_utilise"] == len(moteur.flavors)
+    assert p["nb_produits_catalogue"] == 8943  # catalogue publié, inchangé
+    if moteur.catalogue == "echantillon":
+        assert p["nb_produits_catalogue_utilise"] < p["nb_produits_catalogue"]
 
 
 @pytest.mark.parametrize("sugar, q1, attendu", [
@@ -281,3 +300,34 @@ def test_reference_sans_le_label_pas_creation_sur_mesure(client):
         "dosage à définir avec un aromaticien Givaudan.")
     assert "sur mesure" not in mangue["conseil_utilisation"]
     assert mangue["profil_sur_5"] is None and mangue["profil_sur_5_statut"] == "indisponible"
+
+
+def test_trois_cartes_aux_noms_differents(client):
+    """Revue PR #45 : « yuzu » et « yuzu + agrumes » retombaient sur la même référence DEMO-010 et
+    donnaient deux cartes « Yuzu ». La 2e laisse la place à la piste suivante du marché (résultat
+    attendu écrit avant d'exécuter le code)."""
+    r = _parcours(client, {"product": "eau", "fruits": ["yuzu"]})
+    _format_q8(r)  # vérifie aussi 3 nom_arome différents
+    noms = [a["nom_arome"] for a in r["aromes"]]
+    assert noms.count("Yuzu") == 1
+    assert "yuzu+agrumes" not in [a["id"] for a in r["aromes"]]
+    assert all(a["aromes"][0] == "yuzu" for a in r["aromes"])
+    assert [a["rang"] for a in r["aromes"]] == [1, 2, 3]
+
+
+CACHE_PARCOURS = Path(__file__).resolve().parents[1] / "data" / "cache_parcours"
+CLES_COHERENCE = ["yaourt|mangue|coco|peu", "glace|mangue|fruit-de-la-passion|sans", "yaourt|fraise|-|-",
+                  "yaourt|fraise|-|classique", "yaourt|fraise|-|peu", "yaourt|fraise|-|sans", "eau|yuzu|-|-",
+                  "eau|yuzu|-|classique", "soda|citron-vert|-|peu", "sirop|aronia|-|-"]
+
+
+@pytest.mark.parametrize("cle", CLES_COHERENCE)
+def test_cache_egal_api(client, cle):
+    """Revue PR #45, point 1 : la production (cache) et l'API locale donnent la même réponse, y compris
+    pour les copies « classique » (profil_demande.Sucré = 4)."""
+    if principal.moteur_v22.catalogue != "complet":
+        pytest.skip("le cache est calculé avec le catalogue complet : comparaison impossible en mode échantillon")
+    entree = json.loads((CACHE_PARCOURS / f"{cle.split('|')[0]}.json").read_text(encoding="utf-8"))["reponses"][cle]
+    assert _parcours(client, entree["demande"]) == entree["reponse"]
+    if entree["demande"].get("sugar") == "classique":
+        assert entree["copie_de"] and entree["reponse"]["profil_demande"]["Sucré"] == 4

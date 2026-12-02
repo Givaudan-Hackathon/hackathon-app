@@ -145,6 +145,14 @@ class Calcul:
         return reponse.model_dump(mode="json", by_alias=True)
 
 
+def copie_classique(reponse_n1: dict) -> dict:
+    """Réponse N1 recopiée pour sugar « classique » : identique, sauf profil_demande.Sucré = 4."""
+    from src.parcours import SUCRE_SUR_5
+    copie = json.loads(json.dumps(reponse_n1))
+    copie["profil_demande"]["Sucré"] = SUCRE_SUR_5["classique"]
+    return copie
+
+
 def generer(niveaux: list[str], valeurs: dict, cache: Cache, calcul: Calcul) -> list[float]:
     durees = []
     for niveau in niveaux:
@@ -157,9 +165,10 @@ def generer(niveaux: list[str], valeurs: dict, cache: Cache, calcul: Calcul) -> 
             k, produit = cle(demande), demande["product"]
             n1 = f"{produit}|{demande['fruits'][0]}|-|-"
             if niveau == "N2" and demande.get("sugar") == "classique" and n1 in cache.reponses(produit):
-                # « sucré comme d'habitude » n'ajoute aucune contrainte : même calcul que N1
+                # « sucré comme d'habitude » n'ajoute aucune contrainte : même calcul que N1 ; seul
+                # profil_demande.Sucré diffère (4 au lieu de null), comme l'API (option A, revue #45)
                 entree = {"niveau": niveau, "demande": demande, "copie_de": n1,
-                          "reponse": cache.reponses(produit)[n1]["reponse"]}
+                          "reponse": copie_classique(cache.reponses(produit)[n1]["reponse"])}
             else:
                 debut = time.time()
                 entree = {"niveau": niveau, "demande": demande, "reponse": calcul.repondre(demande)}
@@ -206,7 +215,8 @@ def ecrire_index(valeurs: dict, cache: Cache, calcul_version: str, duree_moyenne
         "source_parcours": f"parcours Product version {valeurs['version']}",
         "format_cle": "produit|fruit1|fruit2|sucre (ids du parcours Q1, Q3, Q6 ; « - » si absent)",
         "format_entree": "{niveau, demande, reponse} ; reponse a exactement le format de POST /parcours ; "
-                         "copie_de : clé N1 recopiée (sucre « classique » = aucune contrainte)",
+                         "copie_de : clé N1 recopiée (sucre « classique » = aucune contrainte), identique "
+                         "sauf profil_demande.Sucré = 4",
         "niveaux_couverts": couverts,
         "niveaux": {"N0": "exemple_reponses_demo et exemples Q7 (réponses exactes) ; pilote ajouté par "
                           "scripts/preparer-cache-pilote.mjs",
@@ -250,7 +260,7 @@ def marques_du_catalogue() -> set[str]:
 
 
 def verifier(cache: Cache) -> dict:
-    """3 arômes, aucun prix ni dosage, aucune marque du catalogue (colonne brands).
+    """3 arômes aux nom_arome différents, aucun prix ni dosage, aucune marque du catalogue (colonne brands).
 
     Le texte de /parcours est entièrement généré par gabarits, sans LLM : il ne contient que des noms
     d'arômes, le type de produit et les textes de la banque DEMO. Ces sources sont autorisées (comme
@@ -259,7 +269,7 @@ def verifier(cache: Cache) -> dict:
     listés pour relecture : c'est par eux seuls qu'un nom du commerce pourrait entrer."""
     import pandas as pd
     from src.moteur_v22 import BANQUE_DEFAUT, _mots
-    from src.parcours import APPLICATIONS, USAGES_COURTS, VERSION_PARCOURS
+    from src.parcours import APPLICATIONS, SUCRE_SUR_5, USAGES_COURTS, VERSION_PARCOURS
     banque = pd.read_csv(BANQUE_DEFAUT, dtype=str).fillna("")
     texte_banque = " | ".join(banque["nom"] + " | " + banque["profil_sensoriel"] + " | " + banque["forme"])
     # gabarits fixes du code (conseil_utilisation, conseil_detail)
@@ -273,6 +283,13 @@ def verifier(cache: Cache) -> dict:
         r, n = entree["reponse"], n + 1
         if len(r["aromes"]) != 3 or [a["rang"] for a in r["aromes"]] != [1, 2, 3]:
             erreurs.append((k, "pas 3 arômes"))
+        sucre_attendu = SUCRE_SUR_5.get(entree["demande"].get("sugar") or "")
+        if r.get("profil_demande", {}).get("Sucré") != sucre_attendu:  # revue PR #45, point 1
+            erreurs.append((k, f"profil_demande.Sucré {r.get('profil_demande', {}).get('Sucré')} au lieu de "
+                               f"{sucre_attendu}"))
+        noms = [a.get("nom_arome") for a in r["aromes"]]
+        if len(set(noms)) != len(noms):  # revue PR #45 : deux cartes ne doivent pas porter le même nom
+            erreurs.append((k, f"nom_arome en double {noms}"))
         if prix.search(_valeurs_texte(r).replace("dosage à définir avec un aromaticien Givaudan", "")):
             erreurs.append((k, "prix ou dosage"))
         if any(a.get("prix_euro_kg") is not None or a.get("dosage_pct") is not None

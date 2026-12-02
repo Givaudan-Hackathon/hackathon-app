@@ -389,7 +389,8 @@ l'avance** dans `data-brique/data/cache_parcours/`.
     Tech l'ajoute avec `scripts/preparer-cache-pilote.mjs` ;
   - **N1** : produit + 1 fruit ;
   - **N2** : produit + 1 fruit + sucre. Pour `classique`, la réponse est celle de N1 (aucune
-    contrainte), signalée par `copie_de`.
+    contrainte), signalée par `copie_de`, **sauf `profil_demande.Sucré` qui vaut 4** (comme
+    l'API ; option A de la revue de la PR #45, depuis le 02/12).
 
   N3 (2 fruits) et N4 (2 fruits + sucre) ne sont pas calculés : la règle de repli les ramène à N2
   ou N1.
@@ -437,7 +438,7 @@ catalogue Open Food Facts, ou d'une règle fixe écrite ci-dessous.
 
 | Champ                 | Type           | Règle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | --------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `nom_arome`           | string         | Noms de **toutes** les références DEMO de la piste, joints par « + », puis « <Arôme> (sur mesure) » pour chaque arôme sans référence. Ex. « Mangue Alphonso + Fruit de la passion », « Mangue Alphonso + Amande (sur mesure) ». Les 3 cartes ont des noms différents                                                                                                                                                                                                                                               |
+| `nom_arome`           | string         | Noms de **toutes** les références DEMO de la piste, joints par « + », puis « <Arôme> (sur mesure) » pour chaque arôme sans référence. Ex. « Mangue Alphonso + Fruit de la passion », « Mangue Alphonso + Amande (sur mesure) ». Les 3 cartes ont des noms différents : une piste qui retombe sur le même nom qu'une piste déjà retenue (ex. « yuzu » et « yuzu + agrumes » → DEMO-010) est remplacée par la piste suivante du marché                                                                               |
 | `conseil_utilisation` | string         | **Une phrase courte pour la carte**, selon le type de produit, ex. « Convient aux yaourts et desserts lactés ; dosage à définir avec un aromaticien Givaudan. » Aucun dosage chiffré. Sans référence : « Création sur mesure : usage et dosage à définir avec un aromaticien Givaudan. » Référence qui existe sans le label demandé : « Convient aux yaourts et desserts lactés ; référence sans le label bio pour Mangue Alphonso, dosage à définir avec un aromaticien Givaudan. » (pas « création sur mesure ») |
 | `conseil_detail`      | string \| null | Détail pour une vue dépliée : forme et applications de chaque référence DEMO, ex. « Mangue Alphonso (DEMO-025) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés ». `null` sans référence                                                                                                                                                                                                                                                                                        |
 | `profil_sur_5_statut` | string         | `"fictif"` (profil de la banque DEMO) ; `"indisponible"` quand `profil_sur_5` est `null` (aucune référence)                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -457,15 +458,15 @@ Les champs existants (`label`, `description`, `usage`, `profil_sur_5`…) ne cha
 
 `reperes_marche` :
 
-| Champ                 | Règle                                                                                                                                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type_produit`        | Type du moteur (`null` pour un produit en texte libre)                                                                                                      |
-| `categorie`           | Catégorie(s) du catalogue étudiée(s) (`query_category`), ex. `["desserts_aromatises"]` ; tout le catalogue Flavors si texte libre                           |
-| `nb_produits_du_type` | Produits du catalogue de ce type (ex. 1 047 yaourts)                                                                                                        |
-| `nb_produits_etudies` | Produits du marché étudiés (les 50 plus proches, ou moins après filtres)                                                                                    |
-| `aromes_observes`     | Les 5 arômes les plus cités dans les produits étudiés, `[{ "arome", "nb_produits" }]` (déjà calculés par le moteur)                                         |
-| `arome_principal`     | `{ "arome", "nb_produits_du_type" }` : produits du type, dans tout le catalogue, qui citent l'arôme principal (nom ou ingrédients). Ex. mangue : 30 yaourts |
-| `provenance`          | `{ "source", "licence", "export", "revision", "date", "nb_produits_catalogue" }`, lus dans `data/processed/sample_v1.meta.json`                             |
+| Champ                 | Règle                                                                                                                                                                                                                                                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type_produit`        | Type du moteur (`null` pour un produit en texte libre)                                                                                                                                                                                                                                                                                            |
+| `categorie`           | Catégorie(s) du catalogue étudiée(s) (`query_category`), ex. `["desserts_aromatises"]` ; tout le catalogue Flavors si texte libre                                                                                                                                                                                                                 |
+| `nb_produits_du_type` | Produits du catalogue de ce type (ex. 1 047 yaourts)                                                                                                                                                                                                                                                                                              |
+| `nb_produits_etudies` | Produits du marché étudiés (les 50 plus proches, ou moins après filtres)                                                                                                                                                                                                                                                                          |
+| `aromes_observes`     | Les 5 arômes les plus cités dans les produits étudiés, `[{ "arome", "nb_produits" }]` (déjà calculés par le moteur)                                                                                                                                                                                                                               |
+| `arome_principal`     | `{ "arome", "nb_produits_du_type" }` : produits du type, dans tout le catalogue, qui citent l'arôme principal (nom ou ingrédients). Ex. mangue : 30 yaourts                                                                                                                                                                                       |
+| `provenance`          | `{ "source", "licence", "export", "revision", "date", "nb_produits_catalogue" }`, lus dans `data/processed/sample_v1.meta.json` (`nb_produits_catalogue` = catalogue publié, 8 943), plus `catalogue_utilise` (`"complet"` ou `"echantillon"`) et `nb_produits_catalogue_utilise` (8 943 ou 1 000) : le catalogue réellement chargé par le moteur |
 
 **Exemple réel : parcours pilote** (`product: yaourt`, `fruits: [mangue, fruit-de-la-passion]`,
 `q1: mure`, `q2: onctueux`, sans `sugar`). Réponse complète, telle que l'API `v2.4.0-parcours` la
@@ -600,7 +601,9 @@ renvoie (02/12). Cette réponse n'est pas dans notre export : la Tech la calcule
       "export": "https://huggingface.co/datasets/openfoodfacts/product-database",
       "revision": "99d3492",
       "date": "2026-11-10",
-      "nb_produits_catalogue": 8943
+      "nb_produits_catalogue": 8943,
+      "catalogue_utilise": "complet",
+      "nb_produits_catalogue_utilise": 8943
     }
   },
   "sans_resultat": false,
@@ -622,10 +625,16 @@ renvoie (02/12). Cette réponse n'est pas dans notre export : la Tech la calcule
 - **Nouveaux champs :** chaque `reponse` du cache contient les champs enrichis ci-dessus ;
   les schémas de Nest les laissent passer (`passthrough`).
 - **`index.json` :** `version_modele` `v2.4.0-parcours` et `version_contrat`.
-- **Cache du 02/12 :** 1 946 clés (N0 : 2, N1 : 486, N2 : 1 458), 8,46 Mo (4,68 Mo avant les
-  champs enrichis), `--verifier` sans erreur, export validé par l'import de la Tech (`--check`).
-  Mêmes clés que le cache de develop ; les champs existants sont identiques, sauf 18 clés qui
-  trouvent maintenant DEMO-041 pour « cranberry » (correction V2.3.1).
+- **Cache du 02/12 (revue de la PR #45) :** 1 946 clés (N0 : 2, N1 : 486, N2 : 1 458), 8,60 Mo,
+  `--verifier` sans erreur (il contrôle aussi « 3 `nom_arome` différents » et
+  `profil_demande.Sucré` cohérent avec `sugar`). Par rapport au cache précédent : les 1 946
+  réponses gagnent les 2 champs de `provenance` ; 64 réponses changent de pistes (cartes en
+  double remplacées) ; les 486 copies « classique » passent à `Sucré` = 4. Rien d'autre ne change.
+- **Import de la Tech (`--check`) :** il **refuse** aujourd'hui ce cache (« copie différente de la
+  réponse N1 »), parce que la copie « classique » diffère de N1 par `profil_demande.Sucré`.
+  C'est attendu (option A) : l'importeur doit accepter une copie identique **sauf**
+  `profil_demande.Sucré`. Vérifié : avec `Sucré` remis à `null` sur ces 486 copies, l'export
+  est validé, donc c'est le seul point bloquant.
 
 **Choix proposés, en attente de confirmation** (seuls prix et dosage « indisponible » sont validés)
 

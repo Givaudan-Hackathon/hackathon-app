@@ -71,6 +71,8 @@ DOSAGE = "dosage à définir avec un aromaticien Givaudan."
 SUCRE_SUR_5 = {"classique": 4, "peu": 2, "sans": 1}
 ACIDULE_SUR_5 = {"mure": 2, "acidulee": 4, "exotique": 4}
 NB_AROMES_OBSERVES = 5
+# pistes candidates examinées au plus pour trouver 3 cartes aux nom_arome différents
+CANDIDATS_MAX = 12
 # repli si le marché étudié ne fournit pas assez d'arômes : les plus présents du catalogue Flavors
 AROMES_COURANTS = ["vanille", "citron", "chocolat", "fraise"]
 
@@ -230,7 +232,11 @@ class Parcours:
                 "provenance": {"source": "Open Food Facts", "licence": meta["licence"],
                                "export": meta["export"], "revision": meta["revision_export"][:7],
                                "date": meta["date_constitution"][:10],
-                               "nb_produits_catalogue": int(meta["n_catalogue_flavors"])}}
+                               "nb_produits_catalogue": int(meta["n_catalogue_flavors"]),
+                               # catalogue réellement utilisé par le moteur : « complet » si ses
+                               # vecteurs bge-m3 existent, sinon « echantillon » (1 000 produits)
+                               "catalogue_utilise": self.moteur.catalogue,
+                               "nb_produits_catalogue_utilise": len(self.moteur.flavors)}}
 
     def _meta(self) -> dict:
         if self._meta_catalogue is None:
@@ -260,14 +266,14 @@ class Parcours:
                                     "à valider en dégustation."))
         return {"aromes": [principal, second], "nb_produits": n, "explication": explication}
 
-    def _completer(self, pistes: list[dict], principal: str, marche: dict) -> list[dict]:
-        """Toujours 3 pistes : association avec les arômes les plus présents du marché étudié, puis
-        du catalogue (non observée : à valider en dégustation)."""
+    def _completer(self, pistes: list[dict], principal: str, marche: dict, nombre: int = 3) -> list[dict]:
+        """Pistes complétées jusqu'à `nombre` : association avec les arômes les plus présents du
+        marché étudié, puis du catalogue (non observée : à valider en dégustation)."""
         frequence = marche.get("frequence", {})
         candidats = sorted(frequence, key=lambda a: (-frequence[a], a)) + AROMES_COURANTS
         deja = {id_piste(p["aromes"]) for p in pistes}
         for autre in candidats:
-            if len(pistes) >= 3:
+            if len(pistes) >= nombre:
                 break
             if autre == principal or id_piste([principal, autre]) in deja:
                 continue
@@ -294,12 +300,24 @@ class Parcours:
         if len(aromes) > 1 and aromes[1] != principal:  # le choix du client passe en premier
             choix = self._choix_client([principal, aromes[1]], marche)
             pistes = [choix] + [p for p in pistes if id_piste(p["aromes"]) != id_piste(choix["aromes"])]
-        pistes = self._completer(pistes[:3], principal, marche)[:3]
+        # candidats dans l'ordre habituel (les 3 premières pistes, puis les suivantes du marché)
+        candidats = self._completer(pistes[:3], principal, marche, nombre=CANDIDATS_MAX)
 
         application, labels = self._application(projet["type"]), self._labels(projet["contraintes"])
-        resultat = []
-        for rang, p in enumerate(pistes, 1):
+        retenues, ecartees, noms = [], [], set()
+        for p in candidats:
+            if len(retenues) == 3:
+                break
             trouve = self.banque.chercher(p["aromes"], application, labels)
+            # une piste qui retombe sur les mêmes références qu'une piste déjà retenue (même
+            # nom_arome, ex. « yuzu » et « yuzu + agrumes » -> DEMO-010) laisse la place à la suivante
+            nom = self._nom_arome(trouve)
+            (ecartees if nom in noms else retenues).append((p, trouve))
+            noms.add(nom)
+        retenues += ecartees[:3 - len(retenues)]  # garde-fou : toujours 3 cartes
+
+        resultat = []
+        for rang, (p, trouve) in enumerate(retenues, 1):
             codes = [r["code"] for r in trouve["references"]]
             resultat.append({
                 "id": id_piste(p["aromes"]), "rang": rang,

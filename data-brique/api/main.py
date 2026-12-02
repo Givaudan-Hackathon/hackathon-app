@@ -490,7 +490,12 @@ class Provenance(BaseModel):
     export: str
     revision: str
     date: str
-    nb_produits_catalogue: int
+    nb_produits_catalogue: int = Field(description="Produits du catalogue Flavors complet publié "
+                                                   "(sample_v1.meta.json).")
+    catalogue_utilise: Literal["complet", "echantillon"] = Field(
+        description="Catalogue réellement utilisé par le moteur : complet si ses vecteurs bge-m3 "
+                    "existent, sinon échantillon.")
+    nb_produits_catalogue_utilise: int = Field(description="Produits Flavors du catalogue utilisé.")
 
 
 class ReperesMarche(BaseModel):

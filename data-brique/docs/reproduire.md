@@ -33,7 +33,7 @@ Temps mesurés sur ce poste le 2026-12-02 (copie neuve, catalogue complet index�
 | 1er démarrage de l'API (crée les vecteurs de la banque DEMO) | 42 s                                            |
 | `POST /conversation` « un yaourt à la fraise »               | 2,7 s                                           |
 | `POST /parcours` (parcours pilote)                           | 2,9 s                                           |
-| `pytest` (139 tests)                                         | 5 min                                           |
+| `pytest` (151 tests)                                         | 5 min                                           |
 | `benchmark/valider_30_cas.py`                                | 3 min                                           |
 | `generer_cache_parcours.py --verifier` (1 946 clés)          | 45 s                                            |
 | Régénération complète du cache (N0, N1, N2)                  | environ 50 min (2,2 s par réponse ; 2026-12-02) |
@@ -123,6 +123,15 @@ options :
    l'échantillon. Les études de marché portent alors sur moins de produits, et les choix
    proposés par Affiner sont moins riches.
 
+**Quel catalogue est chargé ?** `POST /parcours` le dit dans
+`reperes_marche.provenance.catalogue_utilise` (`complet` ou `echantillon`) et
+`nb_produits_catalogue_utilise` (8 943 ou 1 000). `nb_produits_catalogue` reste le catalogue
+publié (8 943). Les chiffres du marché (`nb_produits_du_type`, `aromes_observes`…) et le cache de
+`/parcours` ne correspondent à la version évaluée qu'avec le catalogue `complet`. Avec
+l'échantillon, le test `test_pilote_enrichi` est sauté (« catalogue « echantillon » chargé : les
+chiffres exacts du pilote ne valent qu'avec le catalogue complet… ») et la validation des 30 cas
+ne retrouve pas 26/30.
+
 Les autres fichiers de `benchmark/cache/` (vecteurs de la banque DEMO, vocabulaire d'arômes) se
 créent tout seuls au premier démarrage de l'API (d'où les 42 s du 1er démarrage).
 
@@ -194,9 +203,9 @@ EOF
 #    reperes_marche.nb_produits_du_type 1047 ; "version_modele":"v2.4.0-parcours".
 #    Le pilote n'est pas dans notre cache : la Tech l'ajoute avec scripts/preparer-cache-pilote.mjs.
 
-# 4. les tests (139 au 2026-12-02 après la fusion de develop ; 137 sur la copie neuve de 85fd4c3)
+# 4. les tests (151 au 2026-12-02 après la revue de la PR #45 ; 137 sur la copie neuve de 85fd4c3)
 .venv/Scripts/python -m pytest -q
-# -> 139 passed
+# -> 151 passed (avec l'échantillon : test_pilote_enrichi et test_cache_egal_api sont sautés)
 
 # 5. la validation sur les 30 cas de référence (catalogue complet indexé requis pour retrouver 26/30)
 .venv/Scripts/python benchmark/valider_30_cas.py
@@ -222,7 +231,7 @@ l'avance. Le cache est **versionné** : rien à faire pour l'utiliser. Format de
 repli : voir [contrat_api.md](contrat_api.md).
 
 État au 2026-12-02 : `v2.4.0-parcours`, 1 946 clés à 4 parties (N0 : 2, N1 : 486,
-N2 : 1 458), 8,46 Mo, 33,7 % de `sans_resultat`. Le parcours pilote n'y est pas : la Tech
+N2 : 1 458), 8,60 Mo, 33,7 % de `sans_resultat`. Le parcours pilote n'y est pas : la Tech
 l'ajoute avec `scripts/preparer-cache-pilote.mjs` (voir `docs/CACHE-PARCOURS.md` à la racine).
 
 Avant de livrer un cache, vérifier qu'il passe l'import de la Tech en mode validation (aucune
@@ -230,7 +239,8 @@ Avant de livrer un cache, vérifier qu'il passe l'import de la Tech en mode vali
 
 ```bash
 node scripts/importer-cache-parcours.mjs --version <version> --check
-# -> Export validé : 1946 réponses, modèle v2.4.0-parcours, SHA-256 …
+# -> au 2026-12-02 : refusé (« copie différente de la réponse N1 ») tant que l'importeur n'accepte
+#    pas les copies « classique » avec profil_demande.Sucré = 4 (revue de la PR #45, option A)
 ```
 
 Le script a besoin du JSON du parcours Product, **non versionné** : copier
@@ -239,9 +249,9 @@ Sans ce fichier, le script s'arrête avec « … introuvable : copier le JSON du
 versionné) à cet endroit. »
 
 ```bash
-# contrôles : 3 arômes, prix et dosage null, aucune marque du catalogue
+# contrôles : 3 arômes aux noms différents, prix et dosage null, Sucré cohérent, aucune marque
 .venv/Scripts/python scripts/generer_cache_parcours.py --verifier
-# -> 1946 clés · 8.46 Mo · sans_resultat 656 (33.7 %) · erreurs 0
+# -> 1946 clés · 8.60 Mo · sans_resultat 656 (33.7 %) · erreurs 0
 
 # durée et taille estimées de N3 et N4 (non calculés)
 .venv/Scripts/python scripts/generer_cache_parcours.py --estimer
