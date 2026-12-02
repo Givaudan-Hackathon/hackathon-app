@@ -128,6 +128,33 @@
   line-height: 1.5;
   color: var(--outcome-muted);
 }
+.composer-result-source {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--outcome-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.composer-result-source > svg {
+  flex: none;
+  margin-top: 3px;
+}
+.composer-result-source--notice {
+  gap: 12px;
+  margin-top: 18px;
+  border: 1px solid var(--outcome-line);
+  border-inline-start: 3px solid var(--composer-ink);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--composer-panel);
+  color: var(--composer-ink);
+  overflow-wrap: anywhere;
+}
+.composer-result-source--notice p {
+  margin-top: 6px;
+}
 .composer-outcome-error {
   color: var(--composer-danger, #b83327);
   font-weight: 650;
@@ -516,8 +543,12 @@
   min-height: 340px;
   border-radius: 20px;
   overflow: clip;
-  background: var(--composer-scene, #f8ba62);
+}
+:is(.composer-project-visual, .composer-request-visual, .composer-done-stage) {
+  --composer-scene: var(--outcome-composition-hue, #f8ba62);
+  background-color: color-mix(in oklab, var(--composer-scene) 86%, #fff9f1);
   color: #1e1a15;
+  transition: background-color 440ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .composer-project-caption {
   position: absolute;
@@ -647,12 +678,26 @@
   margin-top: 2px;
   color: var(--outcome-muted);
 }
+.composer-request-visual .composer-request-heading > p {
+  color: #29221b;
+}
+.composer-request-visual:has(.composer-scene-photo) {
+  /* Continuer la teinte pêche du fond de la photographie mangue-passion. */
+  background-color: #f8c4a9;
+}
 .composer-request-composition .composer-scene--summary {
   --composer-summary-scene-height: 250px;
 }
 .composer-request-composition img.composer-scene-photo {
   object-fit: cover;
   object-position: center;
+}
+.composer-request-composition .composer-scene-ingredient {
+  position: relative;
+}
+.composer-request-composition .composer-scene-ingredient > img {
+  position: absolute;
+  inset: 0;
 }
 .composer-request-details {
   border-top: 1px solid var(--outcome-line);
@@ -726,8 +771,6 @@
   min-height: 300px;
   border-radius: 20px;
   overflow: clip;
-  background: var(--composer-scene, #f8ba62);
-  color: #1e1a15;
 }
 .composer-done-stage > .composer-scene {
   --composer-scene-height: 300px;
@@ -792,8 +835,13 @@
   border-radius: 18px;
   overflow: clip;
   flex: none;
-  background: #f2e0bf;
+  background: color-mix(
+    in oklab,
+    var(--outcome-composition-hue, #f2e0bf) 80%,
+    #fff9f1
+  );
   color: #1e1a15;
+  transition: background-color 440ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .composer-done-thumbnail img {
   width: 100%;
@@ -844,6 +892,9 @@
     grid-row: 1;
     width: min(260px, 74%);
     justify-self: start;
+  }
+  .composer-outcome-empty[data-cache-miss] .composer-empty-visual {
+    grid-row: auto;
   }
   .composer-project-visual {
     display: none;
@@ -907,7 +958,11 @@
   }
   .composer-recommendation,
   .composer-recommendation-images > *,
-  .composer-outcome .composer-primary {
+  .composer-outcome .composer-primary,
+  .composer-project-visual,
+  .composer-request-visual,
+  .composer-done-stage,
+  .composer-done-thumbnail {
     transition: none;
   }
   .composer-outcome

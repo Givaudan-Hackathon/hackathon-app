@@ -40,7 +40,7 @@ const aromaSchema = z
   })
   .passthrough();
 
-export const parcoursResponseSchema = z
+export const parcoursDataResponseSchema = z
   .object({
     compris: z
       .object({
@@ -65,5 +65,54 @@ export const parcoursResponseSchema = z
   })
   .passthrough();
 
+// Les métadonnées de provenance sont ajoutées par Nest, jamais par Data.
+const ignoredFieldSchema = z.enum([
+  'fruits',
+  'q1',
+  'q2',
+  'sugar',
+  'desc',
+  'tastes',
+]);
+const cacheVersionSchema = z.string().min(1);
+
+const exactCacheSchema = z.object({
+  statut: z.literal('exact'),
+  version: cacheVersionSchema,
+  champs_ignores: z.array(ignoredFieldSchema).length(0),
+});
+const partialCacheSchema = z.object({
+  statut: z.literal('partiel'),
+  version: cacheVersionSchema,
+  champs_ignores: z.array(ignoredFieldSchema).min(1),
+});
+const absentCacheSchema = z.object({
+  statut: z.literal('absent'),
+  version: cacheVersionSchema,
+  champs_ignores: z.array(ignoredFieldSchema).length(0),
+});
+
+export const parcoursResponseSchema = z.union([
+  // Provenance facultative pour les réponses et fixtures historiques.
+  parcoursDataResponseSchema.extend({
+    provenance: z.literal('direct').optional(),
+    cache: z.never().optional(),
+  }),
+  parcoursDataResponseSchema.extend({
+    provenance: z.literal('cache'),
+    cache: z.union([exactCacheSchema, partialCacheSchema]),
+  }),
+  // Aucun calcul de recommandations n'a été effectué pour une demande hors cache.
+  parcoursDataResponseSchema.extend({
+    provenance: z.literal('cache'),
+    cache: absentCacheSchema,
+    nb_produits_etudies: z.literal(0),
+    aromes: z.array(aromaSchema).length(0),
+    sans_resultat: z.literal(true),
+  }),
+]);
+
 export type ParcoursRequest = z.input<typeof parcoursRequestSchema>;
+export type ParcoursDataResponse = z.output<typeof parcoursDataResponseSchema>;
 export type ParcoursResponse = z.output<typeof parcoursResponseSchema>;
+export type ParcoursIgnoredField = z.output<typeof ignoredFieldSchema>;

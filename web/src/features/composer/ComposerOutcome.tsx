@@ -1,4 +1,11 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,7 +22,9 @@ import {
   resolveIngredient,
 } from '../recommendations/IngredientImage.tsx';
 import { envieLabel, fruitLabel, productLabel } from './catalog.ts';
+import { recommendationHue } from './composer-theme.ts';
 import type {
+  ComposerContact,
   ComposerDraft,
   ComposerProject,
   ComposerStep,
@@ -108,13 +117,6 @@ const contactFields = [
   },
 ] as const;
 
-const exampleContact = {
-  name: 'Camille Martin',
-  company: 'Les Desserts d’Avoine',
-  email: 'camille.martin@example.com',
-  phone: '06 39 98 12 34',
-};
-
 const demoContactSchema = contactSchema.pick({
   name: true,
   company: true,
@@ -141,6 +143,81 @@ function recommendationTitle(response: ParcoursResponse, product: string) {
   return tastePhrases.length === notes.length
     ? `${title} ${frenchList.format(tastePhrases)}`
     : `${title}, saveur ${frenchList.format(notes)}`;
+}
+
+const ignoredFieldLabels = {
+  fruits: 'certains goûts sélectionnés',
+  q1: 'la nuance gustative',
+  q2: 'la texture',
+  sugar: 'le niveau de sucre',
+  desc: 'les contraintes supplémentaires',
+  tastes: 'les goûts saisis librement',
+} as const;
+
+function ResultSource({ response }: { response: ParcoursResponse }) {
+  const cache = response.cache;
+  if (response.provenance === 'direct') {
+    return (
+      <p className="composer-result-source">
+        <Info size={16} aria-hidden="true" />
+        Recommandations calculées pour cette recherche.
+      </p>
+    );
+  }
+  if (response.provenance !== 'cache' || !cache) return null;
+
+  if (cache.statut === 'exact') {
+    return (
+      <p className="composer-result-source">
+        <Info size={16} aria-hidden="true" />
+        Recommandations précalculées correspondant à vos choix.
+      </p>
+    );
+  }
+
+  const coveredTastes = frenchList.format(
+    response.compris.aromes.map(fruitLabel).filter(Boolean),
+  );
+  return (
+    <aside
+      className="composer-result-source composer-result-source--notice"
+      aria-label="Origine des recommandations"
+    >
+      <Info size={20} aria-hidden="true" />
+      <div>
+        {cache.statut === 'partiel' ? (
+          <>
+            <strong>Correspondance partielle · réponses précalculées</strong>
+            <p>
+              Le résultat concerne une partie de votre composition, pas
+              l’ensemble de vos choix.
+            </p>
+            {coveredTastes && <p>Goûts pris en compte : {coveredTastes}.</p>}
+            {cache.champs_ignores.length > 0 && (
+              <p>
+                Éléments non pris en compte :{' '}
+                {frenchList.format(
+                  cache.champs_ignores.map(
+                    (field) => ignoredFieldLabels[field],
+                  ),
+                )}
+                .
+              </p>
+            )}
+            <p>Vous pouvez modifier vos choix avant de poursuivre.</p>
+          </>
+        ) : (
+          <>
+            <strong>Demande non couverte par les réponses précalculées</strong>
+            <p>
+              Ce résultat ne permet pas de conclure sur les arômes disponibles
+              sur le marché.
+            </p>
+          </>
+        )}
+      </div>
+    </aside>
+  );
 }
 
 function recommendationVisual(recommendation: Recommendation) {
@@ -319,6 +396,8 @@ type ComposerOutcomeProps = {
   response: ParcoursResponse | null;
   selectedId: string | null;
   projectChoices: ComposerProject;
+  contact: ComposerContact;
+  onContactChange(key: keyof ComposerContact, value: string): void;
   onProjectChoice(key: keyof ComposerProject, value: string): void;
   onSelect(id: string): void;
   expert: boolean;
@@ -339,6 +418,8 @@ export function ComposerOutcome({
   response,
   selectedId,
   projectChoices,
+  contact,
+  onContactChange,
   onProjectChoice,
   onSelect,
   expert,
@@ -354,7 +435,6 @@ export function ComposerOutcome({
 }: ComposerOutcomeProps) {
   const formId = useId();
   const sampleHint = useRef<HTMLParagraphElement>(null);
-  const [contact, setContact] = useState(exampleContact);
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const selected = response?.aromes.find((arome) => arome.id === selectedId);
   const product = productLabel(
@@ -391,6 +471,13 @@ export function ComposerOutcome({
     ? 'Échange avec un expert'
     : (selected?.label ?? 'Votre composition');
   const subtitle = `Pour votre ${product}`;
+  const compositionStyle = {
+    '--outcome-composition-hue': recommendationHue(
+      draft,
+      expert ? [] : (selected?.aromes ?? []),
+      expert ? '' : selected?.label,
+    ),
+  } as CSSProperties;
   const compositionDetails = [
     frenchList.format(draft.fruits.map(fruitLabel)),
     !expert && selected ? 'Arôme ' + selected.label : '',
@@ -412,6 +499,11 @@ export function ComposerOutcome({
   );
 
   if (step === 'choisir' && response && !response.sans_resultat) {
+    const partial = response.cache?.statut === 'partiel';
+    const compositionTastes = [
+      ...draft.fruits.map(fruitLabel),
+      draft.tastes.trim(),
+    ].filter(Boolean);
     const edits: { label: string; field: RecapField }[] = [
       {
         label: productLabel(
@@ -421,9 +513,9 @@ export function ComposerOutcome({
       },
       {
         label:
-          frenchList.format(response.compris.aromes.map(fruitLabel)) ||
-          frenchList.format(draft.fruits.map(fruitLabel)) ||
-          draft.tastes.trim(),
+          (!partial &&
+            frenchList.format(response.compris.aromes.map(fruitLabel))) ||
+          frenchList.format(compositionTastes),
         field: 'gout',
       },
       ...(draft.q1 && draft.q1 !== 'nsp'
@@ -474,6 +566,7 @@ export function ComposerOutcome({
         >
           {recommendationTitle(response, product)}
         </h1>
+        <ResultSource response={response} />
         <fieldset
           className="composer-recommendation-grid"
           aria-labelledby="composer-outcome-title"
@@ -504,7 +597,11 @@ export function ComposerOutcome({
           )}
         </aside>
         <div className="composer-understood">
-          <p>Ce que nous avons compris (cliquez pour modifier)</p>
+          <p>
+            {partial
+              ? 'Vos choix de composition (cliquez pour modifier)'
+              : 'Ce que nous avons compris (cliquez pour modifier)'}
+          </p>
           {edits
             .filter(({ label }) => label)
             .map(({ label, field }) => (
@@ -600,6 +697,16 @@ export function ComposerOutcome({
               Ajoutez une contrainte à la recherche. Pour changer le produit,
               les goûts ou la texture, revenez au récapitulatif.
             </p>
+            {response?.provenance === 'cache' && (
+              <p className="composer-result-source">
+                <Info size={16} aria-hidden="true" />
+                <span>
+                  Seules les demandes précalculées sont disponibles dans cette
+                  démonstration. Une nouvelle contrainte peut ne pas être
+                  couverte.
+                </span>
+              </p>
+            )}
           </div>
           {error && (
             <p className="composer-outcome-error" role="alert">
@@ -665,9 +772,12 @@ export function ComposerOutcome({
 
   if (step === 'sans-resultat' || step === 'choisir') {
     const noMatch = response?.sans_resultat || step === 'sans-resultat';
+    const cacheMiss = response?.cache?.statut === 'absent';
+    const partial = response?.cache?.statut === 'partiel';
     return (
       <section
         className="composer-wrap composer-outcome composer-outcome-empty"
+        data-cache-miss={cacheMiss || partial ? true : undefined}
         aria-labelledby="composer-outcome-title"
       >
         <div>
@@ -676,15 +786,22 @@ export function ComposerOutcome({
             id="composer-outcome-title"
             tabIndex={-1}
           >
-            {noMatch
-              ? 'Nous n’avons pas encore d’arôme assez proche de votre projet'
-              : 'Les recommandations sont indisponibles'}
+            {cacheMiss
+              ? 'Cette composition n’est pas encore couverte par la démonstration'
+              : partial
+                ? 'Aucune piste pour la partie de votre demande couverte'
+                : noMatch
+                  ? 'Nous n’avons pas encore d’arôme assez proche de votre projet'
+                  : 'Les recommandations sont indisponibles'}
           </h1>
           <p className="composer-outcome-lead">
-            {noMatch
-              ? 'Votre demande sort de notre sélection actuelle. Un expert Givaudan peut la regarder avec vous.'
-              : 'Retournez au récapitulatif pour relancer la recherche.'}
+            {cacheMiss || partial
+              ? 'Vous pouvez revenir au récapitulatif pour modifier vos choix ou préparer une demande de contact simulée avec un expert.'
+              : noMatch
+                ? 'Votre demande sort de notre sélection actuelle. Un expert Givaudan peut la regarder avec vous.'
+                : 'Retournez au récapitulatif pour relancer la recherche.'}
           </p>
+          {response && <ResultSource response={response} />}
           {response?.attribution && (
             <p className="composer-outcome-note">{response.attribution}</p>
           )}
@@ -704,7 +821,9 @@ export function ComposerOutcome({
               className="composer-secondary"
               onClick={() => onNavigate('recap')}
             >
-              Modifier mon produit
+              {cacheMiss || partial
+                ? 'Modifier mes choix'
+                : 'Modifier mon produit'}
             </button>
           </div>
         </div>
@@ -808,6 +927,7 @@ export function ComposerOutcome({
           </div>
           <aside
             className="composer-project-visual"
+            style={compositionStyle}
             aria-label="Votre composition"
           >
             {caption}
@@ -838,11 +958,15 @@ export function ComposerOutcome({
               className="composer-request-summary"
               aria-label="Récapitulatif de la demande"
             >
-              <div className="composer-request-heading">
-                <h2>{title}</h2>
-                <p>{subtitle}</p>
+              <div className="composer-request-visual" style={compositionStyle}>
+                <div className="composer-request-heading">
+                  <h2>{title}</h2>
+                  <p>{subtitle}</p>
+                </div>
+                <div className="composer-request-composition">
+                  {composition}
+                </div>
               </div>
-              <div className="composer-request-composition">{composition}</div>
               <div className="composer-request-details">
                 <ul>
                   {projectSummary.map((line) => (
@@ -913,10 +1037,7 @@ export function ComposerOutcome({
                       maxLength={maxLength}
                       required={required}
                       onChange={(event) =>
-                        setContact((value) => ({
-                          ...value,
-                          [key]: event.target.value,
-                        }))
+                        onContactChange(key, event.target.value)
                       }
                       aria-invalid={Boolean(issue)}
                       aria-describedby={describedBy || undefined}
@@ -966,7 +1087,7 @@ export function ComposerOutcome({
       aria-labelledby="composer-outcome-title"
     >
       <div className="composer-done-visual">
-        <div className="composer-done-stage">
+        <div className="composer-done-stage" style={compositionStyle}>
           {caption}
           {composition}
         </div>
@@ -985,7 +1106,7 @@ export function ComposerOutcome({
         pour parler de votre projet.
       </p>
       <div className="composer-done-summary">
-        <div className="composer-done-thumbnail">
+        <div className="composer-done-thumbnail" style={compositionStyle}>
           <IngredientImage
             ingredient={selectedVisual?.main ?? null}
             source={

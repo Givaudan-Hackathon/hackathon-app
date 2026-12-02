@@ -54,6 +54,13 @@ docker compose logs db
   Ces fichiers sont exécutés uniquement lorsque le dossier de données est vide.
   Modifier un script ne modifie donc pas une base déjà initialisée.
 
+## Cache du parcours public
+
+La migration versionnée `db/migrations/001-parcours-cache.sql` est une opération
+explicite sur les bases déjà initialisées. Elle ne s’exécute pas dans le
+démarrage du conteneur. Voir [la procédure de migration et d’import](CACHE-PARCOURS.md)
+pour les rôles SQL, le jeu de réponses et l’activation côté application.
+
 ## Vérifier la persistance
 
 1. Exécuter dans le terminal du conteneur :

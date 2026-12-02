@@ -2,6 +2,7 @@ import {
   PRODUCTS,
   SUGARS,
   TEXTURES,
+  detectFruitIds,
   envieFor,
   fruitLabel,
   productLabel,
@@ -68,6 +69,22 @@ const fruitHues: Readonly<Record<string, string>> = {
   rhubarbe: '#db6357',
   yuzu: '#e9c21f',
   menthe: '#5fbf77',
+  vanille: '#e8ca8c',
+  caramel: '#c77c36',
+  chocolat: '#86503a',
+  pistache: '#a6bb68',
+  noisette: '#b58962',
+  amande: '#d5b28b',
+  cafe: '#88634c',
+};
+
+// Les cinq anciens visuels WebP peuvent aussi être sollicités par un libellé anglais.
+const ingredientAliases: Readonly<Record<string, string>> = {
+  lemon: 'citron',
+  lime: 'citron-vert',
+  grapefruit: 'pamplemousse',
+  vanilla: 'vanille',
+  strawberry: 'fraise',
 };
 
 const mango = {
@@ -98,30 +115,91 @@ function readableHue(hex: string) {
   return luminance < 0.24 ? `color-mix(in oklab, ${hex} 62%, white)` : hex;
 }
 
-export function compositionTheme(draft: ComposerDraft, step: ComposerStep) {
+function ingredientHue(note: string): string | undefined {
+  const key = note
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/\s+/g, '-');
+  return [key, ...detectFruitIds(note), key.split('-')[0]]
+    .map((id) => {
+      const canonical = Object.hasOwn(ingredientAliases, id)
+        ? ingredientAliases[id]
+        : id;
+      return Object.hasOwn(fruitHues, canonical)
+        ? fruitHues[canonical]
+        : undefined;
+    })
+    .find(Boolean);
+}
+
+function selectedIngredients(draft: ComposerDraft): string[] {
+  return [...draft.fruits, ...tasteTerms(draft.tastes)];
+}
+
+/** L'ingrédient sélectionné le plus récemment pilote la scène, sans modifier l'ordre du brief. */
+export function nextThemeIngredient(
+  previous: ComposerDraft,
+  next: ComposerDraft,
+  active?: string,
+): string | undefined {
+  const before = new Set(selectedIngredients(previous));
+  const after = selectedIngredients(next);
+  const added = after.findLast((ingredient) => !before.has(ingredient));
+  return added ?? (active && after.includes(active) ? active : after.at(-1));
+}
+
+export function compositionTheme(
+  draft: ComposerDraft,
+  step: ComposerStep,
+  ingredient?: string,
+) {
   const product = PRODUCTS.find(({ id }) => id === draft.product);
   const envy = envieFor(draft.envie);
-  const fruit = draft.fruits[0];
+  const selected = selectedIngredients(draft);
+  const active =
+    ingredient && selected.includes(ingredient) ? ingredient : selected.at(-1);
   const nuance =
     draft.fruits.includes('mangue') && draft.q1 && draft.q1 !== 'nsp'
       ? mango[draft.q1]
       : null;
-  const hue = readableHue(
-    nuance?.hue ??
-      fruitHues[fruit] ??
-      envy?.color ??
-      product?.color ??
-      '#f5893d',
-  );
+  const productHue = product?.color ?? '#f5893d';
+  const envyHue = envy?.color ?? productHue;
+  const activeHue = (active && ingredientHue(active)) || envyHue;
   const baseWord = draft.product ? productLabel(draft.product) : undefined;
   const envyWord = envy && (shortEnvies[envy.id] ?? envy.title);
-  if (step === 'produit') return { hue, word: baseWord };
-  if (step === 'envie') return { hue, word: envyWord ?? baseWord };
-  const fruitWord = fruit ? fruitLabel(fruit) : tasteTerms(draft.tastes)[0];
-  const notes = fruitWord ?? envyWord ?? baseWord;
-  if (step === 'gout') return { hue, word: notes };
-  if (step === 'nuance') return { hue, word: nuance?.word ?? notes };
+  if (step === 'produit')
+    return { hue: readableHue(productHue), word: baseWord };
+  if (step === 'envie')
+    return { hue: readableHue(envyHue), word: envyWord ?? baseWord };
+  const notes = (active && fruitLabel(active)) || envyWord || baseWord;
+  if (step === 'gout') return { hue: readableHue(activeHue), word: notes };
+  if (step === 'nuance')
+    return {
+      hue: readableHue(nuance?.hue ?? activeHue),
+      word: nuance?.word ?? notes,
+    };
+  const hue = readableHue(nuance?.hue ?? activeHue);
   const texture = TEXTURES.find(({ id }) => id === draft.q2)?.title;
   const sugar = SUGARS.find(({ id }) => id === draft.sugar)?.label;
   return { hue, word: texture ?? sugar ?? nuance?.word ?? notes };
+}
+
+/** La couleur suit l'arôme retenu, puis les préférences déjà exprimées. */
+export function recommendationHue(
+  draft: ComposerDraft,
+  aromas: readonly string[] = [],
+  label = '',
+): string {
+  const notes = [
+    ...aromas,
+    label,
+    ...(draft.fruits.length ? [] : tasteTerms(draft.tastes)),
+  ].filter(Boolean);
+  for (const note of notes) {
+    const hue = ingredientHue(note);
+    if (hue) return readableHue(hue);
+  }
+  return compositionTheme(draft, 'recap').hue;
 }

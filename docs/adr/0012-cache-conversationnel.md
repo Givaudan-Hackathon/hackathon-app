@@ -79,5 +79,18 @@ La recette vérifie un parcours complet, la même phrase dans deux contextes,
 une entrée hors cache, deux visiteurs qui choisissent des pistes différentes,
 la persistance du cache après redémarrage et le retour à la version précédente.
 Le serveur doit distinguer une transition absente d’une indisponibilité SQL.
+
+### Raccordement du parcours structuré
+
+La PR Data #43 livre un export stateless pour `POST /api/parcours`, distinct
+de l’ancien contrat conversationnel avec session. Le premier raccordement
+conserve les décisions de versionnement, d’import atomique, de lecture seule
+et de provenance. Le format réel et sa procédure de migration sont décrits
+dans [CACHE-PARCOURS.md](../CACHE-PARCOURS.md). La couverture N0/N1/N2 ne
+permet pas de garantir toutes les associations. Une approximation doit être
+identifiée explicitement ; des contraintes libres non couvertes donnent
+une réponse hors cache, pas un résultat inventé. Le parcours conversationnel
+historique n’est pas raccordé dans cette version.
+
 Le script, le format définitif et les résultats de recette sont suivis dans le
 [ticket #37](https://github.com/Givaudan-Hackathon/hackathon-app/issues/37).

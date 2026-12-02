@@ -19,3 +19,31 @@
 .composer-ingredient-clip > video:not([data-decoded='true']) {
   visibility: hidden;
 }
+
+/* La prise ananas partage le repère exact du pot animé et conserve
+   sa dernière image pour que les morceaux restent dans le yaourt. */
+.composer-ananas-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  clip-path: inset(var(--ananas-top-clip, 0px) 0 0);
+}
+
+.composer-ananas-scene > :is(video, img) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.composer-ananas-scene > [hidden] {
+  display: none;
+}
+
+.composer-yogurt-art:has(> .composer-ananas-scene[data-ready='true'])
+  > .composer-yogurt-base {
+  opacity: 0;
+}

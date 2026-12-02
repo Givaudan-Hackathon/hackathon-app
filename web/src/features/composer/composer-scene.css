@@ -39,6 +39,14 @@
 }
 
 .composer-scene {
+  --product-scale: 1.25;
+  --product-max: 77.5cqh;
+  /* Ingrédients latéraux sur ordinateur : modifier ces trois valeurs.
+     max = plafond en pixels, width = part de la largeur disponible,
+     height = part de la hauteur disponible. La plus petite limite gagne. */
+  --side-ingredient-max: 176px;
+  --side-ingredient-width: 20cqw;
+  --side-ingredient-height: 42cqh;
   position: relative;
   display: grid;
   place-items: center;
@@ -54,7 +62,7 @@
 
 .composer-stage-slot > .composer-scene {
   height: 100%;
-  max-height: max(320px, 60svh);
+  max-height: max(320px, 72svh);
   overflow-x: clip;
   overflow-y: visible;
 }
@@ -118,7 +126,7 @@
 .composer-stage-slot .composer-scene-focus {
   --product-scale: 1.32;
   inset-inline: auto;
-  width: min(calc(100vw - 24px), 190cqh);
+  width: min(calc(100vw - 24px), 230cqh);
   max-width: 100%;
 }
 
@@ -141,11 +149,12 @@
 }
 
 .composer-scene-product {
+  --product-size: min(62cqh, 56cqw);
   position: absolute;
   z-index: 2;
   left: 50%;
   bottom: 10%;
-  height: calc(min(62cqh, 56cqw) * var(--product-scale, 1));
+  height: calc(var(--product-size) * var(--product-scale));
   translate: -50% 0;
   perspective: 760px;
   animation: composer-product-arrive 1000ms cubic-bezier(0.16, 1, 0.3, 1)
@@ -161,7 +170,7 @@
 }
 
 .composer-scene-product[data-form='bouteille'] {
-  height: calc(min(68cqh, 64cqw) * var(--product-scale, 1));
+  --product-size: min(68cqh, 64cqw);
 }
 
 .composer-stage-slot .composer-scene-product {
@@ -169,14 +178,17 @@
 }
 
 .composer-scene-product:is([data-form='onctueux'], [data-form='ferme']) {
-  height: min(calc(min(62cqh, 56cqw) * 1.18), var(--product-max, 62cqh));
+  height: min(
+    calc(var(--product-size) * 1.18 * var(--product-scale)),
+    var(--product-max)
+  );
   bottom: 7%;
 }
 
 .composer-stage-slot
   .composer-scene-product:is([data-form='onctueux'], [data-form='ferme']) {
   height: calc(
-    min(62cqh, 56cqw) * var(--product-scale) * var(--yogurt-scale, 1.08)
+    var(--product-size) * var(--product-scale) * var(--yogurt-scale, 1.08)
   );
   bottom: 3%;
 }
@@ -231,7 +243,11 @@
 
 .composer-scene-focus:has(> .composer-scene-ingredients),
 .composer-scene-static-layout {
-  --ingredient-size: min(110px, 23cqh, 17cqw);
+  --ingredient-size: min(
+    var(--side-ingredient-max),
+    var(--side-ingredient-height),
+    var(--side-ingredient-width)
+  );
   --ingredient-gap: clamp(6px, 2cqw, 18px);
   --product-width: calc(
     100cqw - 2 * (var(--ingredient-size) + var(--ingredient-gap))
@@ -339,7 +355,7 @@
   position: absolute;
   left: 50%;
   bottom: 9%;
-  width: 38cqmin;
+  width: 46cqmin;
   height: 6cqmin;
   border-radius: 50%;
   translate: -50% 0;
@@ -350,7 +366,7 @@
 
 .composer-scene-shadow[data-yogurt] {
   bottom: 6%;
-  width: 44cqmin;
+  width: 53cqmin;
 }
 
 .composer-stage-slot .composer-scene-shadow {
@@ -403,7 +419,7 @@
   width: min(
     var(--ingredient-size),
     calc(
-      (100cqh - (var(--ingredient-rows) - 1) * var(--ingredient-row-gap)) /
+      (86cqh - (var(--ingredient-rows) - 1) * var(--ingredient-row-gap)) /
         var(--ingredient-rows)
     )
   );
@@ -471,15 +487,34 @@
 @media (max-width: 720px) {
   .composer-scene {
     --composer-scene-height: clamp(185px, 32svh, 310px);
+    --product-scale: 1.15;
+    --product-max: 66.7cqh;
+    /* Même réglage pour les téléphones : augmenter width pour un écran étroit. */
+    --side-ingredient-max: 94px;
+    --side-ingredient-width: 18cqw;
+    --side-ingredient-height: 34cqh;
   }
 
   .composer-stage-slot .composer-scene-focus {
-    --product-scale: 1.12;
+    --product-scale: 1.18;
     --yogurt-scale: 1.2;
+    width: min(calc(100vw - 24px), 190cqh);
   }
 
   .composer-scene-product {
-    --product-max: 58cqh;
+    --product-size: min(62cqh, 60cqw);
+  }
+
+  .composer-scene-product[data-form='bouteille'] {
+    --product-size: min(68cqh, 68cqw);
+  }
+
+  .composer-stage-slot .composer-scene-shadow {
+    width: 50cqmin;
+  }
+
+  .composer-stage-slot .composer-scene-shadow[data-yogurt] {
+    width: 55cqmin;
   }
 }
 

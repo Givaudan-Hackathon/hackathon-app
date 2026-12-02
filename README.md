@@ -73,14 +73,18 @@ dans l’environnement avant de lancer le conteneur.
 
 ```bash
 docker build -f Dockerfile.production -t hackathon-app:production .
-docker run --rm -p 127.0.0.1:3080:3000 --env DATABASE_URL hackathon-app:production
+docker run --rm -p 127.0.0.1:3080:3000 --env DATABASE_URL \
+  -e PARCOURS_CACHE_VERSION=parcours-2026-12-01-v2.3.0 hackathon-app:production
 ```
 
 Ouvrir http://localhost:3080. `GET /api/health/live` répond sans solliciter
 PostgreSQL et sert de sonde Render. `GET /api/health` vérifie la connexion
-PostgreSQL. Le mode public renvoie 503 pour la conversation pendant la
-préparation du cache. Voir les [décisions de déploiement](docs/adr/0011-deploiement.md)
-et de [cache conversationnel](docs/adr/0012-cache-conversationnel.md).
+PostgreSQL. Le mode public lit le cache précalculé pour `POST /api/parcours`.
+L’ancien endpoint conversation reste indisponible en mode public.
+Initialiser le schéma, importer et activer le jeu selon la
+[procédure de préparation du cache](docs/CACHE-PARCOURS.md), puis consulter les
+[décisions de déploiement](docs/adr/0011-deploiement.md) et de
+[cache conversationnel](docs/adr/0012-cache-conversationnel.md).
 
 ### Vérifier la connexion à Neon en local
 
@@ -91,7 +95,8 @@ PostgreSQL existant en mode public.
 
 ```bash
 npm run build
-APP_MODE=public-demo PORT=3080 node --env-file=.env.local api/dist/main.js
+APP_MODE=public-demo PORT=3080 PARCOURS_CACHE_VERSION=parcours-2026-12-01-v2.3.0 \
+  node --env-file=.env.local api/dist/main.js
 ```
 
 Dans un autre terminal, `curl --fail http://127.0.0.1:3080/api/health` vérifie
@@ -107,8 +112,9 @@ relaie vers Python et valide la réponse avec le contrat Zod partagé
 `api/src/contracts/parcours.ts`. Les coordonnées restent dans le navigateur.
 
 Dans l’écran Résultats, le site affiche les recommandations, l’attribution et
-les limites de l’étude renvoyées par Data. Le mode public attend le raccordement
-du cache PostgreSQL.
+les limites de l’étude renvoyées par Data. En production, la provenance et la
+couverture exacte ou partielle sont indiquées ; une demande hors cache est
+orientée vers la modification du projet, sans appel IA ni recommandation fictive.
 
 Le mode par défaut est connecté. Renseigner `DATA_API_BASE_URL` dans `api/.env`
 à partir de son exemple, puis démarrer Python, PostgreSQL et les deux workspaces.

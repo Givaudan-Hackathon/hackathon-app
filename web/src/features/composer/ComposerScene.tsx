@@ -13,7 +13,11 @@ import {
   filledYogurt,
   yogurtFrameFor,
 } from './ComposerYogurtSequence.tsx';
-import { ComposerIngredientClips } from './ComposerIngredientClips.tsx';
+import {
+  ComposerIngredientClips,
+  hasIngredientClip,
+} from './ComposerIngredientClips.tsx';
+import { useProductTurntable } from './ComposerProductTurntable.tsx';
 import { fruitLabel, productLabel } from './catalog.ts';
 import type { ComposerStep } from './composer-types.ts';
 import './composer-scene.css';
@@ -22,26 +26,18 @@ const mediaRoot = '/assets/composer';
 const homeStart = mediaRoot + '/home/debut-hd.webp';
 const homeEnd = mediaRoot + '/home/fin-hd.webp';
 
-const framesFor = (folder: string, prefix: string, numbers: number[]) =>
-  numbers.map(
-    (n) =>
-      mediaRoot +
-      '/' +
-      folder +
-      '/' +
-      prefix +
-      String(n).padStart(3, '0') +
-      '.webp',
-  );
-
 const homeFrames = [
-  homeStart,
-  ...framesFor(
-    'home',
-    'f',
-    Array.from({ length: 59 }, (_, i) => 2 * i + 3),
-  ),
-  homeEnd,
+  { sourceFrame: 0, url: homeStart },
+  ...[
+    ...Array.from({ length: 49 }, (_, i) => 2 * i + 3),
+    // Le second plan a été recadré à partir de f100. Toutes ses images
+    // conservent la cadence d'origine pendant la chute et le dézoom.
+    ...Array.from({ length: 20 }, (_, i) => 100 + i),
+  ].map((number) => ({
+    sourceFrame: (number - 1) * 2,
+    url: mediaRoot + '/home/f' + String(number).padStart(3, '0') + '.webp',
+  })),
+  { sourceFrame: 239, url: homeEnd },
 ];
 const homeTimeline = [
   [0, 0],
@@ -59,11 +55,10 @@ function homeFrameAt(progress: number) {
     if (progress <= end) {
       const [start, startFrame] = homeTimeline[i - 1];
       const ratio = (progress - start) / (end - start);
-      // Images du prototype à 24 i/s, export Vite à une image sur quatre.
-      return (startFrame + ratio * (endFrame - startFrame)) / 4;
+      return startFrame + ratio * (endFrame - startFrame);
     }
   }
-  return homeFrames.length - 1;
+  return homeTimeline[homeTimeline.length - 1][1];
 }
 
 const productImages = new Map([
@@ -127,7 +122,7 @@ function FrameSurface({
   height,
   className,
 }: {
-  frames: readonly string[];
+  frames: readonly { url: string }[];
   frame: number;
   poster: string;
   width: number;
@@ -148,7 +143,7 @@ function FrameSurface({
     const cache = knownImages.current;
 
     function load(index: number) {
-      const url = frames[index];
+      const url = frames[index]?.url;
       if (!url) return;
       const cached = cache.get(index);
       if (cached) return cached;
@@ -162,36 +157,20 @@ function FrameSurface({
       return request;
     }
 
-    const index = Math.floor(frame);
-    const next = Math.min(index + 1, frames.length - 1);
-    const opacity = frame - index;
-
     for (const cachedIndex of cache.keys()) {
-      if (Math.abs(cachedIndex - index) > 5) cache.delete(cachedIndex);
+      if (Math.abs(cachedIndex - frame) > 5) cache.delete(cachedIndex);
     }
 
-    function paint(image: HTMLImageElement, following?: HTMLImageElement) {
-      if (!current || !node || !context) return;
-      context.clearRect(0, 0, width, height);
+    // Le mouvement vient des images successives de la prise originale.
+    // Afficher une seule image évite de dédoubler le pot et la goutte.
+    void load(frame)?.then((image) => {
+      if (!current || !image) return;
+      context.imageSmoothingQuality = 'high';
       context.drawImage(image, 0, 0, width, height);
-      if (following) {
-        context.globalAlpha = opacity;
-        context.drawImage(following, 0, 0, width, height);
-        context.globalAlpha = 1;
-      }
-      node.dataset.drawn = String(index);
-    }
-
-    const following = opacity > 0 && next !== index ? load(next) : undefined;
-    void load(index)?.then((image) => {
-      if (!image) return;
-      paint(image);
-      void following?.then((img) => {
-        if (img) paint(image, img);
-      });
+      node.dataset.drawn = String(frame);
     });
 
-    for (const offset of [1, -1, 2]) load(index + offset);
+    for (const offset of [1, -1, 2, -2]) load(frame + offset);
     return () => {
       current = false;
     };
@@ -214,15 +193,19 @@ export function HomeVisual({
 }) {
   const still = useReducedMotion();
   const fraction = Math.max(0, Math.min(1, progress));
-  const frame = fraction === 1 ? homeFrames.length - 1 : homeFrameAt(fraction);
-  const position = frame / (homeFrames.length - 1);
+  const position = homeFrameAt(fraction);
+  const frame = homeFrames.findLastIndex(({ sourceFrame }, index) => {
+    const previous = homeFrames[index - 1]?.sourceFrame ?? sourceFrame;
+    return position >= (previous + sourceFrame) / 2;
+  });
+  const colorProgress = position / homeTimeline[homeTimeline.length - 1][1];
   const color =
     'rgb(' +
-    Math.round(237 + position * 4) +
+    Math.round(237 + colorProgress * 4) +
     ', ' +
-    Math.round(121 + position * 10) +
+    Math.round(121 + colorProgress * 10) +
     ', ' +
-    Math.round(43 + position * 14) +
+    Math.round(43 + colorProgress * 14) +
     ')';
 
   return (
@@ -380,7 +363,6 @@ export function ComposerScene({
     keys.every((fruit) => yogurtFruitMotion.has(fruit));
   const arrangedIngredients = keys.slice(0, maxSceneIngredients);
   const [first, ...others] = summary ? keys : [];
-  const sides = animated ? [] : arrangedIngredients;
   const productName = product ? productLabel(product) : '';
   const fallbackWord =
     textures.get(q2 ?? '') ??
@@ -393,6 +375,19 @@ export function ComposerScene({
   ].join(' · ');
   const className = 'composer-scene composer-scene--' + mode;
   const still = useReducedMotion();
+  const fullSceneAnanas = hasYogurt && q2 !== 'ferme';
+  const composedYogurt = fullSceneAnanas && keys.includes('ananas');
+  const sides = animated
+    ? []
+    : arrangedIngredients.filter(
+        (fruit) =>
+          !(fullSceneAnanas && fruit === 'ananas') &&
+          !(silhouette && !still && hasIngredientClip(fruit)),
+      );
+  const turn = useProductTurntable(
+    summary || mode === 'loading' ? undefined : silhouette,
+    still,
+  );
   const focus = useRef<HTMLDivElement>(null);
   const previous = useRef({ step, silhouette });
 
@@ -409,58 +404,17 @@ export function ComposerScene({
       ) || 1;
     if (step === last.step || !last.step || mode === 'loading') return;
 
-    if (!animated && silhouette && silhouette === last.silhouette) {
-      const easing = 'cubic-bezier(.45, .05, .3, 1)';
-      const effect = { duration: 1050, easing };
-      const product = scene.querySelector('.composer-scene-product');
-      const surface = scene.querySelector('.composer-scene-product > *');
-      const shadow = scene.querySelector('.composer-scene-shadow');
-      if (surface && product && shadow) {
-        const offset =
-          getComputedStyle(product).position === 'absolute' ? '-50%' : '0';
-        animations.push(
-          surface.animate(
-            [
-              { transform: 'rotateY(0deg) scale(1)', filter: 'brightness(1)' },
-              {
-                transform: 'rotateY(' + -direction * 90 + 'deg) scale(1.05)',
-                filter: 'brightness(.74)',
-              },
-              {
-                transform: 'rotateY(' + -direction * 180 + 'deg) scale(1.09)',
-                filter: 'brightness(1.14)',
-              },
-              {
-                transform: 'rotateY(' + -direction * 270 + 'deg) scale(1.05)',
-                filter: 'brightness(.78)',
-              },
-              {
-                transform: 'rotateY(' + -direction * 360 + 'deg) scale(1)',
-                filter: 'brightness(1)',
-              },
-            ],
-            effect,
-          ),
-          product.animate(
-            [
-              { translate: offset + ' 0' },
-              { translate: offset + ' -5cqh' },
-              { translate: offset + ' 0' },
-            ],
-            effect,
-          ),
-          shadow.animate(
-            [
-              { scale: '1 1', opacity: 1 },
-              { scale: '.55 .8', opacity: 0.6 },
-              { scale: '.8 .7', opacity: 0.5 },
-              { scale: '.55 .8', opacity: 0.6 },
-              { scale: '1 1', opacity: 1 },
-            ],
-            effect,
-          ),
-        );
-      }
+    let stopTurn: (() => void) | undefined;
+    if (
+      !animated &&
+      !composedYogurt &&
+      silhouette &&
+      silhouette === last.silhouette
+    ) {
+      const canvas = scene.querySelector<HTMLCanvasElement>(
+        '.composer-product-turntable',
+      );
+      if (canvas) stopTurn = turn(canvas, direction < 0 ? -1 : 1);
     }
 
     scene
@@ -487,8 +441,11 @@ export function ComposerScene({
           ),
         );
       });
-    return () => animations.forEach((effect) => effect.cancel());
-  }, [animated, mode, silhouette, step, still]);
+    return () => {
+      stopTurn?.();
+      animations.forEach((effect) => effect.cancel());
+    };
+  }, [animated, composedYogurt, mode, silhouette, step, still, turn]);
 
   if (mangoPassionPhoto) {
     return (
@@ -554,6 +511,7 @@ export function ComposerScene({
       <div ref={focus} className="composer-scene-focus" aria-hidden="true">
         <ComposerIngredientClips
           fruits={keys}
+          fullSceneAnanas={fullSceneAnanas}
           enabled={
             !still &&
             mode === 'compose' &&
@@ -588,6 +546,12 @@ export function ComposerScene({
                   height={551}
                 />
               )}
+              {!animated && !still && (
+                <canvas
+                  className="composer-product-turntable"
+                  aria-hidden="true"
+                />
+              )}
             </div>
           </div>
         ) : silhouette ? (
@@ -597,6 +561,12 @@ export function ComposerScene({
             data-form={silhouette === 'pot-ferme' ? 'ferme' : silhouette}
           >
             <img src={spriteUrl(silhouette)} alt="" width={480} height={550} />
+            {!still && (
+              <canvas
+                className="composer-product-turntable"
+                aria-hidden="true"
+              />
+            )}
           </div>
         ) : (
           <span className="composer-scene-placeholder">

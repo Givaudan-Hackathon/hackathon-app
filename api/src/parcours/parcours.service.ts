@@ -1,6 +1,7 @@
 import {
   BadGatewayException,
   GatewayTimeoutException,
+  Inject,
   Injectable,
   InternalServerErrorException,
   ServiceUnavailableException,
@@ -9,7 +10,7 @@ import {
 import { isPublicDemo } from '../app-mode.js';
 import {
   parcoursRequestSchema,
-  parcoursResponseSchema,
+  parcoursDataResponseSchema,
   type ParcoursResponse,
 } from '../contracts/parcours.js';
 import {
@@ -17,6 +18,7 @@ import {
   getDataApiConfig,
   postDataJson,
 } from '../shared/data-http.js';
+import { ParcoursCacheService } from './parcours-cache.service.js';
 
 function parcoursTimeout() {
   return new GatewayTimeoutException(
@@ -41,6 +43,11 @@ function rejectUpstreamStatus(status: number): never {
 
 @Injectable()
 export class ParcoursService {
+  constructor(
+    @Inject(ParcoursCacheService)
+    private readonly cache: ParcoursCacheService,
+  ) {}
+
   async recommend(payload: unknown): Promise<ParcoursResponse> {
     const request = parcoursRequestSchema.safeParse(payload);
     if (!request.success)
@@ -48,10 +55,7 @@ export class ParcoursService {
         'Précisez le produit et indiquez au moins un goût pour obtenir des recommandations.',
       );
 
-    if (isPublicDemo())
-      throw new ServiceUnavailableException(
-        'Les recommandations du parcours public sont en cours de préparation.',
-      );
+    if (isPublicDemo()) return this.cache.recommend(request.data);
 
     let config: ReturnType<typeof getDataApiConfig>;
     try {
@@ -85,11 +89,15 @@ export class ParcoursService {
     }
 
     if (!response.ok) rejectUpstreamStatus(response.status);
-    const result = parcoursResponseSchema.safeParse(body);
+    const result = parcoursDataResponseSchema.safeParse(body);
     if (!result.success)
       throw new BadGatewayException(
         'La réponse du service de recommandations est incomplète.',
       );
-    return result.data;
+    const data = { ...result.data };
+    // La provenance est déterminée par Nest, même si Python fournit un champ
+    // additionnel du même nom.
+    delete data.cache;
+    return { ...data, provenance: 'direct' };
   }
 }

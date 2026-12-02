@@ -81,9 +81,12 @@ trois recommandations ainsi que l’indicateur `sans_resultat`.
 
 Le relais réutilise `DATA_API_BASE_URL` et `DATA_API_TIMEOUT_MS`. Le délai
 inclut la lecture du corps. Une entrée invalide ou refusée par Data retourne 422. Le relais distingue une réponse inexploitable (502), une indisponibilité
-(503) et un délai dépassé (504). En mode `public-demo`, une requête valide
-retourne 503 jusqu’au raccordement du cache. Les recommandations ne
-déclenchent aucune écriture en base.
+(503) et un délai dépassé (504). En mode `public-demo`, NestJS lit le cache
+PostgreSQL de la version explicitement activée ; une demande non couverte
+reçoit 200 sans recommandation, et une base ou un jeu indisponible reçoit 503.
+La réponse indique sa provenance et le caractère exact, partiel ou absent
+du cache. Les recommandations ne déclenchent aucune écriture en base.
+Voir [la procédure du cache](../CACHE-PARCOURS.md).
 
 [Contrat de l’API applicative](../../openapi.yaml)
 

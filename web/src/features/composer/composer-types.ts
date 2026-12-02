@@ -31,3 +31,10 @@ export type ComposerProject = {
   volume: string;
   budget: string;
 };
+
+export type ComposerContact = {
+  name: string;
+  company: string;
+  email: string;
+  phone: string;
+};

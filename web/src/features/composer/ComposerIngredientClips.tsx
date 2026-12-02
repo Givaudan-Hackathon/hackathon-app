@@ -5,12 +5,19 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import './composer-ingredient-clips.css';
 
 const clipNames = new Set(['ananas', 'banane']);
 const mediaDirectory = '/assets/composer/ingredients/';
 const clipDuration = 1240;
 const mediaTimeout = 5000;
+const ananasSceneDuration = 3459;
+const ananasScenePath = mediaDirectory + 'ananas-yaourt';
+
+export function hasIngredientClip(fruit: string) {
+  return clipNames.has(fruit);
+}
 
 function hasTransparency(video: HTMLVideoElement) {
   const sample = document.createElement('canvas');
@@ -116,25 +123,166 @@ function IngredientClip({
   );
 }
 
+function AnanasScene({
+  playing,
+  onFinish,
+}: {
+  playing: boolean;
+  onFinish(fruit: string): void;
+}) {
+  const marker = useRef<HTMLSpanElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [animateOnMount] = useState(playing);
+  const [fallback, setFallback] = useState(false);
+  const [mediaReady, setMediaReady] = useState(false);
+  const [posterReady, setPosterReady] = useState(false);
+
+  useLayoutEffect(() => {
+    setAnchor(
+      marker.current?.parentElement?.querySelector<HTMLElement>(
+        '.composer-yogurt-art',
+      ) ?? null,
+    );
+  }, []);
+
+  useLayoutEffect(() => {
+    const element = layer.current;
+    const stage = anchor?.closest('.composer-scene');
+    if (!anchor || !element || !stage) return;
+
+    const resize = () => {
+      const artTop = anchor.getBoundingClientRect().top;
+      const stageTop = stage.getBoundingClientRect().top;
+      element.style.setProperty(
+        '--ananas-top-clip',
+        Math.max(0, stageTop - artTop + 2) + 'px',
+      );
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(anchor);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [anchor, playing]);
+
+  const switchToFallback = () => {
+    setMediaReady(false);
+    setFallback(true);
+  };
+
+  useEffect(() => {
+    if (!playing) return;
+    const timeout = window.setTimeout(
+      () => {
+        if (fallback) onFinish('ananas');
+        else {
+          setMediaReady(false);
+          setFallback(true);
+        }
+      },
+      fallback && mediaReady
+        ? ananasSceneDuration
+        : mediaTimeout + (mediaReady ? ananasSceneDuration : 0),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [fallback, mediaReady, onFinish, playing]);
+
+  const showPoster = !playing && posterReady;
+  const showMedia = animateOnMount && !showPoster;
+  const ready = showPoster || (showMedia && mediaReady);
+
+  return (
+    <>
+      <span ref={marker} hidden />
+      {anchor &&
+        createPortal(
+          <div
+            ref={layer}
+            className="composer-ananas-scene"
+            data-ingredient-clip={playing ? 'ananas' : undefined}
+            data-ingredient-clip-poster={playing ? undefined : 'ananas'}
+            data-ready={ready}
+            aria-hidden="true"
+          >
+            <img
+              src={ananasScenePath + '-final.webp'}
+              alt=""
+              width={500}
+              height={551}
+              hidden={!showPoster}
+              onLoad={() => setPosterReady(true)}
+            />
+            {showMedia &&
+              (fallback ? (
+                <img
+                  src={ananasScenePath + '.webp'}
+                  alt=""
+                  width={500}
+                  height={551}
+                  hidden={!mediaReady}
+                  onLoad={() => setMediaReady(true)}
+                  onError={() => onFinish('ananas')}
+                />
+              ) : (
+                <video
+                  src={ananasScenePath + '.webm'}
+                  width={500}
+                  height={551}
+                  muted
+                  playsInline
+                  preload="auto"
+                  hidden={!mediaReady}
+                  onLoadedData={({ currentTarget: video }) => {
+                    if (!hasTransparency(video)) {
+                      switchToFallback();
+                      return;
+                    }
+                    setMediaReady(true);
+                    video.dataset.decoded = 'true';
+                    if (playing)
+                      void video.play().catch(() => {
+                        if (video.isConnected) switchToFallback();
+                      });
+                  }}
+                  onEnded={() => onFinish('ananas')}
+                  onError={switchToFallback}
+                />
+              ))}
+          </div>,
+          anchor,
+        )}
+    </>
+  );
+}
+
 export function ComposerIngredientClips({
   fruits,
   enabled,
+  fullSceneAnanas = false,
 }: {
   fruits: readonly string[];
   enabled: boolean;
+  fullSceneAnanas?: boolean;
 }) {
-  const selection = fruits.filter((fruit) => clipNames.has(fruit)).join(',');
+  const selection = fruits.filter(hasIngredientClip).join(',');
   const previous = useRef(selection);
   const [queue, setQueue] = useState<string[]>([]);
+  const [ananasComplete, setAnanasComplete] = useState(() =>
+    selection.split(',').includes('ananas'),
+  );
 
   useEffect(() => {
     const current = selection ? selection.split(',') : [];
     const old = previous.current.split(',');
     previous.current = selection;
+    const hasAnanas = current.includes('ananas');
     if (!enabled) {
       setQueue((pending) => (pending.length ? [] : pending));
+      setAnanasComplete(hasAnanas);
       return;
     }
+    if (!hasAnanas || !old.includes('ananas')) setAnanasComplete(false);
     const added = current.filter((fruit) => !old.includes(fruit));
     setQueue((pending) => {
       const kept = pending.filter((fruit) => current.includes(fruit));
@@ -145,11 +293,25 @@ export function ComposerIngredientClips({
   }, [enabled, selection]);
 
   const finish = useCallback((fruit: string) => {
+    if (fruit === 'ananas') setAnanasComplete(true);
     setQueue((pending) => pending.filter((name) => name !== fruit));
   }, []);
 
   const next = queue.find((fruit) => fruits.includes(fruit));
-  return enabled && next ? (
-    <IngredientClip key={next} fruit={next} onFinish={finish} />
-  ) : null;
+  const playingAnanas = enabled && next === 'ananas';
+  const showAnanasScene =
+    fullSceneAnanas &&
+    fruits.includes('ananas') &&
+    (playingAnanas || ananasComplete || !enabled);
+
+  return (
+    <>
+      {showAnanasScene && (
+        <AnanasScene playing={playingAnanas} onFinish={finish} />
+      )}
+      {enabled && next && (!fullSceneAnanas || next !== 'ananas') && (
+        <IngredientClip key={next} fruit={next} onFinish={finish} />
+      )}
+    </>
+  );
 }

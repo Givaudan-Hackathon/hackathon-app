@@ -6,6 +6,7 @@ import {
   ChevronRight,
   LockKeyhole,
   Pencil,
+  Search,
   X,
 } from 'lucide-react';
 import {
@@ -720,15 +721,18 @@ function TasteStep({ draft, onNext, onPatch, nextLabel }: StepProps) {
       <div className="composer-taste-actions">
         <form className="composer-dock-inline" onSubmit={add}>
           <label htmlFor="composer-other-taste">Un autre goût ?</label>
-          <input
-            ref={tasteInput}
-            id="composer-other-taste"
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            placeholder="yuzu, vanille…"
-            autoComplete="off"
-            maxLength={MAX_TASTES_LENGTH}
-          />
+          <span className="composer-taste-input">
+            <Search size={18} aria-hidden />
+            <input
+              ref={tasteInput}
+              id="composer-other-taste"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Yuzu, vanille…"
+              autoComplete="off"
+              maxLength={MAX_TASTES_LENGTH}
+            />
+          </span>
           <button className="composer-secondary" type="submit">
             Ajouter
           </button>
@@ -869,6 +873,48 @@ function PrecisionsStep({ draft, onNext, onPatch, nextLabel }: StepProps) {
   );
 }
 
+const formatTasteList = new Intl.ListFormat('fr-FR', {
+  type: 'conjunction',
+});
+
+function recapPrompt(draft: ComposerDraft) {
+  const product = PRODUCTS.find(({ id }) => id === draft.product);
+  const envy = envieFor(draft.envie);
+  const tastes = [
+    ...effectiveFruits(draft.fruits, draft.q1).map((fruit) =>
+      fruitLabel(fruit).toLocaleLowerCase('fr-FR'),
+    ),
+    ...tasteTerms(draft.tastes),
+  ];
+  const nuance = draft.fruits.includes('mangue')
+    ? NUANCES.find(({ id }) => id === draft.q1)
+    : undefined;
+  const texture =
+    draft.product === 'yaourt'
+      ? TEXTURES.find(({ id }) => id === draft.q2)
+      : undefined;
+  const sugar = SUGARS.find(({ id }) => id === draft.sugar);
+  const description = draft.desc.trim();
+
+  return [
+    `Je prépare ${product?.article ?? `un produit de type « ${productLabel(draft.product)} »`}.`,
+    tastes.length &&
+      `Je recherche un arôme aux notes suivantes : ${formatTasteList.format(tastes)}.`,
+    envy && `Mon envie est d’évoquer l’univers « ${envy.title} ».`,
+    nuance &&
+      `Je souhaite une mangue ${nuance.title.toLocaleLowerCase('fr-FR')}.`,
+    texture &&
+      `La texture souhaitée est ${texture.id === 'onctueux' ? 'onctueuse' : 'ferme'}.`,
+    sugar &&
+      (sugar.term
+        ? `Je souhaite un produit ${sugar.term}.`
+        : 'Je souhaite conserver le niveau de sucre habituel.'),
+    description && `Contraintes supplémentaires : ${description}`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 function RecapStep({
   draft,
   error,
@@ -971,24 +1017,33 @@ function RecapStep({
           </button>
         ))}
       </div>
-      <div className="composer-recap-field">
-        <label htmlFor="composer-description">
-          Contraintes supplémentaires <span>(facultatif)</span>
-        </label>
-        <textarea
-          id="composer-description"
-          ref={description}
-          rows={2}
-          maxLength={500}
-          value={draft.desc}
-          onChange={(event) => onPatch({ desc: event.target.value })}
-          placeholder="Par exemple, sans colorant."
-        />
-        {error ? (
-          <p className="composer-dock-error" role="alert">
-            {error}
-          </p>
-        ) : null}
+      <div className="composer-recap-request">
+        <section
+          className="composer-recap-prompt"
+          aria-labelledby="composer-recap-prompt-title"
+        >
+          <h2 id="composer-recap-prompt-title">Votre demande</h2>
+          <p>{recapPrompt(draft)}</p>
+        </section>
+        <div className="composer-recap-field">
+          <label htmlFor="composer-description">
+            Contraintes supplémentaires <span>(facultatif)</span>
+          </label>
+          <textarea
+            id="composer-description"
+            ref={description}
+            rows={2}
+            maxLength={500}
+            value={draft.desc}
+            onChange={(event) => onPatch({ desc: event.target.value })}
+            placeholder="Par exemple, sans colorant."
+          />
+          {error ? (
+            <p className="composer-dock-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </div>
       </div>
       <div className="composer-dock-actions">
         <button className="composer-primary" type="submit">

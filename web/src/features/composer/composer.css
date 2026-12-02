@@ -147,12 +147,34 @@
   list-style: none;
 }
 .composer-progress li {
-  display: grid;
-  gap: 7px;
   min-width: 56px;
   color: var(--composer-muted);
 }
-.composer-progress li[aria-current] {
+.composer-progress-button {
+  display: grid;
+  gap: 7px;
+  min-height: 44px;
+  align-content: center;
+  padding: 4px;
+  margin: -4px;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  transition: background-color 160ms ease;
+}
+.composer-progress-button:not(:disabled) {
+  cursor: pointer;
+}
+.composer-progress-button:not(:disabled):hover {
+  color: var(--composer-ink);
+  background: color-mix(in srgb, var(--composer-ink) 10%, transparent);
+}
+.composer-progress-button:disabled {
+  cursor: default;
+}
+.composer-progress li[data-current='true'] {
   color: var(--composer-ink);
   font-weight: 650;
 }
@@ -174,7 +196,7 @@
   font-size: 11px;
   flex: none;
 }
-.composer-progress li:is([aria-current], [data-done='true']) small {
+.composer-progress li:is([data-current='true'], [data-done='true']) small {
   color: var(--composer-surface);
   background: var(--composer-ink);
   border-color: var(--composer-ink);
@@ -316,7 +338,7 @@
   .composer-progress {
     flex-direction: column;
     align-items: flex-end;
-    gap: 6px;
+    gap: 0;
   }
   .composer-progress-label {
     display: block;
@@ -327,11 +349,19 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .composer-progress-step {
+  .composer-progress-name {
     display: none;
   }
+  .composer-progress-button {
+    gap: 3px;
+    justify-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+  }
   .composer-progress ol {
-    gap: 6px;
+    gap: 0;
   }
   .composer-progress li {
     min-width: 0;

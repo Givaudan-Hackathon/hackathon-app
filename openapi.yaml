@@ -178,7 +178,10 @@ paths:
         En développement, NestJS transmet les choix vérifiés à la route /parcours de Data,
         qui calcule les recommandations à la demande. Le délai DATA_API_TIMEOUT_MS
         couvre l’appel et la lecture du corps (30 000 ms par défaut, de 1 à 120 000 ms).
-        En mode public-demo, une requête valide reçoit 503 jusqu’au raccordement du cache.
+        En mode public-demo, NestJS lit uniquement le jeu de réponses précalculées
+        PostgreSQL sélectionné par PARCOURS_CACHE_VERSION. Une demande non couverte
+        reçoit un résultat sans recommandation (200, cache.statut=absent).
+        Une indisponibilité du jeu ou de PostgreSQL donne 503, sans appel à Python.
       requestBody:
         required: true
         content:
@@ -194,7 +197,7 @@ paths:
                   q2: onctueux
       responses:
         '200':
-          description: Recommandations calculées par Data et indicateur de besoin de création sur mesure.
+          description: Recommandations Data directes ou précalculées, avec provenance et couverture du cache.
           content:
             application/json:
               schema:
@@ -408,7 +411,42 @@ components:
 
     ParcoursResponse:
       type: object
-      description: Réponse validée par NestJS. Les champs additionnels de Data sont conservés.
+      description: Réponse validée par NestJS. Les champs additionnels de Data sont conservés. Une demande hors cache ne fournit aucune recommandation.
+      allOf:
+        - if:
+            required: [cache]
+            properties:
+              cache:
+                required: [statut]
+                properties:
+                  statut:
+                    const: absent
+          then:
+            required: [provenance, cache]
+            properties:
+              provenance:
+                const: cache
+              aromes:
+                maxItems: 0
+              sans_resultat:
+                const: true
+              nb_produits_etudies:
+                const: 0
+          else:
+            properties:
+              aromes:
+                minItems: 3
+                maxItems: 3
+        - if:
+            required: [provenance]
+            properties:
+              provenance:
+                const: cache
+          then:
+            required: [cache]
+          else:
+            not:
+              required: [cache]
       required:
         [
           compris,
@@ -442,14 +480,13 @@ components:
           maximum: 50
         aromes:
           type: array
-          minItems: 3
           maxItems: 3
-          description: Trois recommandations d’identifiants distincts, ordonnées par rang croissant de 1 à 3.
+          description: Trois recommandations ordonnées par rang, ou une liste vide pour une demande absente du cache.
           items:
             $ref: '#/components/schemas/ParcoursArome'
         sans_resultat:
           type: boolean
-          description: Vrai si le goût principal est sans référence DEMO, même si une association en possède une.
+          description: Vrai si le goût principal est sans référence DEMO ou si aucun calcul ne couvre la demande en mode public.
         remarques:
           type: array
           items:
@@ -460,7 +497,39 @@ components:
         attribution:
           type: string
           minLength: 1
-          description: Mention de la licence des données à afficher.
+          description: Licence des données utilisées ou indication qu’aucun résultat n’a été calculé.
+        provenance:
+          type: string
+          enum: [direct, cache]
+          description: Indication ajoutée par NestJS, facultative pour les anciens consommateurs.
+        cache:
+          type: object
+          required: [statut, version, champs_ignores]
+          properties:
+            statut:
+              type: string
+              enum: [exact, partiel, absent]
+            version:
+              type: string
+              minLength: 1
+            champs_ignores:
+              type: array
+              items:
+                type: string
+                enum: [fruits, q1, q2, sugar, desc, tastes]
+          allOf:
+            - if:
+                properties:
+                  statut:
+                    const: partiel
+              then:
+                properties:
+                  champs_ignores:
+                    minItems: 1
+              else:
+                properties:
+                  champs_ignores:
+                    maxItems: 0
 
     ParcoursArome:
       type: object

@@ -180,8 +180,8 @@ test('la scène d’un même parcours passe de l’animé au statique selon les 
   const scene = page.locator('[data-scene-mode="static"]');
   await expect(scene).toBeVisible();
   await expect(scene.locator('[data-fruit="mangue"]')).toBeVisible();
-  await expect(scene.locator('[data-fruit="ananas"]')).toBeVisible();
-  await expect(scene.locator('[data-fruit="banane"]')).toBeVisible();
+  await expect(scene.locator('[data-fruit="ananas"]')).toHaveCount(0);
+  await expect(scene.locator('[data-fruit="banane"]')).toHaveCount(0);
   await page.locator('[data-fruit-id="mangue"]').click();
   await expect(scene.locator('[data-fruit="mangue"]')).toHaveCount(0);
   await expectNoOverflow(page);
@@ -225,10 +225,64 @@ test('les vidéos d’ananas et de banane jouent successivement lors du même aj
     { timeout: 10_000 },
   );
   await expect(page.locator('[data-ingredient-clip]')).toHaveCount(0);
-  await expect(page.locator('[data-fruit="ananas"]')).toBeVisible();
-  await expect(page.locator('[data-fruit="banane"]')).toBeVisible();
+  await expect(page.locator('[data-fruit="ananas"]')).toHaveCount(0);
+  await expect(page.locator('[data-fruit="banane"]')).toHaveCount(0);
+  await expect(page.locator('[data-fruit-id="ananas"]')).toBeVisible();
+  await expect(page.locator('[data-fruit-id="banane"]')).toBeVisible();
+  const poster = page.locator('[data-ingredient-clip-poster="ananas"]');
+  const base = page.locator('.composer-yogurt-base');
+  await expect(poster).toHaveAttribute('data-ready', 'true');
+  await expect(base).toHaveCSS('opacity', '0');
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await expect(poster).toHaveAttribute('data-ready', 'true');
+  await page.goBack();
+  await expect(poster).toHaveAttribute('data-ready', 'true');
+  await page.locator('[data-fruit-id="ananas"]').click();
+  await expect(poster).toHaveCount(0);
+  await expect(base).toHaveCSS('opacity', '1');
 });
 
+test('continuer reste accessible sans défiler à l’étape Goût sur ordinateur', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Ce contrôle concerne les écrans d’ordinateur.');
+
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await beginYogurt(page);
+    await page.locator('[data-fruit-id="mangue"]').click();
+    await page
+      .getByRole('textbox', { name: 'Un autre goût ?' })
+      .fill('ananas, banane, fraise, citron vert, menthe');
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(
+      page.getByRole('button', { name: 'Continuer', exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await expectNoOverflow(page);
+  }
+});
+
+test('le mouvement réduit conserve le repli des goûts sans prise finale', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await beginYogurt(page);
+  await page
+    .getByRole('textbox', { name: 'Un autre goût ?' })
+    .fill('ananas, banane');
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(
+    page.locator('[data-ingredient-clip-poster="ananas"]'),
+  ).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('[data-fruit="ananas"]')).toHaveCount(0);
+  await expect(page.locator('[data-fruit="banane"]')).toBeVisible();
+  await expect(page.locator('[data-ingredient-clip]')).toHaveCount(0);
+});
 test('les choix du récapitulatif se corrigent sur place en gardant les contraintes', async ({
   page,
 }) => {
