@@ -1,5 +1,5 @@
 -r requirements-runtime.txt
-jupyter
+jupyter==1.1.1
 nbformat==5.11.1
 streamlit==1.66.1  # demo_streamlit.py (appli de test du contrat V2)
 # tests
