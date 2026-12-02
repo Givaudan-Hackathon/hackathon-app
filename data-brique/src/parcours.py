@@ -150,11 +150,15 @@ class Parcours:
             return "Création sur mesure : l'usage sera défini avec un aromaticien."
         return f"Convient {_phrase_et(applications)}."
 
-    def _description(self, references: list[dict], sans_reference: list[str]) -> str:
+    def _description(self, references: list[dict], sans_reference: list[str], sans_label: list[dict]) -> str:
         morceaux = [f"{r['nom']} : {r['profil_sensoriel']}" for r in references]
         if sans_reference:
             morceaux.append(f"création sur mesure pour l'arôme {_phrase_et(sans_reference)} "
                             "(aucune référence proche dans la banque)")
+        morceaux.extend(f"label absent ({_phrase_et(r['labels_manquants'])}) pour {r['nom']}"
+                        for r in sans_label)
+        if not morceaux:
+            return "Aucune référence compatible dans la banque."
         texte = " ; ".join(morceaux)
         return texte[0].upper() + texte[1:] + "."
 
@@ -214,7 +218,7 @@ class Parcours:
                 "id": id_piste(p["aromes"]), "rang": rang,
                 "label": " + ".join(p["aromes"])[0].upper() + " + ".join(p["aromes"])[1:],
                 "aromes": p["aromes"], "proximite": PROXIMITES[rang],
-                "description": self._description(trouve["references"], trouve["manquants"]),
+                "description": self._description(trouve["references"], trouve["manquants"], trouve["sans_label"]),
                 "explication": p["explication"], "profil_sur_5": self._profil(codes),
                 "usage": self._usage(codes), "references": codes,
                 "sans_reference": trouve["manquants"], "nb_produits_marche": p["nb_produits"]})

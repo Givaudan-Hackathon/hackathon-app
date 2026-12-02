@@ -6,9 +6,10 @@ import { HealthController } from './health/health.controller.js';
 import { HealthService } from './health/health.service.js';
 import { QuestionsModule } from './questions/questions.module.js';
 import { ConversationModule } from './conversation/conversation.module.js';
+import { ParcoursModule } from './parcours/parcours.module.js';
 
 @Module({
-  imports: [DatabaseModule, ConversationModule],
+  imports: [DatabaseModule, ConversationModule, ParcoursModule],
   controllers: [AppController, HealthController],
   providers: [AppService, HealthService],
 })
