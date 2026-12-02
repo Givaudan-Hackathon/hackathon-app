@@ -1,8 +1,10 @@
 {
-  "version_modele": "v2.3.0-parcours",
-  "date": "2026-12-02T10:13:23+00:00",
+  "version_modele": "v2.4.0-parcours",
+  "version_contrat": "v2.4.0-parcours (issue #44 : champs enrichis, clé étendue pour N0)",
+  "date": "2026-12-02T11:57:05+00:00",
   "source_parcours": "parcours Product version 2026-12-01",
-  "format_cle": "produit|fruit1|fruit2|sucre (ids du parcours Q1, Q3, Q6 ; « - » si absent)",
+  "format_cle": "produit|fruit1|fruit2|sucre (ids du parcours Q1, Q3, Q6 ; « - » si absent) : N1 et N2",
+  "format_cle_etendue": "produit|fruit1|fruit2|sucre|q1|q2 (ids Q1, Q3, Q6, Q4, Q5 ; « - » si absent) : N0 seulement, réponses exactes",
   "format_entree": "{niveau, demande, reponse} ; reponse a exactement le format de POST /parcours ; copie_de : clé N1 recopiée (sucre « classique » = aucune contrainte)",
   "niveaux_couverts": [
     "N0",
@@ -10,28 +12,28 @@
     "N2"
   ],
   "niveaux": {
-    "N0": "exemple_reponses_demo et exemples Q7 (réponses exactes)",
+    "N0": "exemple_reponses_demo, exemples Q7, pilote de l'issue #44 et ses 3 variantes de sucre (réponses exactes, clé étendue)",
     "N1": "produit + 1 fruit",
     "N2": "produit + 1 fruit + sucre",
     "N3": "produit + 2 fruits (non calculé)",
     "N4": "produit + 2 fruits + sucre (non calculé)"
   },
-  "nombre_cles": 1946,
+  "nombre_cles": 1950,
   "cles_par_niveau": {
+    "N0": 6,
     "N1": 486,
-    "N2": 1458,
-    "N0": 2
+    "N2": 1458
   },
   "cles_par_produit": {
-    "creme": 216,
-    "eau": 216,
+    "yaourt": 221,
     "glace": 217,
-    "sirop": 216,
+    "yaourt-boire": 216,
+    "creme": 216,
     "soda": 216,
     "the": 216,
-    "vegetale": 216,
-    "yaourt-boire": 216,
-    "yaourt": 217
+    "eau": 216,
+    "sirop": 216,
+    "vegetale": 216
   },
   "fichiers": [
     "creme.json",
@@ -44,7 +46,7 @@
     "yaourt.json",
     "yaourt-boire.json"
   ],
-  "taille_octets": 4679099,
+  "taille_octets": 8475010,
   "valeurs": {
     "produits": [
       "yaourt",
@@ -121,6 +123,11 @@
   },
   "regle_repli": [
     {
+      "etape": 0,
+      "cle": "produit|fruit1|fruit2|sucre|q1|q2",
+      "description": "clé étendue (réponses exactes N0), seulement si q1 ou q2 est renseigné"
+    },
+    {
       "etape": 1,
       "cle": "produit|fruit1|fruit2|sucre",
       "description": "clé exacte"
@@ -146,18 +153,18 @@
       "description": "écran « pas d'arôme assez proche » (Q8bis)"
     }
   ],
-  "duree_moyenne_s_par_reponse": 0.904,
+  "duree_moyenne_s_par_reponse": 2.189,
   "non_calcules": {
     "N3": {
       "cles": 25758,
-      "duree_estimee_h": 6.5,
-      "taille_estimee_mo": 61.9
+      "duree_estimee_h": 15.7,
+      "taille_estimee_mo": 111.9
     },
     "N4": {
       "cles": 77274,
-      "duree_estimee_h": 19.4,
-      "taille_estimee_mo": 185.8
+      "duree_estimee_h": 47.0,
+      "taille_estimee_mo": 335.8
     }
   },
-  "avertissement": "Références DEMO et profil_sur_5 fictifs ; étude de marché sur Open Food Facts (ODbL), attribution à afficher. Aucun prix, aucun dosage, aucune marque."
+  "avertissement": "Références DEMO et profil_sur_5 fictifs ; profil_demande indicatif ; étude de marché sur Open Food Facts (ODbL), attribution à afficher. Aucune marque ; prix_euro_kg et dosage_pct toujours null (statut « indisponible »)."
 }

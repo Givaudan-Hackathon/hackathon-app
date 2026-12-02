@@ -382,8 +382,10 @@ l'avance** dans `data-brique/data/cache_parcours/`.
 - **Clé :** `produit|fruit1|fruit2|sucre`, avec les ids du parcours (Q1, Q3, Q6) et `-` si absent.
   Exemples : `yaourt|fraise|-|-`, `glace|mangue|-|sans`.
 - **Niveaux calculés :**
-  - **N0** : `exemple_reponses_demo` et les 2 exemples de Q7, réponses exactes (avec nuance,
-    texture et phrase). Clés `yaourt|mangue|coco|peu` et `glace|mangue|fruit-de-la-passion|sans` ;
+  - **N0** : `exemple_reponses_demo`, les 2 exemples de Q7 et, depuis `v2.4.0-parcours`, le
+    parcours pilote de l'issue #44 avec ses 3 variantes de sucre : réponses exactes (avec nuance
+    et texture), **en clé étendue** `produit|fruit1|fruit2|sucre|q1|q2` (6 clés, voir la section
+    « `POST /parcours` enrichi » plus bas) ;
   - **N1** : produit + 1 fruit ;
   - **N2** : produit + 1 fruit + sucre. Pour `classique`, la réponse est celle de N1 (aucune
     contrainte), signalée par `copie_de`.
@@ -406,7 +408,7 @@ trouvée.
 | 5     | aucune clé trouvée : écran « pas d'arôme assez proche » (Q8bis) | —                                           |
 
 - Une réponse trouvée avec `sans_resultat: true` mène aussi à l'écran « pas d'arôme assez proche ».
-  **Dans le cache du 01/12 (banque de 53 références), c'est le cas de 33,7 % des clés** (74 % avec
+  **Dans le cache du 02/12 (`v2.4.0-parcours`, banque de 53 références), c'est le cas de 33,6 % des clés (656 sur 1 950)** (74 % avec
   les 30 premières références) : 38 fruits Q3 sur 54 ont une référence DEMO. Les 16 autres restent
   en création sur mesure : açaï, acérola, aronia, carotte, cédrat, clémentine, coing, courge,
   datte, figue, fruit du dragon, goji, groseille, nectarine, papaye, prune. Certaines références ne
@@ -416,6 +418,224 @@ trouvée.
   abandonné. Le front peut l'indiquer (« proposition basée sur votre goût principal »).
 - Le cache est daté et lié à une version (`index.json`) : le régénérer avec
   `scripts/generer_cache_parcours.py` après tout changement du moteur ou de la banque DEMO.
+
+### `POST /parcours` enrichi (`v2.4.0-parcours`, issue #44) — validé par la Tech le 02/12
+
+Pour les cartes de l'écran « Choisir » du prototype Product. **Uniquement des ajouts** : aucun
+champ de `/parcours` n'est renommé ni supprimé. La requête ne change pas. Les mêmes champs
+sont calculés en local (API) et enregistrés dans le cache de production. Aucune donnée n'est
+inventée : chaque valeur vient de la banque DEMO (fictive, et signalée comme telle), du
+catalogue Open Food Facts, ou d'une règle fixe écrite ci-dessous.
+
+**Nouveaux champs de chaque arôme (`aromes[]`)**
+
+| Champ                 | Type           | Règle                                                                                                                                                                                                                                                                                    |
+| --------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nom_arome`           | string         | Noms de **toutes** les références DEMO de la piste, joints par « + », puis « <Arôme> (sur mesure) » pour chaque arôme sans référence. Ex. « Mangue Alphonso + Fruit de la passion », « Mangue Alphonso + Amande (sur mesure) ». Les 3 cartes ont des noms différents                     |
+| `conseil_utilisation` | string         | **Une phrase courte pour la carte**, selon le type de produit, ex. « Convient aux yaourts et desserts lactés ; dosage à définir avec un aromaticien Givaudan. » Aucun dosage chiffré. Sans référence : « Création sur mesure : usage et dosage à définir avec un aromaticien Givaudan. » |
+| `conseil_detail`      | string \| null | Détail pour une vue dépliée : forme et applications de chaque référence DEMO, ex. « Mangue Alphonso (DEMO-025) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés ». `null` sans référence                                                              |
+| `profil_sur_5_statut` | string         | `"fictif"` (profil de la banque DEMO) ; `"indisponible"` quand `profil_sur_5` est `null` (aucune référence)                                                                                                                                                                              |
+| `prix_euro_kg`        | null           | Toujours `null` : aucun prix validé par Product                                                                                                                                                                                                                                          |
+| `dosage_pct`          | null           | Toujours `null` : aucun dosage validé par Product                                                                                                                                                                                                                                        |
+| `prix_dosage_statut`  | string         | Toujours `"indisponible"`. Le front n'affiche ni prix ni coût par portion ou par tonne tant que ce statut ne change pas                                                                                                                                                                  |
+
+Les champs existants (`label`, `description`, `usage`, `profil_sur_5`…) ne changent pas.
+
+**Nouveaux champs de la réponse**
+
+| Champ                   | Type   | Règle                                                                                                                                                                                                                               |
+| ----------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profil_demande`        | objet  | `{ "Fruité", "Sucré", "Acidulé" }` sur 5, pour le marqueur de comparaison. Fruité = 4 ; Sucré selon `sugar` (classique 4, peu 2, sans 1, absent `null`) ; Acidulé selon `q1` (mure 2, acidulee 4, exotique 4, nsp ou absent `null`) |
+| `profil_demande_statut` | string | Toujours `"indicatif"` : règle fixe, pas une mesure                                                                                                                                                                                 |
+| `reperes_marche`        | objet  | Repères tirés du catalogue Open Food Facts, voir ci-dessous                                                                                                                                                                         |
+
+`reperes_marche` :
+
+| Champ                 | Règle                                                                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type_produit`        | Type du moteur (`null` pour un produit en texte libre)                                                                                                      |
+| `categorie`           | Catégorie(s) du catalogue étudiée(s) (`query_category`), ex. `["desserts_aromatises"]` ; tout le catalogue Flavors si texte libre                           |
+| `nb_produits_du_type` | Produits du catalogue de ce type (ex. 1 047 yaourts)                                                                                                        |
+| `nb_produits_etudies` | Produits du marché étudiés (les 50 plus proches, ou moins après filtres)                                                                                    |
+| `aromes_observes`     | Les 5 arômes les plus cités dans les produits étudiés, `[{ "arome", "nb_produits" }]` (déjà calculés par le moteur)                                         |
+| `arome_principal`     | `{ "arome", "nb_produits_du_type" }` : produits du type, dans tout le catalogue, qui citent l'arôme principal (nom ou ingrédients). Ex. mangue : 30 yaourts |
+| `provenance`          | `{ "source", "licence", "export", "revision", "date", "nb_produits_catalogue" }`, lus dans `data/processed/sample_v1.meta.json`                             |
+
+**Exemple réel : parcours pilote** (`product: yaourt`, `fruits: [mangue, fruit-de-la-passion]`,
+`q1: mure`, `q2: onctueux`, sans `sugar`). Réponse complète, telle que l'API `v2.4.0-parcours` la
+renvoie (clé de cache `yaourt|mangue|fruit-de-la-passion|-|mure|onctueux`, 02/12).
+
+```json
+{
+  "compris": {
+    "type_produit": "yaourt",
+    "aromes": ["mangue", "fruit de la passion"],
+    "contraintes": []
+  },
+  "nb_produits_etudies": 50,
+  "aromes": [
+    {
+      "id": "mangue+fruit-de-la-passion",
+      "rang": 1,
+      "label": "Mangue + fruit de la passion",
+      "aromes": ["mangue", "fruit de la passion"],
+      "proximite": "Très proche",
+      "description": "Mangue Alphonso : mangue mûre, exotique, juteuse ; Fruit de la passion : passion tropicale, acidulée, parfumée.",
+      "explication": "Mangue + fruit de la passion : l'association que vous avez choisie. 4 des 7 produits à la mangue étudiés l'utilisent.",
+      "profil_sur_5": {
+        "Fruité": 4,
+        "Sucré": 3,
+        "Acidulé": 4
+      },
+      "usage": "Convient aux boissons, aux produits laitiers (yaourts, desserts lactés) et aux produits sucrés (desserts, glaces, confiserie).",
+      "references": ["DEMO-025", "DEMO-035"],
+      "sans_reference": [],
+      "nb_produits_marche": 4,
+      "nom_arome": "Mangue Alphonso + Fruit de la passion",
+      "conseil_utilisation": "Convient aux yaourts et desserts lactés ; dosage à définir avec un aromaticien Givaudan.",
+      "conseil_detail": "Mangue Alphonso (DEMO-025) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés ; Fruit de la passion (DEMO-035) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés.",
+      "profil_sur_5_statut": "fictif",
+      "prix_euro_kg": null,
+      "dosage_pct": null,
+      "prix_dosage_statut": "indisponible"
+    },
+    {
+      "id": "mangue",
+      "rang": 2,
+      "label": "Mangue",
+      "aromes": ["mangue"],
+      "proximite": "Proche",
+      "description": "Mangue Alphonso : mangue mûre, exotique, juteuse.",
+      "explication": "Mangue seule : un goût franc, facile à reconnaître. 7 des 50 produits les plus proches de votre projet l'utilisent.",
+      "profil_sur_5": {
+        "Fruité": 5,
+        "Sucré": 4,
+        "Acidulé": 2
+      },
+      "usage": "Convient aux boissons, aux produits laitiers (yaourts, desserts lactés) et aux produits sucrés (desserts, glaces, confiserie).",
+      "references": ["DEMO-025"],
+      "sans_reference": [],
+      "nb_produits_marche": 7,
+      "nom_arome": "Mangue Alphonso",
+      "conseil_utilisation": "Convient aux yaourts et desserts lactés ; dosage à définir avec un aromaticien Givaudan.",
+      "conseil_detail": "Mangue Alphonso (DEMO-025) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés.",
+      "profil_sur_5_statut": "fictif",
+      "prix_euro_kg": null,
+      "dosage_pct": null,
+      "prix_dosage_statut": "indisponible"
+    },
+    {
+      "id": "mangue+amande",
+      "rang": 3,
+      "label": "Mangue + amande",
+      "aromes": ["mangue", "amande"],
+      "proximite": "Alternative",
+      "description": "Mangue Alphonso : mangue mûre, exotique, juteuse ; création sur mesure pour l'arôme amande (aucune référence proche dans la banque).",
+      "explication": "Mangue + amande : une association rare sur le marché (1 produit), qui peut vous démarquer tout en restant crédible.",
+      "profil_sur_5": {
+        "Fruité": 5,
+        "Sucré": 4,
+        "Acidulé": 2
+      },
+      "usage": "Convient aux boissons, aux produits laitiers (yaourts, desserts lactés) et aux produits sucrés (desserts, glaces, confiserie).",
+      "references": ["DEMO-025"],
+      "sans_reference": ["amande"],
+      "nb_produits_marche": 1,
+      "nom_arome": "Mangue Alphonso + Amande (sur mesure)",
+      "conseil_utilisation": "Convient aux yaourts et desserts lactés ; amande sur mesure, dosage à définir avec un aromaticien Givaudan.",
+      "conseil_detail": "Mangue Alphonso (DEMO-025) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés.",
+      "profil_sur_5_statut": "fictif",
+      "prix_euro_kg": null,
+      "dosage_pct": null,
+      "prix_dosage_statut": "indisponible"
+    }
+  ],
+  "profil_demande": {
+    "Fruité": 4,
+    "Sucré": null,
+    "Acidulé": 2
+  },
+  "profil_demande_statut": "indicatif",
+  "reperes_marche": {
+    "type_produit": "yaourt",
+    "categorie": ["desserts_aromatises"],
+    "nb_produits_du_type": 1047,
+    "nb_produits_etudies": 50,
+    "aromes_observes": [
+      {
+        "arome": "vanille",
+        "nb_produits": 18
+      },
+      {
+        "arome": "citron",
+        "nb_produits": 11
+      },
+      {
+        "arome": "fraise",
+        "nb_produits": 9
+      },
+      {
+        "arome": "mangue",
+        "nb_produits": 7
+      },
+      {
+        "arome": "framboise",
+        "nb_produits": 6
+      }
+    ],
+    "arome_principal": {
+      "arome": "mangue",
+      "nb_produits_du_type": 30
+    },
+    "provenance": {
+      "source": "Open Food Facts",
+      "licence": "ODbL 1.0 (base) / DbCL (contenu)",
+      "export": "https://huggingface.co/datasets/openfoodfacts/product-database",
+      "revision": "99d3492",
+      "date": "2026-11-10",
+      "nb_produits_catalogue": 8943
+    }
+  },
+  "sans_resultat": false,
+  "remarques": [],
+  "version_modele": "v2.4.0-parcours",
+  "attribution": "Étude de marché réalisée sur des données d'Open Food Facts (ODbL)"
+}
+```
+
+**Cache : clé étendue pour les réponses exactes**
+
+- **Clé actuelle inchangée :** `produit|fruit1|fruit2|sucre` (niveaux N1 et N2), avec la même
+  règle de repli.
+- **Clé étendue**, réservée aux réponses exactes (niveau N0) : `produit|fruit1|fruit2|sucre|q1|q2`
+  (`-` si absent).
+- **Clés étendues du cache (6) :** les 2 exemples du Product,
+  `yaourt|mangue|coco|peu|mure|onctueux` et `glace|mangue|fruit-de-la-passion|sans|exotique|-`,
+  puis le pilote sans sucre et ses 3 variantes :
+  - `yaourt|mangue|fruit-de-la-passion|-|mure|onctueux` ;
+  - `yaourt|mangue|fruit-de-la-passion|classique|mure|onctueux` ;
+  - `yaourt|mangue|fruit-de-la-passion|peu|mure|onctueux` ;
+  - `yaourt|mangue|fruit-de-la-passion|sans|mure|onctueux`.
+- **Ordre de recherche côté front ou Nest :** d'abord la clé étendue, si `q1` ou `q2` est
+  renseigné ; puis la règle de repli actuelle (clé exacte à 4 parties → sans sucre → sans 2e
+  fruit → produit + 1er fruit → écran « pas d'arôme assez proche »).
+- **`index.json` :** il indique la nouvelle version du contrat (`version_contrat`) et le format
+  des deux clés.
+- **Cache du 02/12 :** 1 950 clés (N0 : 6, N1 : 486, N2 : 1 458), 8,48 Mo (4,68 Mo avant les
+  champs enrichis). Les 1 944 clés N1 et N2 gardent exactement les mêmes valeurs pour les champs
+  existants ; seuls les nouveaux champs s'ajoutent.
+
+**Décisions validées (Tech, 02/12)**
+
+1. **Clés N0 :** les deux exemples du Product passent en clé étendue :
+   `yaourt|mangue|coco|peu|mure|onctueux` et `glace|mangue|fruit-de-la-passion|sans|exotique|-`.
+   Les anciennes clés `yaourt|mangue|coco|peu` et `glace|mangue|fruit-de-la-passion|sans`
+   n'existent plus : **à mettre à jour dans l'import Neon**.
+2. **`nom_arome` :** noms de toutes les références, plus « (sur mesure) » pour un arôme sans
+   référence (voir le tableau).
+3. **Profil de la demande :** échelle sur 5 (classique 4, peu 2, sans 1), à la place de
+   l'échelle sur 3 de Q6.
+4. **Version :** `version_modele` passe de `v2.3.0-parcours` à `v2.4.0-parcours`.
 
 > **V2.2.2 (revue de la PR #18) : uniquement des ajouts de champs**, aucun renommage ni aucune
 > suppression. Nouveaux champs : `compris.profil`, `pistes[].references_sans_label`, et
