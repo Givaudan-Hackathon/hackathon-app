@@ -7,7 +7,10 @@ import {
   type ReactNode,
 } from 'react';
 import { ArrowLeft, ArrowRight, Check, Info, Mail, Pencil } from 'lucide-react';
-import type { ParcoursResponse } from '../../../../api/src/contracts/parcours.ts';
+import type {
+  ParcoursResponse,
+  ParcoursRequestProfile,
+} from '../../../../api/src/contracts/parcours.ts';
 import { contactSchema } from '../../services/request-service.ts';
 import {
   IngredientImage,
@@ -329,20 +332,34 @@ function RecommendationPrice({
   );
 }
 
+function recommendationName(recommendation: Recommendation) {
+  return recommendation.nom_arome ?? recommendation.label;
+}
+
 function RecommendationCard({
   recommendation,
   selected,
   onSelect,
   yogurt,
+  requestedProfile,
 }: {
   recommendation: Recommendation;
   yogurt: boolean;
+  requestedProfile?: ParcoursRequestProfile;
   selected: boolean;
   onSelect(): void;
 }) {
   const id = useId();
   const { main, supporting, source } = recommendationVisual(recommendation);
-  const profile = recommendation.profil_sur_5;
+  const profile =
+    recommendation.profil_sur_5_statut === 'indisponible'
+      ? null
+      : recommendation.profil_sur_5;
+  const hasComparison = Boolean(
+    profile &&
+    requestedProfile &&
+    scoreLabels.some((label) => requestedProfile[label] != null),
+  );
   const description = recommendation.description.trim();
   const explanation = recommendation.explication.trim();
   const describedBy = [id + '-proximity', description && id + '-description']
@@ -408,7 +425,7 @@ function RecommendationCard({
       </div>
       <div className="composer-recommendation-content">
         <div className="composer-recommendation-intro">
-          <h2 id={id + '-label'}>{recommendation.label}</h2>
+          <h2 id={id + '-label'}>{recommendationName(recommendation)}</h2>
           {description && <p id={id + '-description'}>{description}</p>}
           {explanation && explanation !== description && (
             <div className="composer-recommendation-reason">
@@ -423,6 +440,7 @@ function RecommendationCard({
               <p>Profil de goût, de 1 à 5</p>
               {scoreLabels.map((label) => {
                 const score = profile[label];
+                const requested = requestedProfile?.[label];
                 return (
                   <div className="composer-recommendation-score" key={label}>
                     <span>{label}</span>
@@ -433,14 +451,33 @@ function RecommendationCard({
                       {[1, 2, 3, 4, 5].map((level) => (
                         <i key={level} data-on={level <= score} />
                       ))}
+                      {requested != null && (
+                        <b
+                          className="composer-recommendation-demand"
+                          data-demand-score={requested}
+                          style={
+                            { '--request-score': requested } as CSSProperties
+                          }
+                        />
+                      )}
                     </span>
-                    <span aria-label={`${score} sur 5`}>{score}/5</span>
+                    <span
+                      aria-label={`${score} sur 5${requested != null ? `, votre demande : ${requested} sur 5` : ''}`}
+                    >
+                      {score}/5
+                    </span>
                   </div>
                 );
               })}
               <p className="composer-recommendation-scale-note">
                 Profil indicatif · valeurs fictives
               </p>
+              {hasComparison && (
+                <p className="composer-recommendation-demand-note">
+                  <i aria-hidden="true" /> Trait vertical : votre demande
+                  (indicatif)
+                </p>
+              )}
             </>
           ) : (
             <p>Profil de goût à définir</p>
@@ -556,20 +593,27 @@ export function ComposerOutcome({
     onNavigate('confirmation');
   }
 
+  const selectedName = selected ? recommendationName(selected) : '';
   const title = expert
     ? 'Échange avec un expert'
-    : (selected?.label ?? 'Votre composition');
+    : selectedName || 'Votre composition';
+  // Une réponse partielle décrit une demande différente : ne pas lui
+  // attribuer de marqueur présenté comme le profil exact de l'utilisateur.
+  const requestedProfile =
+    response?.provenance === 'cache' && response.cache.statut !== 'exact'
+      ? undefined
+      : response?.profil_demande;
   const subtitle = `Pour votre ${product}`;
   const compositionStyle = {
     '--outcome-composition-hue': recommendationHue(
       draft,
       expert ? [] : (selected?.aromes ?? []),
-      expert ? '' : selected?.label,
+      expert ? '' : selectedName,
     ),
   } as CSSProperties;
   const compositionDetails =
     !expert && selected
-      ? 'Arôme ' + selected.label
+      ? 'Arôme ' + selectedName
       : frenchList.format(draft.fruits.map(fruitLabel));
   const caption = (
     <div className="composer-project-caption">
@@ -662,6 +706,7 @@ export function ComposerOutcome({
             <RecommendationCard
               key={recommendation.id}
               recommendation={recommendation}
+              requestedProfile={requestedProfile}
               yogurt={draft.product === 'yaourt'}
               selected={recommendation.id === selectedId}
               onSelect={() => onSelect(recommendation.id)}
@@ -735,7 +780,7 @@ export function ComposerOutcome({
               }}
             >
               {selected
-                ? `Demander un échantillon de « ${selected.label} »`
+                ? `Demander un échantillon de « ${selectedName} »`
                 : 'Demander un échantillon'}
               {selected && <ArrowRight size={20} aria-hidden="true" />}
             </button>

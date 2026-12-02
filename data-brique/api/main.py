@@ -462,7 +462,7 @@ class AromeParcours(BaseModel):
     prix_euro_kg: None = Field(description="Toujours null : aucun prix validé.")
     dosage_pct: None = Field(description="Toujours null : aucun dosage validé.")
     prix_dosage_statut: Literal["indisponible"] = Field(
-        description="Toujours indisponible : le front n'affiche ni prix ni coût.")
+        description="Toujours indisponible : aucun prix ou dosage métier transmis.")
 
 
 class ProfilDemande(BaseModel):

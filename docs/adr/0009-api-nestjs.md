@@ -103,3 +103,15 @@ Voir [la procédure du cache](../CACHE-PARCOURS.md).
 Sources : [NestJS et son architecture](https://docs.nestjs.com/),
 [validation](https://docs.nestjs.com/techniques/validation),
 [génération OpenAPI](https://docs.nestjs.com/openapi/introduction).
+
+## Compatibilité du parcours Data V2.4 — 3 décembre 2026
+
+Les ajouts de la PR #45 (issue #44) sont explicitement validés dans Zod
+et décrits dans OpenAPI : nom précis des recommandations, conseils,
+statut des profils gustatifs, profil indicatif de la demande et repères
+de marché avec provenance du catalogue. Ils restent optionnels dans
+NestJS afin que le jeu V2.3 déjà déployé reste lisible. Aucune migration
+SQL ni changement de mode d'exécution n'est nécessaire pour ces champs
+JSON. Le front n'invente pas de score manquant ni de comparaison sur
+une réponse partielle ; la simulation de coût est distincte des prix
+indisponibles renvoyés par Data.

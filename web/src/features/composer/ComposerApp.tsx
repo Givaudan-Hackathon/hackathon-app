@@ -36,7 +36,6 @@ import type {
 } from './composer-types.ts';
 import { compositionTheme, nextThemeIngredient } from './composer-theme.ts';
 import { adjustPrompt } from './composer-prompt.ts';
-import { cacheRequestFruits } from './composer-demo-order.ts';
 import './composer.css';
 
 const emptyDraft: ComposerDraft = {
@@ -123,13 +122,11 @@ function updateDraft(
   return next;
 }
 
-function parcoursInput(
-  draft: ComposerDraft,
-  cacheFruits?: readonly string[],
-): ParcoursRequest {
+function parcoursInput(draft: ComposerDraft): ParcoursRequest {
   return {
     product: draft.product,
-    fruits: cacheRequestFruits(draft.fruits, cacheFruits),
+    // Le premier fruit est le principal : respecter le choix, pas l’ordre du guide.
+    fruits: draft.fruits,
     tastes: draft.tastes.trim() || null,
     q1: draft.q1,
     q2: draft.q2,
@@ -474,8 +471,8 @@ export function ComposerApp() {
   function commitDraft(next: ComposerDraft) {
     if (JSON.stringify(next) === JSON.stringify(savedDraft)) return;
     if (
-      JSON.stringify(parcoursInput(next, cacheFruits)) !==
-      JSON.stringify(parcoursInput(savedDraft, cacheFruits))
+      JSON.stringify(parcoursInput(next)) !==
+      JSON.stringify(parcoursInput(savedDraft))
     )
       invalidateResults();
     setDraft(next);
@@ -559,7 +556,7 @@ export function ComposerApp() {
     }
     const controller = new AbortController();
     const nextDraft = extra.trim() ? adjustPrompt(draft, extra) : draft;
-    const input = parcoursInput(nextDraft, cacheFruits);
+    const input = parcoursInput(nextDraft);
     activeRequest.current = controller;
     searchFrom.current = from;
     setError(null);

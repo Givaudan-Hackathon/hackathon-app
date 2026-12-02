@@ -393,6 +393,129 @@ test('la passion seule garde une place latérale sans chevaucher le yaourt en fo
   expect(Math.abs(before.x - after.x)).toBeLessThan(4);
 });
 
+for (const source of ['direct', 'exact', 'partiel'] as const) {
+  test(`les noms précis et marqueurs V2.4 respectent la provenance ${source}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const names = [
+      'Mangue Alphonso',
+      'Mangue Alphonso + Vanille',
+      'Mangue Alphonso + Canneberge',
+    ];
+    await page.route('**/api/parcours', (route) =>
+      route.fulfill({
+        json: {
+          ...fixture,
+          version_modele: 'v2.4.0-parcours',
+          profil_demande: { Fruité: 4, Sucré: null, Acidulé: 2 },
+          profil_demande_statut: 'indicatif',
+          aromes: fixture.aromes.map((arome, i) => ({
+            ...arome,
+            nom_arome: names[i],
+            conseil_utilisation: 'Convient aux yaourts',
+            conseil_detail: null,
+            profil_sur_5_statut: i === 2 ? 'indisponible' : 'fictif',
+            profil_sur_5: i === 2 ? null : arome.profil_sur_5,
+            prix_euro_kg: null,
+            dosage_pct: null,
+            prix_dosage_statut: 'indisponible',
+          })),
+          provenance: source === 'direct' ? 'direct' : 'cache',
+          ...(source === 'direct'
+            ? {}
+            : {
+                cache: {
+                  statut: source,
+                  version,
+                  champs_ignores: source === 'exact' ? [] : ['q1'],
+                },
+              }),
+        },
+      }),
+    );
+    await preparePilot(page);
+    await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
+    const cards = page.locator('.composer-recommendation');
+    await expect(cards.getByRole('heading', { level: 2 })).toHaveText(names);
+    const first = cards.first();
+    await expect(first.locator('[data-demand-score]')).toHaveCount(
+      source === 'partiel' ? 0 : 2,
+    );
+    if (source !== 'partiel') {
+      await expect(first.locator('[data-demand-score="4"]')).toBeVisible();
+      await expect(first.locator('[data-demand-score="2"]')).toBeVisible();
+      await expect(
+        first.getByText('Trait vertical : votre demande (indicatif)'),
+      ).toBeVisible();
+    }
+    await expect(cards.nth(2).locator('[data-demand-score]')).toHaveCount(0);
+    await expect(cards.nth(2)).toContainText('Profil de goût à définir');
+    await expect(first.locator('.composer-recommendation-price')).toContainText(
+      'prix non contractuels',
+    );
+    await expect(
+      page.getByText('Convient aux yaourts', { exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole('radio', { name: names[0], exact: true }).check();
+    await expect(
+      page.getByRole('button', {
+        name: `Demander un échantillon de « ${names[0]} »`,
+      }),
+    ).toBeVisible();
+    await expectNoOverflow(page);
+  });
+}
+
+test('le premier goût sélectionné reste le principal même dans le cache', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/parcours/config', (route) =>
+    route.fulfill({
+      json: {
+        mode: 'cache',
+        choix_recommandes,
+        fruits_recommandes: ['mangue', 'fruit-de-la-passion'],
+      },
+    }),
+  );
+  let submitted: unknown;
+  await page.route('**/api/parcours', (route) => {
+    submitted = route.request().postDataJSON();
+    return route.fulfill({
+      json: {
+        ...fixture,
+        provenance: 'cache',
+        cache: { statut: 'exact', version, champs_ignores: [] },
+      },
+    });
+  });
+  await page.goto('/#produit');
+  await page
+    .getByRole('button', { name: 'Commencer la démonstration' })
+    .click();
+  await page
+    .locator('.composer-choice--product')
+    .filter({ has: page.getByText('Yaourt', { exact: true }) })
+    .click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await page.getByRole('button', { name: /^Exotique/ }).click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await page.locator('[data-fruit-id="fruit-de-la-passion"]').click();
+  await page.locator('[data-fruit-id="mangue"]').click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await page.getByRole('button', { name: /^Mûre et juteuse/ }).click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await page.getByRole('button', { name: /^Onctueux/ }).click();
+  await page.getByRole('button', { name: 'Voir le récapitulatif' }).click();
+  await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
+  await expect(page.locator('[data-screen="choisir"]')).toBeVisible();
+  expect(submitted).toEqual(
+    expect.objectContaining({ fruits: ['fruit-de-la-passion', 'mangue'] }),
+  );
+});
+
 test('les prix fictifs s’affichent en mode direct avec ou sans valeurs Data', async ({
   page,
   isMobile,

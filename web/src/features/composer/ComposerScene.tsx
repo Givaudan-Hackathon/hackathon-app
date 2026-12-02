@@ -18,7 +18,6 @@ import { createFrameSource } from './composer-frame-source.ts';
 import { useProductTurntable } from './ComposerProductTurntable.tsx';
 import { fruitLabel, productLabel } from './catalog.ts';
 import type { ComposerStep } from './composer-types.ts';
-import { isMangoPassion } from './composer-demo-order.ts';
 import './composer-scene.css';
 
 const mediaRoot = '/assets/composer';
@@ -483,7 +482,12 @@ export function ComposerScene({
     };
   }, [animated, mode, silhouette, step, still, turn]);
 
-  if (summary && isMangoPassion(keys)) {
+  if (
+    summary &&
+    keys.length === 2 &&
+    keys.includes('mangue') &&
+    keys.includes('fruit-de-la-passion')
+  ) {
     return (
       <div
         className={className}

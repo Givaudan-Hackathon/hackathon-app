@@ -17,6 +17,7 @@ const { values } = parseArgs({
     source: { type: 'string' },
     output: { type: 'string' },
     'data-url': { type: 'string' },
+    'recette-echantillon': { type: 'boolean' },
   },
 });
 
@@ -50,6 +51,12 @@ async function main() {
   const fruits = ['mangue', 'fruit-de-la-passion'];
   const sugars = [null, 'classique', 'peu', 'sans'];
   const added = [];
+  const catalogueSource = new Set(
+    original.rows.map(
+      (row) => row.reponse.reperes_marche?.provenance.catalogue_utilise,
+    ),
+  );
+  const cataloguePilote = new Set();
 
   for (const order of [fruits, [...fruits].reverse()]) {
     for (const sugar of sugars) {
@@ -88,6 +95,16 @@ async function main() {
         )
       )
         throw new Error('Réponse non compatible avec le pilote : ' + key);
+      const catalogue = reponse.reperes_marche?.provenance.catalogue_utilise;
+      cataloguePilote.add(catalogue);
+      if (
+        cataloguePilote.size !== 1 ||
+        ((!catalogueSource.has(catalogue) || catalogueSource.size !== 1) &&
+          !(values['recette-echantillon'] && catalogue === 'echantillon'))
+      )
+        throw new Error(
+          'Catalogue du pilote différent de l’export. Utiliser le catalogue complet Data pour la production ; --recette-echantillon est réservé aux essais locaux.',
+        );
       file.reponses[key] = { niveau: 'N0', demande, reponse };
       added.push(key);
       console.log('Calcul vérifié : ' + key);
@@ -134,7 +151,9 @@ async function main() {
         'Sucré comme d’habitude (sans contrainte supplémentaire)',
       ],
     },
+    ...(values['recette-echantillon'] ? { recette_uniquement: true } : {}),
     complement_pilote: {
+      catalogue_utilise: [...cataloguePilote][0],
       origine: 'API Data /parcours (recette locale, à valider avec Product)',
       digest_export_source: original.digest,
       cles: added,
@@ -157,7 +176,11 @@ async function main() {
       ' réponses, SHA-256 ' +
       checked.digest,
   );
-  console.log('À faire relire par Data et Product avant import dans Neon.');
+  console.log(
+    values['recette-echantillon']
+      ? 'Recette échantillon : import exclusivement local, jamais dans Neon.'
+      : 'À faire relire par Data et Product avant import dans Neon.',
+  );
 }
 try {
   await main();

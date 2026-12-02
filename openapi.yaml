@@ -528,6 +528,13 @@ components:
           description: Trois recommandations ordonnées par rang, ou une liste vide pour une demande absente du cache.
           items:
             $ref: '#/components/schemas/ParcoursArome'
+        profil_demande:
+          $ref: '#/components/schemas/ParcoursProfilDemande'
+        profil_demande_statut:
+          const: indicatif
+          description: Profil dérivé de règles fixes et non d'une mesure.
+        reperes_marche:
+          $ref: '#/components/schemas/ParcoursReperesMarche'
         sans_resultat:
           type: boolean
           description: Vrai si le goût principal est sans référence DEMO ou si aucun calcul ne couvre la demande en mode public.
@@ -584,6 +591,107 @@ components:
                   champs_ignores:
                     maxItems: 0
 
+    # Champs ajoutés par V2.4, facultatifs pour le cache V2.3.
+    ParcoursProfilDemande:
+      type: object
+      required: [Fruité, Sucré, Acidulé]
+      properties:
+        Fruité:
+          type: integer
+          minimum: 1
+          maximum: 5
+        Sucré:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+          description: Null si absent ou classique, donc non précisé.
+        Acidulé:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+          description: Null si la nuance n’est pas précisée.
+
+    ParcoursReperesMarche:
+      type: object
+      required:
+        [
+          type_produit,
+          categorie,
+          nb_produits_du_type,
+          nb_produits_etudies,
+          aromes_observes,
+          arome_principal,
+          provenance,
+        ]
+      properties:
+        type_produit:
+          type: [string, 'null']
+        categorie:
+          type: array
+          items:
+            type: string
+        nb_produits_du_type:
+          type: integer
+          minimum: 0
+        nb_produits_etudies:
+          type: integer
+          minimum: 0
+        aromes_observes:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [arome, nb_produits]
+            properties:
+              arome:
+                type: string
+              nb_produits:
+                type: integer
+                minimum: 0
+        arome_principal:
+          type: object
+          required: [arome, nb_produits_du_type]
+          properties:
+            arome:
+              type: string
+            nb_produits_du_type:
+              type: integer
+              minimum: 0
+        provenance:
+          type: object
+          required:
+            [
+              source,
+              licence,
+              export,
+              revision,
+              date,
+              nb_produits_catalogue,
+              catalogue_utilise,
+              nb_produits_catalogue_utilise,
+            ]
+          properties:
+            source:
+              type: string
+              minLength: 1
+            licence:
+              type: string
+              minLength: 1
+            export:
+              type: string
+            revision:
+              type: string
+            date:
+              type: string
+            nb_produits_catalogue:
+              type: integer
+              minimum: 0
+            catalogue_utilise:
+              enum: [complet, echantillon]
+            nb_produits_catalogue_utilise:
+              type: integer
+              minimum: 0
+
     ParcoursArome:
       type: object
       required:
@@ -611,6 +719,16 @@ components:
         label:
           type: string
           minLength: 1
+        nom_arome:
+          type: string
+          minLength: 1
+          description: Nom précis des références DEMO ou indication sur mesure.
+        conseil_utilisation:
+          type: string
+        conseil_detail:
+          type: [string, 'null']
+        profil_sur_5_statut:
+          enum: [fictif, indisponible]
         aromes:
           type: array
           items:
@@ -663,7 +781,7 @@ components:
           description: Pourcentage massique indicatif de l’arôme dans le produit fini.
         prix_dosage_statut:
           enum: [indisponible, fictif]
-          description: Un prix n’est présenté que si prix et dosage sont fournis avec le statut fictif.
+          description: L’API ne transmet aucun prix réel. Le front peut présenter une simulation distincte clairement fictive.
 
     Erreur:
       type: object

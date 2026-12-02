@@ -40,10 +40,11 @@ export async function preparePilot(page: Page) {
   ).toBeVisible();
 }
 
-export async function completeSample(page: Page) {
-  await page
-    .getByRole('radio', { name: 'Mangue + fruit de la passion', exact: true })
-    .check();
+export async function completeSample(
+  page: Page,
+  aromaName = 'Mangue + fruit de la passion',
+) {
+  await page.getByRole('radio', { name: aromaName, exact: true }).check();
   await page.getByRole('button', { name: /^Demander un échantillon/ }).click();
   await page.getByRole('radio', { name: 'Je prépare un lancement' }).check();
   await page.getByRole('radio', { name: '500 kg à 5 t', exact: true }).check();
@@ -57,7 +58,7 @@ export async function completeSample(page: Page) {
   });
   await expect(
     summary.getByRole('heading', {
-      name: 'Mangue + fruit de la passion',
+      name: aromaName,
       exact: true,
     }),
   ).toHaveCount(1);

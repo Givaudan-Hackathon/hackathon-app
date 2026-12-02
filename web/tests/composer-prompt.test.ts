@@ -7,7 +7,6 @@ import {
   recapPrompt,
 } from '../src/features/composer/composer-prompt.ts';
 import type { ComposerDraft } from '../src/features/composer/composer-types.ts';
-import { cacheRequestFruits } from '../src/features/composer/composer-demo-order.ts';
 
 const draft: ComposerDraft = {
   product: 'glace',
@@ -61,15 +60,4 @@ test('une reformulation complète ne reçoit jamais le texte initial en double',
 test('un texte volontairement effacé reste vide', () => {
   const erased = { ...draft, ...editPrompt(draft, '') };
   assert.equal(displayPrompt(erased), '');
-});
-
-test('le cache retrouve son couple ordonné même après une sélection dans l’ordre inverse', () => {
-  const manifest = ['mangue', 'fruit-de-la-passion'];
-  const selected = ['fruit-de-la-passion', 'mangue'];
-  assert.deepEqual(cacheRequestFruits(manifest, manifest), manifest);
-  assert.deepEqual(cacheRequestFruits(selected, manifest), manifest);
-  assert.deepEqual(cacheRequestFruits(selected), selected);
-  assert.deepEqual(cacheRequestFruits(['fruit-de-la-passion'], manifest), [
-    'fruit-de-la-passion',
-  ]);
 });

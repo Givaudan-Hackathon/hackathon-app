@@ -191,6 +191,17 @@ describe('import transactionnel', () => {
     };
   }
 
+  it('refuse d’importer une recette échantillon vers une base distante', async (t) => {
+    const cache = await readCacheExport(await fixture(t));
+    cache.manifest.recette_uniquement = true;
+    const client = fakeClient([]);
+    await assert.rejects(
+      importCache(client, version, cache),
+      /ne peut pas être importé en production/,
+    );
+    assert.equal(client.calls.length, 0);
+  });
+
   it('insère une version complète en une transaction paramétrée', async (t) => {
     const cache = await readCacheExport(await fixture(t));
     const client = fakeClient([

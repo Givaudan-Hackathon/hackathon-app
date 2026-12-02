@@ -50,6 +50,45 @@ const reponseData = {
   champ_data_additionnel: true,
 };
 
+const reponseV24 = {
+  ...reponseData,
+  version_modele: 'v2.4.0-parcours',
+  profil_demande: { Fruité: 4, Sucré: null, Acidulé: 2 },
+  profil_demande_statut: 'indicatif',
+  reperes_marche: {
+    type_produit: 'yaourt',
+    categorie: ['desserts_aromatises'],
+    nb_produits_du_type: 1047,
+    nb_produits_etudies: 23,
+    aromes_observes: [{ arome: 'mangue', nb_produits: 8 }],
+    arome_principal: { arome: 'mangue', nb_produits_du_type: 30 },
+    provenance: {
+      source: 'Open Food Facts',
+      licence: 'ODbL',
+      export: 'catalogue',
+      revision: '99d3492',
+      date: '2026-11-10',
+      nb_produits_catalogue: 8943,
+      catalogue_utilise: 'complet',
+      nb_produits_catalogue_utilise: 8943,
+    },
+  },
+  aromes: reponseData.aromes.map((arome, i) => ({
+    ...arome,
+    nom_arome: [
+      'Mangue Alphonso + Fruit de la passion',
+      'Mangue Alphonso',
+      'Mangue Alphonso + Vanille',
+    ][i],
+    conseil_utilisation: 'Dosage à définir avec un aromaticien Givaudan.',
+    conseil_detail: null,
+    profil_sur_5_statut: 'fictif',
+    prix_euro_kg: null,
+    dosage_pct: null,
+    prix_dosage_statut: 'indisponible',
+  })),
+};
+
 describe('POST /api/parcours', () => {
   let app: INestApplication;
   const query = vi.fn();
@@ -179,6 +218,54 @@ describe('POST /api/parcours', () => {
       .post('/api/parcours')
       .send(choix)
       .expect(200, { ...data, provenance: 'direct' });
+  });
+
+  it('valide et conserve les champs V2.4 en mode direct', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(Response.json(reponseV24)),
+    );
+    await request(app.getHttpServer())
+      .post('/api/parcours')
+      .send(choix)
+      .expect(200, {
+        ...reponseV24,
+        provenance: 'direct',
+      });
+  });
+
+  it('valide et conserve les champs V2.4 issus du cache exact', async () => {
+    const fetchMock = publicMode([
+      {
+        ...row('yaourt|mangue|fruit-de-la-passion|-', choix, reponseV24),
+        manifest: { version_modele: reponseV24.version_modele },
+      },
+    ]);
+    await request(app.getHttpServer())
+      .post('/api/parcours')
+      .send(choix)
+      .expect(200, {
+        ...reponseV24,
+        provenance: 'cache',
+        cache: { statut: 'exact', version, champs_ignores: [] },
+      });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuse un score de demande V2.4 hors de l’échelle', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        Response.json({
+          ...reponseV24,
+          profil_demande: { Fruité: 6, Sucré: null, Acidulé: 2 },
+        }),
+      ),
+    );
+    await request(app.getHttpServer())
+      .post('/api/parcours')
+      .send(choix)
+      .expect(502);
   });
 
   it('relaie les choix structurés mais écarte les champs supplémentaires', async () => {
