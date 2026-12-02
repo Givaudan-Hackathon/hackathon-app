@@ -389,8 +389,8 @@ l'avance** dans `data-brique/data/cache_parcours/`.
     Tech l'ajoute avec `scripts/preparer-cache-pilote.mjs` ;
   - **N1** : produit + 1 fruit ;
   - **N2** : produit + 1 fruit + sucre. Pour `classique`, la réponse est celle de N1 (aucune
-    contrainte), signalée par `copie_de`, **sauf `profil_demande.Sucré` qui vaut 4** (comme
-    l'API ; option A de la revue de la PR #45, depuis le 02/12).
+    contrainte), signalée par `copie_de` et **identique** à N1, y compris `profil_demande.Sucré`
+    `null` (« non précisé », comme l'API ; option C de la revue de la PR #45, depuis le 02/12).
 
   N3 (2 fruits) et N4 (2 fruits + sucre) ne sont pas calculés : la règle de repli les ramène à N2
   ou N1.
@@ -450,11 +450,11 @@ Les champs existants (`label`, `description`, `usage`, `profil_sur_5`…) ne cha
 
 **Nouveaux champs de la réponse**
 
-| Champ                   | Type   | Règle                                                                                                                                                                                                                               |
-| ----------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `profil_demande`        | objet  | `{ "Fruité", "Sucré", "Acidulé" }` sur 5, pour le marqueur de comparaison. Fruité = 4 ; Sucré selon `sugar` (classique 4, peu 2, sans 1, absent `null`) ; Acidulé selon `q1` (mure 2, acidulee 4, exotique 4, nsp ou absent `null`) |
-| `profil_demande_statut` | string | Toujours `"indicatif"` : règle fixe, pas une mesure                                                                                                                                                                                 |
-| `reperes_marche`        | objet  | Repères tirés du catalogue Open Food Facts, voir ci-dessous                                                                                                                                                                         |
+| Champ                   | Type   | Règle                                                                                                                                                                                                                                                                                            |
+| ----------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `profil_demande`        | objet  | `{ "Fruité", "Sucré", "Acidulé" }` sur 5, pour le marqueur de comparaison. Fruité = 4 ; Sucré selon `sugar` : peu 2, sans 1 ; `null` = **non précisé** (`sugar` absent ou `classique`, qui n'est pas une contrainte) ; Acidulé selon `q1` (mure 2, acidulee 4, exotique 4, nsp ou absent `null`) |
+| `profil_demande_statut` | string | Toujours `"indicatif"` : règle fixe, pas une mesure                                                                                                                                                                                                                                              |
+| `reperes_marche`        | objet  | Repères tirés du catalogue Open Food Facts, voir ci-dessous                                                                                                                                                                                                                                      |
 
 `reperes_marche` :
 
@@ -629,12 +629,10 @@ renvoie (02/12). Cette réponse n'est pas dans notre export : la Tech la calcule
   `--verifier` sans erreur (il contrôle aussi « 3 `nom_arome` différents » et
   `profil_demande.Sucré` cohérent avec `sugar`). Par rapport au cache précédent : les 1 946
   réponses gagnent les 2 champs de `provenance` ; 64 réponses changent de pistes (cartes en
-  double remplacées) ; les 486 copies « classique » passent à `Sucré` = 4. Rien d'autre ne change.
-- **Import de la Tech (`--check`) :** il **refuse** aujourd'hui ce cache (« copie différente de la
-  réponse N1 »), parce que la copie « classique » diffère de N1 par `profil_demande.Sucré`.
-  C'est attendu (option A) : l'importeur doit accepter une copie identique **sauf**
-  `profil_demande.Sucré`. Vérifié : avec `Sucré` remis à `null` sur ces 486 copies, l'export
-  est validé, donc c'est le seul point bloquant.
+  double remplacées). Les 486 copies « classique » sont identiques à N1 (`Sucré` `null`). Rien
+  d'autre ne change.
+- **Import de la Tech (`--check`) :** « Export validé : 1946 réponses », avec l'importeur actuel,
+  inchangé (option C : `Sucré` `null` pour `classique` dans l'API comme dans le cache).
 
 **Choix proposés, en attente de confirmation** (seuls prix et dosage « indisponible » sont validés)
 
@@ -642,8 +640,8 @@ renvoie (02/12). Cette réponse n'est pas dans notre export : la Tech la calcule
    pas de clé étendue (décidé avec la Tech le 02/12).
 2. **`nom_arome` :** noms de toutes les références, plus « (sur mesure) » pour un arôme sans
    référence (voir le tableau).
-3. **Profil de la demande :** échelle sur 5 (classique 4, peu 2, sans 1), à la place de
-   l'échelle sur 3 de Q6.
+3. **Profil de la demande :** échelle sur 5 (peu 2, sans 1), à la place de l'échelle sur 3 de
+   Q6 ; `classique` donne `Sucré` `null` (« non précisé », option C de la revue de la PR #45).
 4. **Version :** `version_modele` passe de `v2.3.0-parcours` à `v2.4.0-parcours`.
 
 > **V2.2.2 (revue de la PR #18) : uniquement des ajouts de champs**, aucun renommage ni aucune

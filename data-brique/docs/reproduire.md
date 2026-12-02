@@ -239,8 +239,7 @@ Avant de livrer un cache, vérifier qu'il passe l'import de la Tech en mode vali
 
 ```bash
 node scripts/importer-cache-parcours.mjs --version <version> --check
-# -> au 2026-12-02 : refusé (« copie différente de la réponse N1 ») tant que l'importeur n'accepte
-#    pas les copies « classique » avec profil_demande.Sucré = 4 (revue de la PR #45, option A)
+# -> Export validé : 1946 réponses, modèle v2.4.0-parcours, SHA-256 …
 ```
 
 Le script a besoin du JSON du parcours Product, **non versionné** : copier

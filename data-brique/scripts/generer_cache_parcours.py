@@ -145,14 +145,6 @@ class Calcul:
         return reponse.model_dump(mode="json", by_alias=True)
 
 
-def copie_classique(reponse_n1: dict) -> dict:
-    """Réponse N1 recopiée pour sugar « classique » : identique, sauf profil_demande.Sucré = 4."""
-    from src.parcours import SUCRE_SUR_5
-    copie = json.loads(json.dumps(reponse_n1))
-    copie["profil_demande"]["Sucré"] = SUCRE_SUR_5["classique"]
-    return copie
-
-
 def generer(niveaux: list[str], valeurs: dict, cache: Cache, calcul: Calcul) -> list[float]:
     durees = []
     for niveau in niveaux:
@@ -165,10 +157,10 @@ def generer(niveaux: list[str], valeurs: dict, cache: Cache, calcul: Calcul) -> 
             k, produit = cle(demande), demande["product"]
             n1 = f"{produit}|{demande['fruits'][0]}|-|-"
             if niveau == "N2" and demande.get("sugar") == "classique" and n1 in cache.reponses(produit):
-                # « sucré comme d'habitude » n'ajoute aucune contrainte : même calcul que N1 ; seul
-                # profil_demande.Sucré diffère (4 au lieu de null), comme l'API (option A, revue #45)
+                # « sucré comme d'habitude » n'ajoute aucune contrainte : même réponse que N1, y compris
+                # profil_demande.Sucré = null (« non précisé », option C de la revue de la PR #45)
                 entree = {"niveau": niveau, "demande": demande, "copie_de": n1,
-                          "reponse": copie_classique(cache.reponses(produit)[n1]["reponse"])}
+                          "reponse": cache.reponses(produit)[n1]["reponse"]}
             else:
                 debut = time.time()
                 entree = {"niveau": niveau, "demande": demande, "reponse": calcul.repondre(demande)}
@@ -215,8 +207,8 @@ def ecrire_index(valeurs: dict, cache: Cache, calcul_version: str, duree_moyenne
         "source_parcours": f"parcours Product version {valeurs['version']}",
         "format_cle": "produit|fruit1|fruit2|sucre (ids du parcours Q1, Q3, Q6 ; « - » si absent)",
         "format_entree": "{niveau, demande, reponse} ; reponse a exactement le format de POST /parcours ; "
-                         "copie_de : clé N1 recopiée (sucre « classique » = aucune contrainte), identique "
-                         "sauf profil_demande.Sucré = 4",
+                         "copie_de : clé N1 recopiée à l'identique (sucre « classique » = aucune contrainte, "
+                         "profil_demande.Sucré null)",
         "niveaux_couverts": couverts,
         "niveaux": {"N0": "exemple_reponses_demo et exemples Q7 (réponses exactes) ; pilote ajouté par "
                           "scripts/preparer-cache-pilote.mjs",

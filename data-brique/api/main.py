@@ -469,7 +469,8 @@ class ProfilDemande(BaseModel):
     model_config = {"populate_by_name": True}
 
     fruite: int = Field(alias="Fruité", ge=1, le=5)
-    sucre: int | None = Field(alias="Sucré", ge=1, le=5, description="null si sugar est absent.")
+    sucre: int | None = Field(alias="Sucré", ge=1, le=5,
+                              description="peu 2, sans 1 ; null = non précisé (sugar absent ou « classique »).")
     acidule: int | None = Field(alias="Acidulé", ge=1, le=5, description="null si q1 est absent ou nsp.")
 
 

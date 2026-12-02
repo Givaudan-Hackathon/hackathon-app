@@ -67,8 +67,10 @@ USAGES_COURTS = {"laitier": "aux yaourts et desserts lactés", "sucré": "aux de
 APPLICATIONS = {"laitier": "produits laitiers", "sucré": "produits sucrés", "boissons": "boissons",
                 "salé": "produits salés"}
 DOSAGE = "dosage à définir avec un aromaticien Givaudan."
-# profil_demande (issue #44) : règle fixe, indicative ; Fruité vaut toujours 4
-SUCRE_SUR_5 = {"classique": 4, "peu": 2, "sans": 1}
+# profil_demande (issue #44) : règle fixe, indicative ; Fruité vaut toujours 4. Sucré : « classique »
+# (sucré comme d'habitude) n'est pas une contrainte -> null (« non précisé »), comme sans sugar
+# (option C de la revue de la PR #45 : la copie « classique » du cache reste identique à N1)
+SUCRE_SUR_5 = {"peu": 2, "sans": 1}
 ACIDULE_SUR_5 = {"mure": 2, "acidulee": 4, "exotique": 4}
 NB_AROMES_OBSERVES = 5
 # pistes candidates examinées au plus pour trouver 3 cartes aux nom_arome différents

@@ -258,7 +258,7 @@ def test_provenance_dit_le_catalogue_reellement_utilise(client):
 
 
 @pytest.mark.parametrize("sugar, q1, attendu", [
-    ("classique", "acidulee", {"Fruité": 4, "Sucré": 4, "Acidulé": 4}),
+    ("classique", "acidulee", {"Fruité": 4, "Sucré": None, "Acidulé": 4}),  # option C : non précisé
     ("peu", "exotique", {"Fruité": 4, "Sucré": 2, "Acidulé": 4}),
     ("sans", "nsp", {"Fruité": 4, "Sucré": 1, "Acidulé": None}),
     (None, None, {"Fruité": 4, "Sucré": None, "Acidulé": None}),
@@ -324,10 +324,12 @@ CLES_COHERENCE = ["yaourt|mangue|coco|peu", "glace|mangue|fruit-de-la-passion|sa
 @pytest.mark.parametrize("cle", CLES_COHERENCE)
 def test_cache_egal_api(client, cle):
     """Revue PR #45, point 1 : la production (cache) et l'API locale donnent la même réponse, y compris
-    pour les copies « classique » (profil_demande.Sucré = 4)."""
+    pour les copies « classique », identiques à N1 (option C : profil_demande.Sucré null)."""
     if principal.moteur_v22.catalogue != "complet":
         pytest.skip("le cache est calculé avec le catalogue complet : comparaison impossible en mode échantillon")
     entree = json.loads((CACHE_PARCOURS / f"{cle.split('|')[0]}.json").read_text(encoding="utf-8"))["reponses"][cle]
     assert _parcours(client, entree["demande"]) == entree["reponse"]
     if entree["demande"].get("sugar") == "classique":
-        assert entree["copie_de"] and entree["reponse"]["profil_demande"]["Sucré"] == 4
+        n1 = json.loads((CACHE_PARCOURS / f"{cle.split('|')[0]}.json").read_text(encoding="utf-8"))[
+            "reponses"][entree["copie_de"]]["reponse"]
+        assert entree["reponse"] == n1 and entree["reponse"]["profil_demande"]["Sucré"] is None

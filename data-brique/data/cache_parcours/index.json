@@ -1,10 +1,10 @@
 {
   "version_modele": "v2.4.0-parcours",
   "version_contrat": "v2.4.0-parcours (issue #44 : champs enrichis ; clés à 4 parties inchangées)",
-  "date": "2026-12-02T18:49:30+00:00",
+  "date": "2026-12-02T20:51:55+00:00",
   "source_parcours": "parcours Product version 2026-12-01",
   "format_cle": "produit|fruit1|fruit2|sucre (ids du parcours Q1, Q3, Q6 ; « - » si absent)",
-  "format_entree": "{niveau, demande, reponse} ; reponse a exactement le format de POST /parcours ; copie_de : clé N1 recopiée (sucre « classique » = aucune contrainte), identique sauf profil_demande.Sucré = 4",
+  "format_entree": "{niveau, demande, reponse} ; reponse a exactement le format de POST /parcours ; copie_de : clé N1 recopiée à l'identique (sucre « classique » = aucune contrainte, profil_demande.Sucré null)",
   "niveaux_couverts": [
     "N0",
     "N1",
@@ -19,20 +19,20 @@
   },
   "nombre_cles": 1946,
   "cles_par_niveau": {
-    "N0": 2,
     "N1": 486,
-    "N2": 1458
+    "N2": 1458,
+    "N0": 2
   },
   "cles_par_produit": {
-    "yaourt": 217,
-    "glace": 217,
-    "yaourt-boire": 216,
     "creme": 216,
+    "eau": 216,
+    "glace": 217,
+    "sirop": 216,
     "soda": 216,
     "the": 216,
-    "eau": 216,
-    "sirop": 216,
-    "vegetale": 216
+    "vegetale": 216,
+    "yaourt-boire": 216,
+    "yaourt": 217
   },
   "fichiers": [
     "creme.json",
@@ -45,7 +45,7 @@
     "yaourt.json",
     "yaourt-boire.json"
   ],
-  "taille_octets": 8597957,
+  "taille_octets": 8599415,
   "valeurs": {
     "produits": [
       "yaourt",
@@ -157,7 +157,7 @@
     "N4": {
       "cles": 77274,
       "duree_estimee_h": 27.3,
-      "taille_estimee_mo": 341.4
+      "taille_estimee_mo": 341.5
     }
   },
   "avertissement": "Références DEMO et profil_sur_5 fictifs ; profil_demande indicatif ; étude de marché sur Open Food Facts (ODbL), attribution à afficher. Aucune marque ; prix_euro_kg et dosage_pct toujours null (statut « indisponible »)."
