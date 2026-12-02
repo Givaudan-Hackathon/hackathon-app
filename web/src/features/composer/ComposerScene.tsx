@@ -11,12 +11,15 @@ import {
 import {
   ComposerYogurtSequence,
   filledYogurt,
+  preloadYogurtSequence,
   yogurtFrameFor,
 } from './ComposerYogurtSequence.tsx';
 import {
   ComposerIngredientClips,
   hasIngredientClip,
+  preloadIngredientVideos,
 } from './ComposerIngredientClips.tsx';
+import { createFrameSource } from './composer-frame-source.ts';
 import { useProductTurntable } from './ComposerProductTurntable.tsx';
 import { fruitLabel, productLabel } from './catalog.ts';
 import type { ComposerStep } from './composer-types.ts';
@@ -28,17 +31,24 @@ const homeEnd = mediaRoot + '/home/fin-hd.webp';
 
 const homeFrames = [
   { sourceFrame: 0, url: homeStart },
-  ...[
-    ...Array.from({ length: 49 }, (_, i) => 2 * i + 3),
-    // Le second plan a été recadré à partir de f100. Toutes ses images
-    // conservent la cadence d'origine pendant la chute et le dézoom.
-    ...Array.from({ length: 20 }, (_, i) => 100 + i),
-  ].map((number) => ({
+  // Les 120 images d'origine (12 i/s) ; les images de raccord déjà
+  // recalées à partir de f100 restent inchangées.
+  ...Array.from({ length: 118 }, (_, i) => i + 2).map((number) => ({
     sourceFrame: (number - 1) * 2,
     url: mediaRoot + '/home/f' + String(number).padStart(3, '0') + '.webp',
   })),
   { sourceFrame: 239, url: homeEnd },
 ];
+const homeSource = createFrameSource((index) => homeFrames[index].url);
+const homeWarmOrder = [
+  ...new Set([
+    0,
+    homeFrames.length - 1,
+    ...homeFrames.flatMap((_, index) => (index % 8 === 0 ? [index] : [])),
+    ...homeFrames.map((_, index) => index),
+  ]),
+];
+
 const homeTimeline = [
   [0, 0],
   [0.12, 6],
@@ -131,8 +141,10 @@ function FrameSurface({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const knownImages = useRef(
-    new Map<number, Promise<HTMLImageElement | undefined>>(),
+    new Map<number, { image?: HTMLImageElement; ready: Promise<void> }>(),
   );
+
+  useEffect(() => homeSource.preload(homeWarmOrder), []);
 
   useEffect(() => {
     const node = canvas.current;
@@ -143,34 +155,52 @@ function FrameSurface({
     const cache = knownImages.current;
 
     function load(index: number) {
-      const url = frames[index]?.url;
-      if (!url) return;
+      if (!frames[index]) return;
       const cached = cache.get(index);
-      if (cached) return cached;
-      const img = new Image();
-      img.src = url;
-      const request = img.decode().then(
-        () => img,
-        () => undefined,
-      );
-      cache.set(index, request);
-      return request;
+      if (cached) return cached.ready;
+      const entry: {
+        image?: HTMLImageElement;
+        ready: Promise<void>;
+      } = { ready: Promise.resolve() };
+      entry.ready = homeSource.decode(index).then((image) => {
+        entry.image = image;
+      });
+      cache.set(index, entry);
+      return entry.ready;
+    }
+
+    function paint() {
+      if (!current || !node || !context) return;
+      let best: { index: number; image: HTMLImageElement } | undefined;
+      for (const [index, entry] of cache) {
+        if (
+          entry.image &&
+          (!best || Math.abs(index - frame) < Math.abs(best.index - frame))
+        ) {
+          best = { index, image: entry.image };
+        }
+      }
+      if (!best) return;
+      const shown = node.dataset.drawn;
+      if (
+        shown !== undefined &&
+        Math.abs(Number(shown) - frame) <= Math.abs(best.index - frame)
+      )
+        return;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(best.image, 0, 0, width, height);
+      node.dataset.drawn = String(best.index);
     }
 
     for (const cachedIndex of cache.keys()) {
-      if (Math.abs(cachedIndex - frame) > 5) cache.delete(cachedIndex);
+      if (Math.abs(cachedIndex - frame) > 8) cache.delete(cachedIndex);
     }
 
-    // Le mouvement vient des images successives de la prise originale.
-    // Afficher une seule image évite de dédoubler le pot et la goutte.
-    void load(frame)?.then((image) => {
-      if (!current || !image) return;
-      context.imageSmoothingQuality = 'high';
-      context.drawImage(image, 0, 0, width, height);
-      node.dataset.drawn = String(frame);
-    });
-
-    for (const offset of [1, -1, 2, -2]) load(frame + offset);
+    // Toujours dessiner la meilleure image déjà décodée du voisinage,
+    // sans attendre uniquement l'index exact pendant un défilement rapide.
+    for (const offset of [0, 1, -1, 2, -2, 3, -3, 4, -4])
+      void load(frame + offset)?.then(paint);
+    paint();
     return () => {
       current = false;
     };
@@ -375,7 +405,18 @@ export function ComposerScene({
   ].join(' · ');
   const className = 'composer-scene composer-scene--' + mode;
   const still = useReducedMotion();
+  const warmSequence =
+    !still && mode === 'compose' && (step === 'produit' || animated);
+  useEffect(
+    () => (warmSequence ? preloadYogurtSequence() : undefined),
+    [warmSequence],
+  );
   const fullSceneAnanas = hasYogurt && q2 !== 'ferme';
+  const warmClips =
+    !still && Boolean(silhouette) && (step === 'envie' || step === 'gout');
+  useEffect(() => {
+    if (warmClips) preloadIngredientVideos(fullSceneAnanas);
+  }, [warmClips, fullSceneAnanas]);
   const composedYogurt = fullSceneAnanas && keys.includes('ananas');
   const sides = animated
     ? []

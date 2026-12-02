@@ -24,6 +24,7 @@ export type ComposerDraft = {
   q2: 'onctueux' | 'ferme' | null;
   sugar: 'classique' | 'peu' | 'sans' | null;
   desc: string;
+  promptEdit?: { base: string; text: string };
 };
 
 export type ComposerProject = {

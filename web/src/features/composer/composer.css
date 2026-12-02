@@ -148,7 +148,8 @@
 }
 .composer-progress li {
   min-width: 56px;
-  color: var(--composer-muted);
+  color: var(--composer-ink);
+  font-weight: 600;
 }
 .composer-progress-button {
   display: grid;
@@ -173,6 +174,8 @@
 }
 .composer-progress-button:disabled {
   cursor: default;
+  opacity: 1;
+  color: inherit;
 }
 .composer-progress li[data-current='true'] {
   color: var(--composer-ink);
@@ -202,15 +205,15 @@
   border-color: var(--composer-ink);
 }
 .composer-progress-detail {
-  font-weight: 500;
-  color: var(--composer-muted);
+  font-weight: 600;
+  color: var(--composer-ink);
 }
 .composer-progress li i {
   display: block;
   position: relative;
   height: 7px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--composer-ink) 16%, transparent);
+  background: color-mix(in srgb, var(--composer-ink) 34%, transparent);
   overflow: hidden;
 }
 .composer-progress li i::after {

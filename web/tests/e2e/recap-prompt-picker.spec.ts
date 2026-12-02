@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  appendPrompt,
   beginYogurt,
   expectNoOverflow,
   preparePilot,
@@ -11,34 +12,30 @@ test('le récapitulatif rédige la demande à partir des choix et la met à jour
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await preparePilot(page);
 
-  const prompt = page.getByRole('region', { name: 'Votre demande' });
-  await expect(prompt).toContainText(/je prépare un yaourt/i);
-  await expect(prompt).toContainText(/mangue et fruit de la passion/i);
-  await expect(prompt).toContainText('Exotique');
-  await expect(prompt).toContainText('mûre et juteuse');
-  await expect(prompt).toContainText('onctueuse');
-
-  const constraints = page.getByRole('textbox', {
-    name: /^Contraintes supplémentaires/,
-  });
-  await expect(constraints).toHaveValue('');
-  await constraints.fill('Sans colorant');
-  await expect(prompt).toContainText('Sans colorant');
+  const prompt = page.getByRole('textbox', { name: 'Votre demande' });
+  await expect(page.locator('[data-screen="recap"] textarea')).toHaveCount(1);
+  await expect(prompt).toHaveValue(/je prépare un yaourt/i);
+  await expect(prompt).toHaveValue(/mangue et fruit de la passion/i);
+  await expect(prompt).toHaveValue(/Exotique/);
+  await expect(prompt).toHaveValue(/mûre et juteuse/);
+  await expect(prompt).toHaveValue(/onctueuse/);
+  await appendPrompt(page, 'Sans colorant');
+  await expect(prompt).toHaveValue(/Sans colorant$/);
 
   await page.getByRole('button', { name: /Modifier le goût/ }).click();
   await page.locator('[data-fruit-id="fruit-de-la-passion"]').click();
   await page
     .getByRole('button', { name: 'Enregistrer la modification' })
     .click();
-  await expect(prompt).not.toContainText('fruit de la passion');
+  await expect(prompt).not.toHaveValue(/fruit de la passion/i);
 
   await page.getByRole('button', { name: /Modifier le sucre/ }).click();
   await page.getByRole('button', { name: 'Sans sucre ajouté' }).click();
   await page
     .getByRole('button', { name: 'Enregistrer la modification' })
     .click();
-  await expect(prompt).toContainText('sans sucre ajouté');
-  await expect(constraints).toHaveValue('Sans colorant');
+  await expect(prompt).toHaveValue(/sans sucre ajouté/);
+  await expect(prompt).toHaveValue(/Sans colorant$/);
 });
 
 test('les images des contenants sont entièrement cadrées', async ({ page }) => {
@@ -85,4 +82,18 @@ test('la saisie des ingrédients reste délimitée sans recevoir le focus', asyn
   await expect(input).toHaveCSS('border-top-style', 'solid');
   await expect(input).not.toHaveCSS('border-top-width', '0px');
   await expect(input).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
+test('un conseil de saisie du prompt apparaît après deux secondes puis disparaît', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await preparePilot(page);
+  const tip = page.locator('.composer-recap-tip');
+  await expect(tip).toHaveCount(0);
+  await expect(tip).toContainText('sans colorant', { timeout: 3500 });
+  await expect(tip).toHaveCount(0, { timeout: 7000 });
+  await expect(
+    page.getByRole('textbox', { name: 'Votre demande' }),
+  ).not.toBeFocused();
 });

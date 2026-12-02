@@ -8,12 +8,39 @@ import {
 import { createPortal } from 'react-dom';
 import './composer-ingredient-clips.css';
 
-const clipNames = new Set(['ananas', 'banane']);
+const clipNames = new Set(['ananas']);
 const mediaDirectory = '/assets/composer/ingredients/';
 const clipDuration = 1240;
 const mediaTimeout = 5000;
 const ananasSceneDuration = 3459;
 const ananasScenePath = mediaDirectory + 'ananas-yaourt';
+
+// Deux variantes de la vidéo ananas sont disponibles. Les octets restent prêts pendant
+// le parcours et l'URL ne change jamais pendant une lecture.
+const warmedVideos = new Map<string, string | null>();
+
+function warmVideo(path: string) {
+  if (warmedVideos.has(path)) return;
+  warmedVideos.set(path, null);
+  void fetch(path)
+    .then((response) => (response.ok ? response.blob() : undefined))
+    .then((blob) => {
+      if (blob) warmedVideos.set(path, URL.createObjectURL(blob));
+      else warmedVideos.delete(path);
+    })
+    .catch(() => warmedVideos.delete(path));
+}
+
+export function preloadIngredientVideos(fullSceneAnanas: boolean) {
+  warmVideo(
+    (fullSceneAnanas ? ananasScenePath : mediaDirectory + 'ananas') + '.webm',
+  );
+}
+
+function usePreparedVideo(path: string) {
+  const [source] = useState(() => warmedVideos.get(path) ?? path);
+  return source;
+}
 
 export function hasIngredientClip(fruit: string) {
   return clipNames.has(fruit);
@@ -44,6 +71,7 @@ function IngredientClip({
   const fallbackEnd = useRef<number | undefined>(undefined);
   const [fallback, setFallback] = useState(false);
   const path = mediaDirectory + fruit;
+  const videoSource = usePreparedVideo(path + '.webm');
 
   useLayoutEffect(() => {
     const element = layer.current;
@@ -99,7 +127,7 @@ function IngredientClip({
         />
       ) : (
         <video
-          src={path + '.webm'}
+          src={videoSource}
           width={384}
           height={384}
           muted
@@ -137,6 +165,7 @@ function AnanasScene({
   const [fallback, setFallback] = useState(false);
   const [mediaReady, setMediaReady] = useState(false);
   const [posterReady, setPosterReady] = useState(false);
+  const videoSource = usePreparedVideo(ananasScenePath + '.webm');
 
   useLayoutEffect(() => {
     setAnchor(
@@ -226,7 +255,7 @@ function AnanasScene({
                 />
               ) : (
                 <video
-                  src={ananasScenePath + '.webm'}
+                  src={videoSource}
                   width={500}
                   height={551}
                   muted

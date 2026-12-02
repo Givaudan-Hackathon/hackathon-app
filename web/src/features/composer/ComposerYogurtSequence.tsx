@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createFrameSource } from './composer-frame-source.ts';
 import type { ComposerStep } from './composer-types.ts';
 
 const frameDirectory = '/assets/composer/yogurt/';
@@ -8,10 +9,10 @@ const entryDelay = 520;
 const shortestTransition = 0.35;
 const width = 500;
 const height = 551;
-const lookAhead = 12;
+const lookAhead = 18;
 const rewindBuffer = 32;
 const nextGestureFrames = 5;
-const maxPendingFrames = 12;
+const maxPendingFrames = 18;
 
 // Repères, à partir de zéro, de la prise détourée du prototype.
 const marks = {
@@ -29,6 +30,18 @@ const frameUrl = (frame: number) =>
   frameDirectory + 'p' + String(frame + 1).padStart(3, '0') + '.webp';
 
 export const filledYogurt = frameUrl(marks.yogurt);
+
+const frameSource = createFrameSource(frameUrl);
+const warmOrder = [
+  ...new Set([
+    ...Object.values(marks),
+    ...Array.from({ length: frameCount }, (_, index) => index),
+  ]),
+];
+
+export function preloadYogurtSequence() {
+  return frameSource.preload(warmOrder);
+}
 
 const compositionSteps: readonly ComposerStep[] = [
   'produit',
@@ -59,7 +72,7 @@ export function yogurtFrameFor(
 }
 
 type Frame = {
-  image: HTMLImageElement;
+  image?: HTMLImageElement;
   status: 'loading' | 'ready' | 'failed';
 };
 
@@ -104,27 +117,22 @@ export function ComposerYogurtSequence({
     holdUntil.current ??=
       firstFrame === marks.empty ? performance.now() + entryDelay : 0;
 
-    function load(index: number, priority: 'high' | 'auto' = 'auto') {
+    function load(index: number) {
       const cached = frames.get(index);
-      if (cached) {
-        if (priority === 'high') cached.image.fetchPriority = 'high';
-        return cached;
-      }
-      const image = new Image();
-      image.fetchPriority = priority;
-      image.src = frameUrl(index);
-      const frame: Frame = { image, status: 'loading' };
-      void image.decode().then(
-        () => (frame.status = 'ready'),
-        () => (frame.status = 'failed'),
-      );
+      if (cached) return cached;
+      const frame: Frame = { status: 'loading' };
       frames.set(index, frame);
+      void frameSource.decode(index).then((image) => {
+        frame.image = image;
+        frame.status = image ? 'ready' : 'failed';
+      });
       return frame;
     }
 
     const start = Math.round(position.current);
-    const targetFrame = load(target, 'high');
-    load(start, 'high');
+    let processed = displayed ?? start - direction;
+    const targetFrame = load(target);
+    load(start);
     // Charge les premières images après le repère pendant le geste actuel.
     // Les requêtes d'une transition longue ne retardent ainsi pas le début
     // de la suivante derrière toute sa file d'images intermédiaires.
@@ -133,24 +141,33 @@ export function ComposerYogurtSequence({
       if (next >= 0 && next < frameCount) load(next);
     }
 
-    function paintReady(index: number) {
-      if (!node || !context) return;
-      const previous = displayed ?? start - direction;
-      // Sur un débit limité, une image peut se décoder après son échéance.
-      // Affiche la plus récente déjà prête, sans remonter le geste.
+    // Ne jamais sauter une image encore en cours de chargement. Quand le
+    // débit est insuffisant, l'horloge attend le tampon plutôt que de
+    // téléporter le contenu du pot sur la dernière image disponible.
+    function paintThrough(index: number) {
+      if (!node || !context) return false;
+      let ready: { index: number; image: HTMLImageElement } | undefined;
+      let complete = true;
       for (
-        let candidate = index;
-        (candidate - previous) * direction > 0;
-        candidate -= direction
+        let candidate = processed + direction;
+        (index - candidate) * direction >= 0;
+        candidate += direction
       ) {
         const frame = frames.get(candidate);
-        if (frame?.status !== 'ready') continue;
-        context.clearRect(0, 0, width, height);
-        context.drawImage(frame.image, 0, 0, width, height);
-        node.dataset.drawn = String(candidate);
-        displayed = candidate;
-        break;
+        if (!frame || frame.status === 'loading') {
+          complete = false;
+          break;
+        }
+        processed = candidate;
+        if (frame.image) ready = { index: candidate, image: frame.image };
       }
+      if (ready) {
+        context.clearRect(0, 0, width, height);
+        context.drawImage(ready.image, 0, 0, width, height);
+        node.dataset.drawn = String(ready.index);
+        displayed = ready.index;
+      }
+      return complete;
     }
 
     function prepare(index: number) {
@@ -185,21 +202,27 @@ export function ComposerYogurtSequence({
     }
 
     function play(time: number) {
+      let next = position.current;
       if (time >= (holdUntil.current ?? 0)) {
         const elapsed = previousTime ? Math.min(64, time - previousTime) : 16.7;
         previousTime = time;
         const advance = (speed * elapsed) / 1000;
         const remaining = Math.abs(target - position.current);
-        position.current =
+        next =
           remaining <= advance
             ? target
             : position.current + direction * advance;
       }
-
-      const index = Math.round(position.current);
-      paintReady(index);
-      prepare(index);
-      if (position.current !== target || targetFrame.status === 'loading') {
+      const index = Math.round(next);
+      prepare(Math.round(position.current));
+      const painted = paintThrough(index);
+      position.current = painted ? next : (displayed ?? start);
+      // Si une image manque définitivement, préserver la dernière image
+      // valide ; une erreur réseau ne doit pas laisser une boucle active.
+      if (
+        position.current !== target ||
+        (!painted && targetFrame.status === 'loading')
+      ) {
         animation = requestAnimationFrame(play);
       }
     }

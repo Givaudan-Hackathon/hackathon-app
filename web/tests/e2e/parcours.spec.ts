@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { ParcoursResponse } from '../../../api/src/contracts/parcours.ts';
 import {
+  appendPrompt,
   beginYogurt,
   completeSample,
   expectNoOverflow,
@@ -132,6 +133,7 @@ test('parcours animé, résultats structurés et fiche Coordonnées fusionnée',
       fruits: ['mangue', 'fruit-de-la-passion'],
       q1: 'mure',
       q2: 'onctueux',
+      desc: null,
     }),
   ]);
   expect(Object.keys(submitted[0] as object).sort()).toEqual(
@@ -181,15 +183,19 @@ test('la scène d’un même parcours passe de l’animé au statique selon les 
   await expect(scene).toBeVisible();
   await expect(scene.locator('[data-fruit="mangue"]')).toBeVisible();
   await expect(scene.locator('[data-fruit="ananas"]')).toHaveCount(0);
-  await expect(scene.locator('[data-fruit="banane"]')).toHaveCount(0);
+  await expect(scene.locator('[data-fruit="banane"]')).toBeVisible();
   await page.locator('[data-fruit-id="mangue"]').click();
   await expect(scene.locator('[data-fruit="mangue"]')).toHaveCount(0);
   await expectNoOverflow(page);
 });
 
-test('les vidéos d’ananas et de banane jouent successivement lors du même ajout', async ({
+test('l’ananas conserve sa vidéo et la banane s’affiche à côté du contenant', async ({
   page,
 }) => {
+  const videos: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('.webm')) videos.push(request.url());
+  });
   await page.addInitScript(() => {
     document.addEventListener(
       'timeupdate',
@@ -221,12 +227,14 @@ test('les vidéos d’ananas et de banane jouent successivement lors du même aj
   await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute(
     'data-played-ingredients',
-    'ananas,banane',
+    'ananas',
     { timeout: 10_000 },
   );
   await expect(page.locator('[data-ingredient-clip]')).toHaveCount(0);
   await expect(page.locator('[data-fruit="ananas"]')).toHaveCount(0);
-  await expect(page.locator('[data-fruit="banane"]')).toHaveCount(0);
+  await expect(page.locator('[data-fruit="banane"]')).toBeVisible();
+  await expect(page.locator('[data-ingredient-clip="banane"]')).toHaveCount(0);
+  expect(videos.some((url) => url.endsWith('/banane.webm'))).toBe(false);
   await expect(page.locator('[data-fruit-id="ananas"]')).toBeVisible();
   await expect(page.locator('[data-fruit-id="banane"]')).toBeVisible();
   const poster = page.locator('[data-ingredient-clip-poster="ananas"]');
@@ -293,9 +301,9 @@ test('les choix du récapitulatif se corrigent sur place en gardant les contrain
   });
   await preparePilot(page);
   const constraints = page.getByRole('textbox', {
-    name: /^Contraintes supplémentaires/,
+    name: 'Votre demande',
   });
-  await constraints.fill('Sans colorant');
+  await appendPrompt(page, 'Sans colorant');
   const editTaste = page.getByRole('button', { name: /Modifier le goût/ });
   const passion = page.locator('[data-fruit-id="fruit-de-la-passion"]');
   await editTaste.click();
@@ -310,7 +318,7 @@ test('les choix du récapitulatif se corrigent sur place en gardant les contrain
     .getByRole('button', { name: 'Enregistrer la modification' })
     .click();
   await expect(editTaste).not.toContainText('Fruit de la passion');
-  await expect(constraints).toHaveValue('Sans colorant');
+  await expect(constraints).toHaveValue(/Sans colorant$/);
 
   const editSugar = page.getByRole('button', { name: /Modifier le sucre/ });
   await editSugar.click();
@@ -320,7 +328,7 @@ test('les choix du récapitulatif se corrigent sur place en gardant les contrain
     .getByRole('button', { name: 'Enregistrer la modification' })
     .click();
   await expect(editSugar).toContainText('Sans sucre ajouté');
-  await expect(constraints).toHaveValue('Sans colorant');
+  await expect(constraints).toHaveValue(/Sans colorant$/);
   await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
   await expect(page.locator('[data-screen="choisir"]')).toBeVisible();
   expect(submitted).toEqual([
@@ -354,9 +362,7 @@ test('la contrainte saisie dans Ajuster résiste à un échec', async ({
     }
   });
   await preparePilot(page);
-  await page
-    .getByRole('textbox', { name: /^Contraintes supplémentaires/ })
-    .fill('Bio');
+  await appendPrompt(page, 'Bio');
   await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
   await page.getByRole('button', { name: 'Aucun ne me convient' }).click();
   const extra = page.getByRole('textbox');
@@ -395,14 +401,14 @@ test('une panne garde le récapitulatif et autorise une nouvelle recherche', asy
   });
   await preparePilot(page);
   const description = page.getByRole('textbox', {
-    name: /^Contraintes supplémentaires/,
+    name: 'Votre demande',
   });
-  await description.fill('Sans colorant');
+  await appendPrompt(page, 'Sans colorant');
   await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
   await expect(page.getByRole('alert')).toHaveText(
     'Le service est en cours de préparation.',
   );
-  await expect(description).toHaveValue('Sans colorant');
+  await expect(description).toHaveValue(/Sans colorant$/);
   await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
   await expect(
     page.getByRole('heading', { name: /pas encore d’arôme assez proche/ }),

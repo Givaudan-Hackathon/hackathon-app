@@ -79,3 +79,9 @@ export async function expectNoOverflow(page: Page) {
     ),
   ).toBe(true);
 }
+
+export async function appendPrompt(page: Page, precision: string) {
+  const prompt = page.getByRole('textbox', { name: 'Votre demande' });
+  await prompt.fill((await prompt.inputValue()) + '\n\n' + precision);
+  return prompt;
+}

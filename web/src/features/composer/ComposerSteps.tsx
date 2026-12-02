@@ -268,11 +268,6 @@ function ChoiceCard({
         <strong>{name}</strong>
         <span>{detail}</span>
       </span>
-      {selected ? (
-        <span className="composer-choice-check">
-          <Check aria-hidden size={16} />
-        </span>
-      ) : null}
     </button>
   );
 }
@@ -294,6 +289,13 @@ function ProductStep({ draft, onNext }: DelayedStepProps) {
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Le bouton Continuer sert aussi à confirmer le produit déjà choisi,
+    // notamment quand on revient depuis Envie ou pendant l'avance automatique.
+    if (!input.trim() && PRODUCTS.some(({ id }) => id === draft.product)) {
+      setError(false);
+      choose(draft.product, 0);
+      return;
+    }
     if ((input.match(/\p{L}/gu)?.length ?? 0) < 3) {
       setError(true);
       inputRef.current?.focus();
@@ -446,11 +448,6 @@ function EnvieStep({ draft, onNext, onPatch, nextLabel }: StepProps) {
               <span className="composer-envie-notes">
                 {choice.notes.slice(0, 3).join(', ')}…
               </span>
-              {draft.envie === choice.id ? (
-                <span className="composer-choice-check">
-                  <Check aria-hidden size={16} />
-                </span>
-              ) : null}
             </button>
           ))}
         </ChoiceRow>
@@ -894,7 +891,6 @@ function recapPrompt(draft: ComposerDraft) {
       ? TEXTURES.find(({ id }) => id === draft.q2)
       : undefined;
   const sugar = SUGARS.find(({ id }) => id === draft.sugar);
-  const description = draft.desc.trim();
 
   return [
     `Je prépare ${product?.article ?? `un produit de type « ${productLabel(draft.product)} »`}.`,
@@ -909,10 +905,16 @@ function recapPrompt(draft: ComposerDraft) {
       (sugar.term
         ? `Je souhaite un produit ${sugar.term}.`
         : 'Je souhaite conserver le niveau de sucre habituel.'),
-    description && `Contraintes supplémentaires : ${description}`,
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+// Le texte généré décrit les choix déjà envoyés de façon structurée.
+// Seules les précisions tapées sont envoyées dans desc ; une reformulation
+// libre du texte entier reste une description complémentaire.
+function promptDescription(base: string, text: string) {
+  return (text.startsWith(base) ? text.slice(base.length) : text).trim();
 }
 
 function RecapStep({
@@ -926,6 +928,32 @@ function RecapStep({
   'draft' | 'error' | 'onPatch' | 'onEdit' | 'onSubmit'
 >) {
   const description = useRef<HTMLTextAreaElement>(null);
+  const basePrompt = recapPrompt(draft);
+  const edited = draft.promptEdit;
+  const prompt =
+    edited?.base === basePrompt &&
+    promptDescription(basePrompt, edited.text) === draft.desc.trim()
+      ? edited.text
+      : [basePrompt, draft.desc.trim()].filter(Boolean).join('\n\n');
+  const tooLong = draft.desc.trim().length > 500;
+  const rewrotePrompt =
+    Boolean(prompt.trim()) && !prompt.startsWith(basePrompt);
+  const [showTip, setShowTip] = useState(false);
+  const promptTouched = useRef(false);
+  useEffect(() => {
+    const show = window.setTimeout(() => {
+      if (!promptTouched.current) setShowTip(true);
+    }, 2000);
+    const hide = window.setTimeout(() => setShowTip(false), 7500);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
+  }, []);
+  function dismissTip() {
+    promptTouched.current = true;
+    setShowTip(false);
+  }
   useLayoutEffect(() => {
     const field = description.current;
     if (!field) return;
@@ -942,7 +970,7 @@ function RecapStep({
       active = false;
       window.removeEventListener('resize', fit);
     };
-  }, [draft.desc]);
+  }, [prompt]);
   const tastes = [
     ...effectiveFruits(draft.fruits, draft.q1).map(fruitLabel),
     ...tasteTerms(draft.tastes),
@@ -993,7 +1021,7 @@ function RecapStep({
       className="composer-recap-form"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        if (!tooLong) onSubmit();
       }}
     >
       <div
@@ -1018,26 +1046,51 @@ function RecapStep({
         ))}
       </div>
       <div className="composer-recap-request">
-        <section
-          className="composer-recap-prompt"
-          aria-labelledby="composer-recap-prompt-title"
-        >
-          <h2 id="composer-recap-prompt-title">Votre demande</h2>
-          <p>{recapPrompt(draft)}</p>
-        </section>
         <div className="composer-recap-field">
-          <label htmlFor="composer-description">
-            Contraintes supplémentaires <span>(facultatif)</span>
-          </label>
+          <label htmlFor="composer-description">Votre demande</label>
+          <span id="composer-prompt-help" className="sr-only">
+            Vous pouvez compléter ou reformuler la description. Pour changer le
+            produit et les goûts, modifiez les choix ci-dessus.
+          </span>
           <textarea
             id="composer-description"
             ref={description}
-            rows={2}
-            maxLength={500}
-            value={draft.desc}
-            onChange={(event) => onPatch({ desc: event.target.value })}
-            placeholder="Par exemple, sans colorant."
+            rows={3}
+            maxLength={basePrompt.length + 500}
+            value={prompt}
+            onFocus={dismissTip}
+            onChange={(event) => {
+              const text = event.target.value;
+              dismissTip();
+              onPatch({
+                desc: promptDescription(basePrompt, text),
+                promptEdit: { base: basePrompt, text },
+              });
+            }}
+            aria-describedby="composer-prompt-help"
+            aria-invalid={tooLong || undefined}
+            placeholder="Décrivez votre demande."
           />
+          {showTip && (
+            <div className="composer-recap-tip" aria-hidden="true">
+              <Pencil size={18} aria-hidden="true" />
+              <span>
+                Vous pouvez compléter votre demande, par exemple : « sans
+                colorant ».
+              </span>
+            </div>
+          )}
+          {rewrotePrompt && (
+            <p className="composer-dock-hint">
+              Vos choix ci-dessus restent la base de la recherche. Ce texte est
+              transmis comme précision supplémentaire.
+            </p>
+          )}
+          {tooLong && (
+            <p className="composer-dock-error" role="alert">
+              Les précisions supplémentaires sont limitées à 500 caractères.
+            </p>
+          )}
           {error ? (
             <p className="composer-dock-error" role="alert">
               {error}
@@ -1046,7 +1099,7 @@ function RecapStep({
         </div>
       </div>
       <div className="composer-dock-actions">
-        <button className="composer-primary" type="submit">
+        <button className="composer-primary" type="submit" disabled={tooLong}>
           Trouver mes arômes <ArrowRight size={18} aria-hidden />
         </button>
         <p className="composer-privacy-note">

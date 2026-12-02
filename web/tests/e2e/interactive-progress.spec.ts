@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ParcoursResponse } from '../../../api/src/contracts/parcours.ts';
-import { expectNoOverflow, preparePilot } from '../composer-pilot.ts';
+import {
+  appendPrompt,
+  expectNoOverflow,
+  preparePilot,
+} from '../composer-pilot.ts';
 
 const aromas = [
   {
@@ -154,15 +158,11 @@ test('les étapes déjà visitées conservent les choix et les coordonnées', as
   await expect(progress(page, 4)).toBeEnabled();
   expect(submissions).toHaveLength(1);
 
-  await page
-    .getByRole('textbox', { name: /^Contraintes supplémentaires/ })
-    .fill('Sans colorants');
+  await appendPrompt(page, 'Sans colorants');
   for (const phase of [2, 3, 4]) {
     await expect(progress(page, phase)).toBeDisabled();
   }
-  await page
-    .getByRole('textbox', { name: /^Contraintes supplémentaires/ })
-    .press('Tab');
+  await page.getByRole('textbox', { name: 'Votre demande' }).press('Tab');
   await page.evaluate(() => {
     window.location.hash = '#confirmation';
   });
