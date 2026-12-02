@@ -6,6 +6,7 @@ recopiés ici : le JSON lui-même n'est pas versionné.
 """
 import json
 import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,6 +26,8 @@ GLACE = {
     "desc": "Une glace sans sucre ajouté, qui a un goût exotique, avec des notes de mangue exotique "
             "et de fruit de la passion.",
 }
+# parcours pilote de l'issue #44 (sans sugar)
+PILOTE = {"product": "yaourt", "fruits": ["mangue", "fruit-de-la-passion"], "q1": "mure", "q2": "onctueux"}
 FRUIT_RARE = {"product": "yaourt", "fruits": ["aronia"]}
 PRODUIT_LIBRE = {"product": "une sauce", "fruits": ["coing"], "tastes": "yuzu"}
 TOUS = [EXEMPLE_PRODUCT, GLACE, FRUIT_RARE, PRODUIT_LIBRE]
@@ -56,7 +59,22 @@ def _format_q8(r):
             assert a["usage"].startswith("Convient")
         else:
             assert a["profil_sur_5"] is None
-    assert r["version_modele"] == "v2.3.0-parcours"
+        # ajouts V2.4 (issue #44)
+        assert a["nom_arome"] and a["conseil_utilisation"].endswith("aromaticien Givaudan.")
+        assert a["profil_sur_5_statut"] == ("fictif" if a["profil_sur_5"] else "indisponible")
+        assert a["prix_euro_kg"] is None and a["dosage_pct"] is None
+        assert a["prix_dosage_statut"] == "indisponible"
+        assert (a["conseil_detail"] is None) == (not a["references"])
+    assert len({a["nom_arome"] for a in r["aromes"]}) == 3  # 3 cartes, 3 noms différents
+    assert r["profil_demande"]["Fruité"] == 4 and r["profil_demande_statut"] == "indicatif"
+    m = r["reperes_marche"]
+    assert m["type_produit"] == r["compris"]["type_produit"]
+    assert m["nb_produits_etudies"] == r["nb_produits_etudies"] <= m["nb_produits_du_type"]
+    assert len(m["aromes_observes"]) <= 5 and m["categorie"]
+    assert m["arome_principal"]["arome"] == r["compris"]["aromes"][0]
+    assert 0 <= m["arome_principal"]["nb_produits_du_type"] <= m["nb_produits_du_type"]
+    assert m["provenance"]["source"] == "Open Food Facts" and "ODbL" in m["provenance"]["licence"]
+    assert r["version_modele"] == "v2.4.0-parcours"
     assert "ODbL" in r["attribution"]
 
 
@@ -153,16 +171,27 @@ def _valeurs(objet):
 
 
 def test_aucune_marque_aucun_prix(client):
-    for corps in TOUS:
+    for corps in TOUS + [PILOTE]:
         r = _parcours(client, corps)
-        texte = json.dumps(r, ensure_ascii=False)
         # seuls mots autorises : la demande du client, les noms d'aromes (« mangue coco » est aussi
-        # un nom de produit) et « aucun » des phrases generees (c'est aussi une marque du catalogue)
+        # un nom de produit), « aucun » des phrases generees (c'est aussi une marque du catalogue),
+        # et nos propres sources : arômes observés par le moteur, noms DEMO fictifs, provenance OFF
+        m = r["reperes_marche"]
         autorise = " | ".join([_valeurs(corps), *(" ".join(a["aromes"]) for a in r["aromes"]),
-                               " ".join(r["compris"]["aromes"]), "aucun aucune"])
+                               " ".join(r["compris"]["aromes"]), "aucun aucune",
+                               _valeurs(m["aromes_observes"]), _valeurs(m["provenance"]),
+                               *(a["nom_arome"] for a in r["aromes"])])
         assert principal.noms_du_commerce.trouves(_valeurs(r), autorise=autorise) == []
-        assert not re.search(r"prix|dosage|€|\beur\b|euros?", texte, re.IGNORECASE)
-        assert all(not ({"prix_euro_kg_fictif", "dosage_pct_fictif"} & set(a)) for a in r["aromes"])
+        # prix et dosage : acceptés seulement à null, avec le statut « indisponible »
+        for a in r["aromes"]:
+            assert a["prix_euro_kg"] is None and a["dosage_pct"] is None
+            assert a["prix_dosage_statut"] == "indisponible"
+            assert not ({"prix_euro_kg_fictif", "dosage_pct_fictif"} & set(a))
+        # aucune valeur texte ne donne un prix, un montant ou un dosage chiffré ; « dosage » n'apparaît
+        # que dans la phrase de renvoi vers un aromaticien
+        texte = _valeurs(r).replace("dosage à définir avec un aromaticien Givaudan", "")
+        assert not re.search(r"prix|tarif|dosage|€|\beur\b|euros?|\d\s*%|\d\s*(?:g|mg|ppm)\b", texte,
+                             re.IGNORECASE)
 
 
 def test_marque_dans_les_gouts_jamais_reprise(client):
@@ -175,3 +204,132 @@ def test_sans_gout_refuse(client):
     assert client.post("/parcours", json={"product": "yaourt", "fruits": []}).status_code == 422
     assert client.post("/parcours", json={"product": "yaourt", "fruits": ["a", "b", "c", "d", "e"]}
                        ).status_code == 422
+
+
+# --- issue #44 : résultats attendus écrits AVANT d'exécuter le code (valeurs du prototype du contrat) ---
+
+def test_pilote_enrichi(client):
+    # les chiffres exacts (1 047 yaourts, 30 à la mangue, arômes observés, pistes) dépendent du
+    # catalogue : ils ne valent qu'avec le catalogue complet (vecteurs bge-m3_complet.npz)
+    if principal.moteur_v22.catalogue != "complet":
+        pytest.skip(f"catalogue « {principal.moteur_v22.catalogue} » chargé : les chiffres exacts du "
+                    "pilote ne valent qu'avec le catalogue complet (scripts/indexer_catalogue_complet.py, "
+                    "voir docs/reproduire.md)")
+    r = _parcours(client, PILOTE)
+    _format_q8(r)
+    a1, a2, a3 = r["aromes"]
+    assert [a["id"] for a in r["aromes"]] == ["mangue+fruit-de-la-passion", "mangue", "mangue+amande"]
+    assert a1["references"] == ["DEMO-025", "DEMO-035"]
+    assert a1["nom_arome"] == "Mangue Alphonso + Fruit de la passion"
+    assert a2["nom_arome"] == "Mangue Alphonso"
+    assert a3["nom_arome"] == "Mangue Alphonso + Amande (sur mesure)"
+    conseil = "Convient aux yaourts et desserts lactés ; dosage à définir avec un aromaticien Givaudan."
+    assert a1["conseil_utilisation"] == a2["conseil_utilisation"] == conseil
+    assert a3["conseil_utilisation"] == ("Convient aux yaourts et desserts lactés ; amande sur mesure, "
+                                         "dosage à définir avec un aromaticien Givaudan.")
+    assert a2["conseil_detail"].startswith("Mangue Alphonso (DEMO-025) : forme « soluble eau »")
+    assert a1["profil_sur_5"] == {"Fruité": 4, "Sucré": 3, "Acidulé": 4}
+    assert r["profil_demande"] == {"Fruité": 4, "Sucré": None, "Acidulé": 2}
+    m = r["reperes_marche"]
+    assert m["categorie"] == ["desserts_aromatises"]
+    assert (m["nb_produits_du_type"], m["nb_produits_etudies"]) == (1047, 50)
+    assert m["aromes_observes"] == [{"arome": "vanille", "nb_produits": 18},
+                                    {"arome": "citron", "nb_produits": 11},
+                                    {"arome": "fraise", "nb_produits": 9},
+                                    {"arome": "mangue", "nb_produits": 7},
+                                    {"arome": "framboise", "nb_produits": 6}]
+    assert m["arome_principal"] == {"arome": "mangue", "nb_produits_du_type": 30}
+    assert m["provenance"] == {"source": "Open Food Facts", "licence": "ODbL 1.0 (base) / DbCL (contenu)",
+                               "export": "https://huggingface.co/datasets/openfoodfacts/product-database",
+                               "revision": "99d3492", "date": "2026-11-10", "nb_produits_catalogue": 8943,
+                               "catalogue_utilise": "complet", "nb_produits_catalogue_utilise": 8943}
+    assert r["sans_resultat"] is False
+
+
+def test_provenance_dit_le_catalogue_reellement_utilise(client):
+    """Valable dans les deux modes : complet (8 943 produits) ou échantillon (repli sans vecteurs)."""
+    p = _parcours(client, FRUIT_RARE)["reperes_marche"]["provenance"]
+    moteur = principal.moteur_v22
+    assert p["catalogue_utilise"] == moteur.catalogue in ("complet", "echantillon")
+    assert p["nb_produits_catalogue_utilise"] == len(moteur.flavors)
+    assert p["nb_produits_catalogue"] == 8943  # catalogue publié, inchangé
+    if moteur.catalogue == "echantillon":
+        assert p["nb_produits_catalogue_utilise"] < p["nb_produits_catalogue"]
+
+
+@pytest.mark.parametrize("sugar, q1, attendu", [
+    ("classique", "acidulee", {"Fruité": 4, "Sucré": None, "Acidulé": 4}),  # option C : non précisé
+    ("peu", "exotique", {"Fruité": 4, "Sucré": 2, "Acidulé": 4}),
+    ("sans", "nsp", {"Fruité": 4, "Sucré": 1, "Acidulé": None}),
+    (None, None, {"Fruité": 4, "Sucré": None, "Acidulé": None}),
+])
+def test_profil_demande(client, sugar, q1, attendu):
+    corps = {"product": "yaourt", "fruits": ["fraise"], **({"sugar": sugar} if sugar else {}),
+             **({"q1": q1} if q1 else {})}
+    assert _parcours(client, corps)["profil_demande"] == attendu
+
+
+def test_sans_reference_nom_sur_mesure_et_profil_indisponible(client):
+    r = _parcours(client, FRUIT_RARE)
+    sans = [a for a in r["aromes"] if not a["references"]]
+    assert sans, "aronia n'a aucune référence DEMO"
+    for a in sans:
+        assert "Aronia (sur mesure)" in a["nom_arome"]
+        assert a["profil_sur_5"] is None and a["profil_sur_5_statut"] == "indisponible"
+        assert a["conseil_detail"] is None
+        assert a["conseil_utilisation"].startswith("Création sur mesure")
+
+
+def test_produit_libre_reperes_sur_tout_le_catalogue(client):
+    m = _parcours(client, PRODUIT_LIBRE)["reperes_marche"]
+    assert m["type_produit"] is None
+    assert len(m["categorie"]) > 1
+    assert m["nb_produits_du_type"] == len(principal.moteur_v22.flavors)
+
+
+def test_reference_sans_le_label_pas_creation_sur_mesure(client):
+    """Mangue bio : Mangue Alphonso existe, mais pas en bio. Ce n'est pas une création sur mesure :
+    le conseil dit quel label manque (résultat attendu écrit avant d'exécuter le code)."""
+    r = _parcours(client, {"product": "yaourt", "fruits": ["mangue"], "q1": "mure",
+                           "desc": "Je cherche un arôme bio."})
+    mangue = next(a for a in r["aromes"] if a["id"] == "mangue")
+    assert mangue["references"] == [] and mangue["sans_reference"] == []
+    assert mangue["nom_arome"] == "Mangue Alphonso (sans bio)"
+    assert mangue["conseil_utilisation"] == (
+        "Convient aux yaourts et desserts lactés ; référence sans le label bio pour Mangue Alphonso, "
+        "dosage à définir avec un aromaticien Givaudan.")
+    assert "sur mesure" not in mangue["conseil_utilisation"]
+    assert mangue["profil_sur_5"] is None and mangue["profil_sur_5_statut"] == "indisponible"
+
+
+def test_trois_cartes_aux_noms_differents(client):
+    """Revue PR #45 : « yuzu » et « yuzu + agrumes » retombaient sur la même référence DEMO-010 et
+    donnaient deux cartes « Yuzu ». La 2e laisse la place à la piste suivante du marché (résultat
+    attendu écrit avant d'exécuter le code)."""
+    r = _parcours(client, {"product": "eau", "fruits": ["yuzu"]})
+    _format_q8(r)  # vérifie aussi 3 nom_arome différents
+    noms = [a["nom_arome"] for a in r["aromes"]]
+    assert noms.count("Yuzu") == 1
+    assert "yuzu+agrumes" not in [a["id"] for a in r["aromes"]]
+    assert all(a["aromes"][0] == "yuzu" for a in r["aromes"])
+    assert [a["rang"] for a in r["aromes"]] == [1, 2, 3]
+
+
+CACHE_PARCOURS = Path(__file__).resolve().parents[1] / "data" / "cache_parcours"
+CLES_COHERENCE = ["yaourt|mangue|coco|peu", "glace|mangue|fruit-de-la-passion|sans", "yaourt|fraise|-|-",
+                  "yaourt|fraise|-|classique", "yaourt|fraise|-|peu", "yaourt|fraise|-|sans", "eau|yuzu|-|-",
+                  "eau|yuzu|-|classique", "soda|citron-vert|-|peu", "sirop|aronia|-|-"]
+
+
+@pytest.mark.parametrize("cle", CLES_COHERENCE)
+def test_cache_egal_api(client, cle):
+    """Revue PR #45, point 1 : la production (cache) et l'API locale donnent la même réponse, y compris
+    pour les copies « classique », identiques à N1 (option C : profil_demande.Sucré null)."""
+    if principal.moteur_v22.catalogue != "complet":
+        pytest.skip("le cache est calculé avec le catalogue complet : comparaison impossible en mode échantillon")
+    entree = json.loads((CACHE_PARCOURS / f"{cle.split('|')[0]}.json").read_text(encoding="utf-8"))["reponses"][cle]
+    assert _parcours(client, entree["demande"]) == entree["reponse"]
+    if entree["demande"].get("sugar") == "classique":
+        n1 = json.loads((CACHE_PARCOURS / f"{cle.split('|')[0]}.json").read_text(encoding="utf-8"))[
+            "reponses"][entree["copie_de"]]["reponse"]
+        assert entree["reponse"] == n1 and entree["reponse"]["profil_demande"]["Sucré"] is None

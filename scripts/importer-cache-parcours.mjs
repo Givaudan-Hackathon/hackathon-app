@@ -57,6 +57,7 @@ const manifestSchema = z
       .length(5),
     avertissement: z.string().min(1),
     parcours_recommande: parcoursCacheGuideSchema.optional(),
+    recette_uniquement: z.literal(true).optional(),
   })
   .passthrough();
 const demandeFields = new Set([
@@ -365,9 +366,18 @@ export function migrationConnectionString(raw, local) {
 }
 
 /** Atomicité et idempotence par version, y compris deux imports concurrents. */
-export async function importCache(client, version, cache) {
+export async function importCache(
+  client,
+  version,
+  cache,
+  { local = false } = {},
+) {
   assert.match(version, versionPattern);
   const { manifest, rows, digest } = cache;
+  requireValue(
+    !manifest.recette_uniquement || local,
+    'Cet export de recette échantillon ne peut pas être importé en production.',
+  );
   await client.query('BEGIN');
   try {
     const inserted = await client.query(
@@ -453,6 +463,10 @@ async function main() {
       cache.digest,
   );
   if (values.check) return;
+  requireValue(
+    !cache.manifest.recette_uniquement || values.local,
+    'Cet export de recette échantillon ne peut pas être importé en production.',
+  );
   const connectionString = migrationConnectionString(
     process.env.DATABASE_MIGRATION_URL,
     values.local,
@@ -465,7 +479,9 @@ async function main() {
   });
   try {
     await client.connect();
-    const result = await importCache(client, values.version, cache);
+    const result = await importCache(client, values.version, cache, {
+      local: values.local,
+    });
     console.log(
       'Cache ' +
         values.version +

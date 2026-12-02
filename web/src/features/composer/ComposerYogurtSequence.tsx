@@ -90,6 +90,9 @@ export function yogurtFrameFor(
   const phase = index < 0 ? compositionSteps.length : index;
   const mango = fruits.includes('mangue');
   if (envie !== 'exotique' && phase < 2) return marks.yogurt;
+  // La prise contient d'abord la mangue, puis la passion. Une passion seule
+  // reste illustrée à côté du pot : ne pas afficher la mangue par erreur.
+  if (!mango && fruits.includes('fruit-de-la-passion')) return marks.yogurt;
   if (!mango && phase < 3) return marks.coconut;
   if (!fruits.includes('fruit-de-la-passion') && phase < 3) return marks.mango;
   if (!nuance && (mango || phase < 4)) return marks.passion;

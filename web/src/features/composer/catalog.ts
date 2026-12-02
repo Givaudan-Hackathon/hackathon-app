@@ -1,5 +1,5 @@
 // Les repères du catalogue proviennent des données du prototype et servent à guider la sélection.
-import marketData from './catalog-market.json';
+import marketData from './catalog-market.json' with { type: 'json' };
 import type { ComposerDraft } from './composer-types.ts';
 
 export const PRODUCTS = [
@@ -219,7 +219,7 @@ export const NUANCES = [
   },
   {
     id: 'exotique',
-    title: 'Exotique et parfumée',
+    title: 'Parfumée et florale',
     detail: 'Avec une touche de passion',
     term: 'mangue exotique',
     image: '11-mangue-passion.jpg',

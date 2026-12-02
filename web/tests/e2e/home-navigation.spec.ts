@@ -52,6 +52,7 @@ test('le logo demande confirmation et recommence avec une composition vide', asy
     .locator('.composer-choice--product')
     .filter({ has: page.getByText('Yaourt', { exact: true }) })
     .click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   const exotic = page.getByRole('button', { name: /^Exotique/ });
   await expect(exotic).toHaveAttribute('aria-pressed', 'false');
   await exotic.click();

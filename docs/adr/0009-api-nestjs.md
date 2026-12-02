@@ -88,6 +88,14 @@ La réponse indique sa provenance et le caractère exact, partiel ou absent
 du cache. En cas de correspondance partielle ou absente, le manifeste
 actif peut fournir un parcours de démonstration recommandé, validé à
 l’import. Les recommandations ne déclenchent aucune écriture en base.
+
+`GET /api/parcours/config` expose le mode de recommandation. En mode public,
+il lit les choix recommandés du manifeste de la version active et les goûts
+de sa demande précalculée, pour guider la composition publique. En développement
+il retourne `mode: direct` sans interroger PostgreSQL ou Python. Le contrat
+conserve les prix et dosages optionnels de Data. Dans les deux modes, l’interface peut
+afficher une estimation de démonstration à partir de valeurs explicites,
+stables et fictives, distinctes des recommandations Data et sans écriture en base.
 Voir [la procédure du cache](../CACHE-PARCOURS.md).
 
 [Contrat de l’API applicative](../../openapi.yaml)
@@ -95,3 +103,15 @@ Voir [la procédure du cache](../CACHE-PARCOURS.md).
 Sources : [NestJS et son architecture](https://docs.nestjs.com/),
 [validation](https://docs.nestjs.com/techniques/validation),
 [génération OpenAPI](https://docs.nestjs.com/openapi/introduction).
+
+## Compatibilité du parcours Data V2.4 — 3 décembre 2026
+
+Les ajouts de la PR #45 (issue #44) sont explicitement validés dans Zod
+et décrits dans OpenAPI : nom précis des recommandations, conseils,
+statut des profils gustatifs, profil indicatif de la demande et repères
+de marché avec provenance du catalogue. Ils restent optionnels dans
+NestJS afin que le jeu V2.3 déjà déployé reste lisible. Aucune migration
+SQL ni changement de mode d'exécution n'est nécessaire pour ces champs
+JSON. Le front n'invente pas de score manquant ni de comparaison sur
+une réponse partielle ; la simulation de coût est distincte des prix
+indisponibles renvoyés par Data.

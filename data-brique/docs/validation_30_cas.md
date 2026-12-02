@@ -1,10 +1,10 @@
-# Validation sur les 30 cas de référence (V2.2, `v2.3.0-affiner`)
+# Validation sur les 30 cas de référence (V2.2, `v2.3.1-affiner`)
 
-Mesure du 2026-12-01. Les cas (`benchmark/cas_reference_30.csv`) ont été écrits avant le test et n'ont pas été modifiés. Le résultat **avant correction** (V2.2.2, 18/30) est conservé dans `benchmark/sorties/validation_30_cas_avant.csv`.
+Mesure du 2026-12-02. Les cas (`benchmark/cas_reference_30.csv`) ont été écrits avant le test et n'ont pas été modifiés. Le résultat **avant correction** (V2.2.2, 18/30) est conservé dans `benchmark/sorties/validation_30_cas_avant.csv`.
 
 ## Avant / après les corrections par mécanismes
 
-| Critère                       | Avant (V2.2.2) | Après (v2.3.0-affiner) |
+| Critère                       | Avant (V2.2.2) | Après (v2.3.1-affiner) |
 | ----------------------------- | -------------- | ---------------------- |
 | Type de produit               | 27/30 (90%)    | 27/30 (90%)            |
 | Arôme(s), tous trouvés        | 25/30 (83%)    | 30/30 (100%)           |
@@ -18,8 +18,8 @@ Mesure du 2026-12-01. Les cas (`benchmark/cas_reference_30.csv`) ont été écri
 | Cas réussis — boisson_agrumes | 11/15 (73%)    | 13/15 (87%)            |
 | Cas réussis — autre_produit   | 7/10 (70%)     | 8/10 (80%)             |
 | Cas réussis — flou_hors_sujet | 0/5 (0%)       | 5/5 (100%)             |
-| Temps moyen par cas           | 0.80 s         | 1.55 s                 |
-| Temps médian par cas          | 0.60 s         | 0.92 s                 |
+| Temps moyen par cas           | 0.80 s         | 1.44 s                 |
+| Temps médian par cas          | 0.60 s         | 0.86 s                 |
 
 Cas gagnés : C10, C14, C22, C26, C27, C28, C29, C30. Cas perdus : aucun.
 
@@ -52,7 +52,7 @@ Cas gagnés : C10, C14, C22, C26, C27, C28, C29, C30. Cas perdus : aucun.
 | Aucun prix inventé            | 30/30 (100%) | 15/15 (100%)    | 10/10 (100%)  | 5/5 (100%)      |
 | **Cas entièrement réussi**    | 26/30 (87%)  | 13/15 (87%)     | 8/10 (80%)    | 5/5 (100%)      |
 
-Temps de réponse V2.2 : moyenne 1.55 s, médiane 0.92 s, max 7.05 s ; modèle appelé pour 5 cas sur 30 (moyenne 5.45 s ces fois-là, 0.78 s sinon).
+Temps de réponse V2.2 : moyenne 1.44 s, médiane 0.86 s, max 6.00 s ; modèle appelé pour 5 cas sur 30 (moyenne 5.01 s ces fois-là, 0.72 s sinon).
 
 ## Comparaison V1 / V2.1 / V2.2
 
@@ -63,7 +63,7 @@ Temps de réponse V2.2 : moyenne 1.55 s, médiane 0.92 s, max 7.05 s ; modèle a
 | Arôme(s) attendus dans les 5 produits recommandés (V1) | 13/23 (57%)                  | —            | —            |
 | Pistes ou relance, cas qui l'attendent                 | —                            | 25/26 (96%)  | 26/26 (100%) |
 | Aucune marque citée                                    | (produits du commerce : non) | 30/30 (100%) | 30/30 (100%) |
-| Temps moyen par cas                                    | < 0,1 s                      | 3.55 s       | 1.55 s       |
+| Temps moyen par cas                                    | < 0,1 s                      | 5.13 s       | 1.44 s       |
 
 ## Échecs (réponse obtenue)
 

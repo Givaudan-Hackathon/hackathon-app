@@ -6,10 +6,17 @@ la route conversationnelle historique. Elle complète les
 
 ## Jeu livré par Data
 
-L’export de la PR #43, dans `data-brique/data/cache_parcours/`, contient un
-manifeste et 9 fichiers de réponses (1 946 entrées : 2 exemples N0, 486 N1
-et 1 458 N2). Nom proposé pour ce jeu : `parcours-2026-12-01-v2.3.0`.
-La version du modèle `v2.3.0-parcours` n’est pas l’identifiant du jeu.
+L’export de la PR #45 (V2.4), dans `data-brique/data/cache_parcours/`, contient
+un manifeste et 9 fichiers de réponses (1 946 entrées, 2 N0, 486 N1 et
+1 458 N2). Il enrichit les réponses sans changer leurs clés. La version du
+modèle `v2.4.0-parcours` n’est pas l’identifiant du jeu.
+
+La version publique précédente, `parcours-2026-12-02-v2.3.0-pilote-v1`, reste
+lisible par le nouveau code et doit être conservée pour le rollback. Le
+nouveau jeu proposé est `parcours-2026-12-03-v2.4.0-pilote-v1` ; ne pas
+modifier la variable Render tant que son import et sa recette ne sont pas
+validés. Les 486 copies « classique » restent identiques à N1 :
+`profil_demande.Sucré` est null (non précisé).
 
 La clé Data est `produit|fruit1|fruit2|sucre`, avec `-` pour une valeur
 absente. Le lecteur vérifie également la demande enregistrée (nuance,
@@ -41,9 +48,9 @@ libre supplémentaire. Le manifeste référence le parcours recommandé.
 ```bash
 # URL du service Data local, à adapter au port exposé.
 node scripts/preparer-cache-pilote.mjs \
-  --data-url http://127.0.0.1:8000 --output .scratch/cache-pilote-v1
-npm run cache:import -- --version parcours-2026-12-02-v2.3.0-pilote-v1 \
-  --source .scratch/cache-pilote-v1 --check
+  --data-url http://127.0.0.1:8000 --output .scratch/cache-v24-pilote
+npm run cache:import -- --version parcours-2026-12-03-v2.4.0-pilote-v1 \
+  --source .scratch/cache-v24-pilote --check
 ```
 
 La nouvelle version contient 1 954 réponses. Data et Product doivent
@@ -53,7 +60,21 @@ explicitement signalé ; les choix recommandés proviennent du manifeste
 actif. Les autres réponses exactes restent utilisables. En développement,
 aucune lecture du cache n’est effectuée.
 
-Après cette validation, utiliser le même dossier et le même identifiant
+Le catalogue du pilote doit correspondre à celui de l'export Data
+(`complet` pour la PR #45). Si le poste ne dispose pas des vecteurs
+`bge-m3_complet.npz`, les tests peuvent utiliser l'API Data en mode
+échantillon avec l'option explicite `--recette-echantillon`. Ce jeu porte
+le marqueur `recette_uniquement` et l'importeur refuse de l'importer sur
+une base distante ; il n'est jamais à activer dans Neon ou Render.
+
+```bash
+node scripts/preparer-cache-pilote.mjs --data-url http://127.0.0.1:8000 \
+  --output .scratch/cache-v24-recette --recette-echantillon
+npm run cache:import -- --version parcours-recette-v2.4.0-echantillon \
+  --source .scratch/cache-v24-recette --local
+```
+
+Après cette validation, utiliser le même dossier **de production** et le même identifiant
 pour l’import réel en retirant `--check` de la seconde commande. Activer
 seulement ensuite la version correspondante dans Render. Cette génération
 ne doit pas être exécutée automatiquement au démarrage de production.
@@ -65,8 +86,8 @@ Depuis le dev container ou un terminal Ubuntu avec Node 24 et psql,
 
 ```bash
 npm ci
-npm run cache:import -- --version parcours-2026-12-02-v2.3.0-pilote-v1 \
-  --source .scratch/cache-pilote-v1 --check
+npm run cache:import -- --version parcours-2026-12-03-v2.4.0-pilote-v1 \
+  --source .scratch/cache-v24-pilote --check
 ```
 
 Cette commande vérifie le manifeste, le contenu et l’unicité des clés, les
@@ -91,11 +112,11 @@ psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 \
 # Remplacer app_reader par le nom réel du rôle applicatif dédié.
 psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 -v reader_role=app_reader \
   -f db/roles/parcours-cache-lecture.sql
-npm run cache:import -- --version parcours-2026-12-02-v2.3.0-pilote-v1 \
-  --source .scratch/cache-pilote-v1
+npm run cache:import -- --version parcours-2026-12-03-v2.4.0-pilote-v1 \
+  --source .scratch/cache-v24-pilote
 # Une deuxième exécution du même import vérifie son idempotence.
-npm run cache:import -- --version parcours-2026-12-02-v2.3.0-pilote-v1 \
-  --source .scratch/cache-pilote-v1
+npm run cache:import -- --version parcours-2026-12-03-v2.4.0-pilote-v1 \
+  --source .scratch/cache-v24-pilote
 unset DATABASE_MIGRATION_URL
 ```
 
@@ -119,10 +140,10 @@ Render au démarrage de NestJS.
 | APP_MODE               | `public-demo` (défaut Dockerfile)                         |
 | NODE_ENV               | `production`                                              |
 | DATABASE_URL           | Connexion Neon du rôle de lecture, secrète                |
-| PARCOURS_CACHE_VERSION | `parcours-2026-12-02-v2.3.0-pilote-v1` (après validation) |
+| PARCOURS_CACHE_VERSION | `parcours-2026-12-03-v2.4.0-pilote-v1` (après validation) |
 | Health Check Path      | `/api/health/live`                                        |
 
-Activer le jeu avant le déploiement du code qui le lit. Le mode de
+Activer uniquement le jeu complet validé, après import et avant le déploiement qui le présente. Si le catalogue complet du pilote n’est pas disponible, déployer le nouveau front avec le jeu V2.3 actif, puis activer V2.4 séparément après validation. Le mode de
 développement conserve le relais Nest vers Python et ne lit pas le cache.
 Aucun secret Data/IA n’est requis dans Render pour ce parcours.
 

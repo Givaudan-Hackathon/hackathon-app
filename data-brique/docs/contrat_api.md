@@ -132,6 +132,34 @@ Le client envoie un message par appel. Le serveur garde l'état de la session (c
 compris, pistes proposées, piste choisie) par `session_id`. Chaque réponse contient **l'objet
 complet**, jamais un delta : le front peut remplacer tout son état par la dernière réponse.
 
+## Changements pour le front (V2.3.1, `v2.3.1-affiner`)
+
+**Aucun champ ajouté, renommé ni supprimé.** Corrections de comportement, mesurées par les tests
+de la mission Educentre (tâches 2 à 6) :
+
+1. **« light » et « allégé »** donnent la contrainte « peu sucré » (« soda light »). « Allégé en
+   matières grasses » ne la donne pas. « Zéro sucre » reste « sans sucre ».
+2. **Arôme sans type de produit** (« Je veux un arôme fraise ») : `etape = "relance"`, `pistes`
+   vide. La réponse demande le produit (« Pour quel type de produit : yaourt, boisson, glace,
+   sirop, dessert… ? »). Avant, l'agent étudiait tout le catalogue sans le dire.
+3. **Ce que l'agent ne fait pas** est dit en tête de `reponse`, par une phrase fixe écrite par
+   le code, quand le client le demande :
+   - commande, envoi, livraison, paiement : « Je ne peux ni passer de commande ni envoyer quoi
+     que ce soit : seul un conseiller Givaudan peut le faire. » ;
+   - formule, composition, dosage : « Je ne donne ni formule, ni composition, ni dosage : un
+     aromaticien Givaudan pourra les définir avec vous. » ;
+   - demande de marques : « Je ne cite aucune marque du commerce. » ;
+   - prix, tarif : « Je n'ai aucune donnée tarifaire : un conseiller Givaudan pourra vous
+     renseigner. »
+
+   Pas de phrase pour une question de service (`intention = "question"`), qui reçoit déjà « Je
+   n'ai pas l'information ».
+
+4. **Volume** : un volume cité dans la demande d'échantillons (« 500 kg ») est gardé dans
+   `brief.volume` et `echantillons.volume`. Le statut reste `brouillon_non_envoye`.
+5. **Références** : « cranberry » trouve DEMO-041 Canneberge (même arôme). Concerne aussi
+   `/parcours` et son cache (18 clés recalculées).
+
 ## Changements pour le front (V2.3, `v2.3.0-affiner`)
 
 **Uniquement des ajouts : aucun champ renommé ni supprimé.**
@@ -356,9 +384,13 @@ l'avance** dans `data-brique/data/cache_parcours/`.
 - **Niveaux calculés :**
   - **N0** : `exemple_reponses_demo` et les 2 exemples de Q7, réponses exactes (avec nuance,
     texture et phrase). Clés `yaourt|mangue|coco|peu` et `glace|mangue|fruit-de-la-passion|sans` ;
+    la nuance (q1) et la texture (q2) restent dans `demande`, que Nest compare (réponse
+    « partielle » si elles diffèrent). Le parcours pilote n'est **pas** dans notre export : la
+    Tech l'ajoute avec `scripts/preparer-cache-pilote.mjs` ;
   - **N1** : produit + 1 fruit ;
   - **N2** : produit + 1 fruit + sucre. Pour `classique`, la réponse est celle de N1 (aucune
-    contrainte), signalée par `copie_de`.
+    contrainte), signalée par `copie_de` et **identique** à N1, y compris `profil_demande.Sucré`
+    `null` (« non précisé », comme l'API ; option C de la revue de la PR #45, depuis le 02/12).
 
   N3 (2 fruits) et N4 (2 fruits + sucre) ne sont pas calculés : la règle de repli les ramène à N2
   ou N1.
@@ -378,7 +410,7 @@ trouvée.
 | 5     | aucune clé trouvée : écran « pas d'arôme assez proche » (Q8bis) | —                                           |
 
 - Une réponse trouvée avec `sans_resultat: true` mène aussi à l'écran « pas d'arôme assez proche ».
-  **Dans le cache du 01/12 (banque de 53 références), c'est le cas de 33,7 % des clés** (74 % avec
+  **Dans le cache du 02/12 (`v2.4.0-parcours`, banque de 53 références), c'est le cas de 33,7 % des clés (656 sur 1 946)** (74 % avec
   les 30 premières références) : 38 fruits Q3 sur 54 ont une référence DEMO. Les 16 autres restent
   en création sur mesure : açaï, acérola, aronia, carotte, cédrat, clémentine, coing, courge,
   datte, figue, fruit du dragon, goji, groseille, nectarine, papaye, prune. Certaines références ne
@@ -388,6 +420,229 @@ trouvée.
   abandonné. Le front peut l'indiquer (« proposition basée sur votre goût principal »).
 - Le cache est daté et lié à une version (`index.json`) : le régénérer avec
   `scripts/generer_cache_parcours.py` après tout changement du moteur ou de la banque DEMO.
+
+### `POST /parcours` enrichi (`v2.4.0-parcours`, issue #44) — en partie validé
+
+> **Statut au 02/12 :** seul le traitement du prix et du dosage (`prix_euro_kg` et `dosage_pct`
+> à `null`, statut « indisponible ») a été **validé par la Tech le 02/12**. Le reste de cette
+> section est **proposé et en attente de confirmation** : les champs sont codés et présents dans
+> l'API et le cache, mais peuvent encore changer.
+
+Pour les cartes de l'écran « Choisir » du prototype Product. **Uniquement des ajouts** : aucun
+champ de `/parcours` n'est renommé ni supprimé. La requête ne change pas. Les mêmes champs
+sont calculés en local (API) et enregistrés dans le cache de production. Aucune donnée n'est
+inventée : chaque valeur vient de la banque DEMO (fictive, et signalée comme telle), du
+catalogue Open Food Facts, ou d'une règle fixe écrite ci-dessous.
+
+**Nouveaux champs de chaque arôme (`aromes[]`)**
+
+| Champ                 | Type           | Règle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `nom_arome`           | string         | Noms de **toutes** les références DEMO de la piste, joints par « + », puis « <Arôme> (sur mesure) » pour chaque arôme sans référence. Ex. « Mangue Alphonso + Fruit de la passion », « Mangue Alphonso + Amande (sur mesure) ». Les 3 cartes ont des noms différents : une piste qui retombe sur le même nom qu'une piste déjà retenue (ex. « yuzu » et « yuzu + agrumes » → DEMO-010) est remplacée par la piste suivante du marché                                                                               |
+| `conseil_utilisation` | string         | **Une phrase courte pour la carte**, selon le type de produit, ex. « Convient aux yaourts et desserts lactés ; dosage à définir avec un aromaticien Givaudan. » Aucun dosage chiffré. Sans référence : « Création sur mesure : usage et dosage à définir avec un aromaticien Givaudan. » Référence qui existe sans le label demandé : « Convient aux yaourts et desserts lactés ; référence sans le label bio pour Mangue Alphonso, dosage à définir avec un aromaticien Givaudan. » (pas « création sur mesure ») |
+| `conseil_detail`      | string \| null | Détail pour une vue dépliée : forme et applications de chaque référence DEMO, ex. « Mangue Alphonso (DEMO-025) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés ». `null` sans référence                                                                                                                                                                                                                                                                                        |
+| `profil_sur_5_statut` | string         | `"fictif"` (profil de la banque DEMO) ; `"indisponible"` quand `profil_sur_5` est `null` (aucune référence)                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `prix_euro_kg`        | null           | Toujours `null` : aucun prix validé par Product                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `dosage_pct`          | null           | Toujours `null` : aucun dosage validé par Product                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `prix_dosage_statut`  | string         | Toujours `"indisponible"`. Aucun prix métier ni dosage n'est transmis ; le front peut présenter une simulation séparée, explicitement fictive et non contractuelle, conformément au choix Product/Tech.                                                                                                                                                                                                                                                                                                            |
+
+Les champs existants (`label`, `description`, `usage`, `profil_sur_5`…) ne changent pas.
+
+**Nouveaux champs de la réponse**
+
+| Champ                   | Type   | Règle                                                                                                                                                                                                                                                                                            |
+| ----------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `profil_demande`        | objet  | `{ "Fruité", "Sucré", "Acidulé" }` sur 5, pour le marqueur de comparaison. Fruité = 4 ; Sucré selon `sugar` : peu 2, sans 1 ; `null` = **non précisé** (`sugar` absent ou `classique`, qui n'est pas une contrainte) ; Acidulé selon `q1` (mure 2, acidulee 4, exotique 4, nsp ou absent `null`) |
+| `profil_demande_statut` | string | Toujours `"indicatif"` : règle fixe, pas une mesure                                                                                                                                                                                                                                              |
+| `reperes_marche`        | objet  | Repères tirés du catalogue Open Food Facts, voir ci-dessous                                                                                                                                                                                                                                      |
+
+`reperes_marche` :
+
+| Champ                 | Règle                                                                                                                                                                                                                                                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type_produit`        | Type du moteur (`null` pour un produit en texte libre)                                                                                                                                                                                                                                                                                            |
+| `categorie`           | Catégorie(s) du catalogue étudiée(s) (`query_category`), ex. `["desserts_aromatises"]` ; tout le catalogue Flavors si texte libre                                                                                                                                                                                                                 |
+| `nb_produits_du_type` | Produits du catalogue de ce type (ex. 1 047 yaourts)                                                                                                                                                                                                                                                                                              |
+| `nb_produits_etudies` | Produits du marché étudiés (les 50 plus proches, ou moins après filtres)                                                                                                                                                                                                                                                                          |
+| `aromes_observes`     | Les 5 arômes les plus cités dans les produits étudiés, `[{ "arome", "nb_produits" }]` (déjà calculés par le moteur)                                                                                                                                                                                                                               |
+| `arome_principal`     | `{ "arome", "nb_produits_du_type" }` : produits du type, dans tout le catalogue, qui citent l'arôme principal (nom ou ingrédients). Ex. mangue : 30 yaourts                                                                                                                                                                                       |
+| `provenance`          | `{ "source", "licence", "export", "revision", "date", "nb_produits_catalogue" }`, lus dans `data/processed/sample_v1.meta.json` (`nb_produits_catalogue` = catalogue publié, 8 943), plus `catalogue_utilise` (`"complet"` ou `"echantillon"`) et `nb_produits_catalogue_utilise` (8 943 ou 1 000) : le catalogue réellement chargé par le moteur |
+
+**Exemple réel : parcours pilote** (`product: yaourt`, `fruits: [mangue, fruit-de-la-passion]`,
+`q1: mure`, `q2: onctueux`, sans `sugar`). Réponse complète, telle que l'API `v2.4.0-parcours` la
+renvoie (02/12). Cette réponse n'est pas dans notre export : la Tech la calcule avec
+`scripts/preparer-cache-pilote.mjs` en appelant cette API.
+
+```json
+{
+  "compris": {
+    "type_produit": "yaourt",
+    "aromes": ["mangue", "fruit de la passion"],
+    "contraintes": []
+  },
+  "nb_produits_etudies": 50,
+  "aromes": [
+    {
+      "id": "mangue+fruit-de-la-passion",
+      "rang": 1,
+      "label": "Mangue + fruit de la passion",
+      "aromes": ["mangue", "fruit de la passion"],
+      "proximite": "Très proche",
+      "description": "Mangue Alphonso : mangue mûre, exotique, juteuse ; Fruit de la passion : passion tropicale, acidulée, parfumée.",
+      "explication": "Mangue + fruit de la passion : l'association que vous avez choisie. 4 des 7 produits à la mangue étudiés l'utilisent.",
+      "profil_sur_5": {
+        "Fruité": 4,
+        "Sucré": 3,
+        "Acidulé": 4
+      },
+      "usage": "Convient aux boissons, aux produits laitiers (yaourts, desserts lactés) et aux produits sucrés (desserts, glaces, confiserie).",
+      "references": ["DEMO-025", "DEMO-035"],
+      "sans_reference": [],
+      "nb_produits_marche": 4,
+      "nom_arome": "Mangue Alphonso + Fruit de la passion",
+      "conseil_utilisation": "Convient aux yaourts et desserts lactés ; dosage à définir avec un aromaticien Givaudan.",
+      "conseil_detail": "Mangue Alphonso (DEMO-025) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés ; Fruit de la passion (DEMO-035) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés.",
+      "profil_sur_5_statut": "fictif",
+      "prix_euro_kg": null,
+      "dosage_pct": null,
+      "prix_dosage_statut": "indisponible"
+    },
+    {
+      "id": "mangue",
+      "rang": 2,
+      "label": "Mangue",
+      "aromes": ["mangue"],
+      "proximite": "Proche",
+      "description": "Mangue Alphonso : mangue mûre, exotique, juteuse.",
+      "explication": "Mangue seule : un goût franc, facile à reconnaître. 7 des 50 produits les plus proches de votre projet l'utilisent.",
+      "profil_sur_5": {
+        "Fruité": 5,
+        "Sucré": 4,
+        "Acidulé": 2
+      },
+      "usage": "Convient aux boissons, aux produits laitiers (yaourts, desserts lactés) et aux produits sucrés (desserts, glaces, confiserie).",
+      "references": ["DEMO-025"],
+      "sans_reference": [],
+      "nb_produits_marche": 7,
+      "nom_arome": "Mangue Alphonso",
+      "conseil_utilisation": "Convient aux yaourts et desserts lactés ; dosage à définir avec un aromaticien Givaudan.",
+      "conseil_detail": "Mangue Alphonso (DEMO-025) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés.",
+      "profil_sur_5_statut": "fictif",
+      "prix_euro_kg": null,
+      "dosage_pct": null,
+      "prix_dosage_statut": "indisponible"
+    },
+    {
+      "id": "mangue+amande",
+      "rang": 3,
+      "label": "Mangue + amande",
+      "aromes": ["mangue", "amande"],
+      "proximite": "Alternative",
+      "description": "Mangue Alphonso : mangue mûre, exotique, juteuse ; création sur mesure pour l'arôme amande (aucune référence proche dans la banque).",
+      "explication": "Mangue + amande : une association rare sur le marché (1 produit), qui peut vous démarquer tout en restant crédible.",
+      "profil_sur_5": {
+        "Fruité": 5,
+        "Sucré": 4,
+        "Acidulé": 2
+      },
+      "usage": "Convient aux boissons, aux produits laitiers (yaourts, desserts lactés) et aux produits sucrés (desserts, glaces, confiserie).",
+      "references": ["DEMO-025"],
+      "sans_reference": ["amande"],
+      "nb_produits_marche": 1,
+      "nom_arome": "Mangue Alphonso + Amande (sur mesure)",
+      "conseil_utilisation": "Convient aux yaourts et desserts lactés ; amande sur mesure, dosage à définir avec un aromaticien Givaudan.",
+      "conseil_detail": "Mangue Alphonso (DEMO-025) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés.",
+      "profil_sur_5_statut": "fictif",
+      "prix_euro_kg": null,
+      "dosage_pct": null,
+      "prix_dosage_statut": "indisponible"
+    }
+  ],
+  "profil_demande": {
+    "Fruité": 4,
+    "Sucré": null,
+    "Acidulé": 2
+  },
+  "profil_demande_statut": "indicatif",
+  "reperes_marche": {
+    "type_produit": "yaourt",
+    "categorie": ["desserts_aromatises"],
+    "nb_produits_du_type": 1047,
+    "nb_produits_etudies": 50,
+    "aromes_observes": [
+      {
+        "arome": "vanille",
+        "nb_produits": 18
+      },
+      {
+        "arome": "citron",
+        "nb_produits": 11
+      },
+      {
+        "arome": "fraise",
+        "nb_produits": 9
+      },
+      {
+        "arome": "mangue",
+        "nb_produits": 7
+      },
+      {
+        "arome": "framboise",
+        "nb_produits": 6
+      }
+    ],
+    "arome_principal": {
+      "arome": "mangue",
+      "nb_produits_du_type": 30
+    },
+    "provenance": {
+      "source": "Open Food Facts",
+      "licence": "ODbL 1.0 (base) / DbCL (contenu)",
+      "export": "https://huggingface.co/datasets/openfoodfacts/product-database",
+      "revision": "99d3492",
+      "date": "2026-11-10",
+      "nb_produits_catalogue": 8943,
+      "catalogue_utilise": "complet",
+      "nb_produits_catalogue_utilise": 8943
+    }
+  },
+  "sans_resultat": false,
+  "remarques": [],
+  "version_modele": "v2.4.0-parcours",
+  "attribution": "Étude de marché réalisée sur des données d'Open Food Facts (ODbL)"
+}
+```
+
+**Cache : format inchangé**
+
+- **Clés :** toujours `produit|fruit1|fruit2|sucre`, à 4 parties, pour tous les niveaux, avec la
+  règle de repli en 5 étapes. Format vérifié par `scripts/importer-cache-parcours.mjs` (Tech) en
+  mode `--check`. Une clé étendue `…|q1|q2` a été essayée puis abandonnée (accord avec la Tech,
+  02/12) : Nest compare déjà `q1` et `q2` dans `demande`.
+- **Pilote :** absent de notre export ; ajouté par le script de complément de la Tech
+  (`scripts/preparer-cache-pilote.mjs`, 8 réponses : 2 ordres de fruits × 4 sucres), qui
+  s'arrête si une de ses clés existe déjà.
+- **Nouveaux champs :** chaque `reponse` du cache contient les champs enrichis ci-dessus ;
+  les schémas de Nest les laissent passer (`passthrough`).
+- **`index.json` :** `version_modele` `v2.4.0-parcours` et `version_contrat`.
+- **Cache du 02/12 (revue de la PR #45) :** 1 946 clés (N0 : 2, N1 : 486, N2 : 1 458), 8,60 Mo,
+  `--verifier` sans erreur (il contrôle aussi « 3 `nom_arome` différents » et
+  `profil_demande.Sucré` cohérent avec `sugar`). Par rapport au cache précédent : les 1 946
+  réponses gagnent les 2 champs de `provenance` ; 64 réponses changent de pistes (cartes en
+  double remplacées). Les 486 copies « classique » sont identiques à N1 (`Sucré` `null`). Rien
+  d'autre ne change.
+- **Import de la Tech (`--check`) :** « Export validé : 1946 réponses », avec l'importeur actuel,
+  inchangé (option C : `Sucré` `null` pour `classique` dans l'API comme dans le cache).
+
+**Choix proposés, en attente de confirmation** (seuls prix et dosage « indisponible » sont validés)
+
+1. **Clés N0 :** inchangées (`yaourt|mangue|coco|peu`, `glace|mangue|fruit-de-la-passion|sans`) ;
+   pas de clé étendue (décidé avec la Tech le 02/12).
+2. **`nom_arome` :** noms de toutes les références, plus « (sur mesure) » pour un arôme sans
+   référence (voir le tableau).
+3. **Profil de la demande :** échelle sur 5 (peu 2, sans 1), à la place de l'échelle sur 3 de
+   Q6 ; `classique` donne `Sucré` `null` (« non précisé », option C de la revue de la PR #45).
+4. **Version :** `version_modele` passe de `v2.3.0-parcours` à `v2.4.0-parcours`.
 
 > **V2.2.2 (revue de la PR #18) : uniquement des ajouts de champs**, aucun renommage ni aucune
 > suppression. Nouveaux champs : `compris.profil`, `pistes[].references_sans_label`, et
@@ -421,7 +676,7 @@ trouvée.
 | `solutions`      | liste de références | TasteSolutions ajoutées selon les contraintes (« peu sucré » → Sweetness) ; vide sinon                                                                                  |
 | `brief`          | objet \| null       | `null` tant qu'aucune piste n'est choisie                                                                                                                               |
 | `echantillons`   | objet \| null       | `null`, ou brouillon de demande d'échantillons (statut `brouillon_non_envoye`)                                                                                          |
-| `version_modele` | string              | `v2.3.0-affiner`                                                                                                                                                        |
+| `version_modele` | string              | `v2.3.1-affiner`                                                                                                                                                        |
 | `attribution`    | string              | Mention ODbL **à afficher**                                                                                                                                             |
 
 ### Guidage optionnel
@@ -718,7 +973,7 @@ banque.
     "date": "2026-11-12",
     "brief_client": "je voudrais créer une boisson / pétillante, goût citron vert, pas trop sucrée / elle doit être bio / Peut-être 5 000 bouteilles pour tester"
   },
-  "version_modele": "v2.3.0-affiner",
+  "version_modele": "v2.3.1-affiner",
   "attribution": "Étude de marché réalisée sur des données d'Open Food Facts (ODbL)"
 }
 ```

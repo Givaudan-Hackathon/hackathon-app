@@ -12,6 +12,7 @@ import {
   parcoursRequestSchema,
   parcoursDataResponseSchema,
   type ParcoursResponse,
+  type ParcoursConfig,
 } from '../contracts/parcours.js';
 import {
   dataRequestTimedOut,
@@ -47,6 +48,11 @@ export class ParcoursService {
     @Inject(ParcoursCacheService)
     private readonly cache: ParcoursCacheService,
   ) {}
+
+  async config(): Promise<ParcoursConfig> {
+    if (!isPublicDemo()) return { mode: 'direct' };
+    return { mode: 'cache', ...(await this.cache.guide()) };
+  }
 
   async recommend(payload: unknown): Promise<ParcoursResponse> {
     const request = parcoursRequestSchema.safeParse(payload);

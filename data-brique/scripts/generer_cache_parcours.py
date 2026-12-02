@@ -15,10 +15,13 @@ modèle Pydantic de l'API : elles ont exactement le format de POST /parcours.
 
 Niveaux :
   N0 : exemple_reponses_demo et les 2 exemples de Q7 (réponses exactes, avec nuance, texture, desc) ;
+       le parcours pilote n'est PAS ici : il est ajouté par scripts/preparer-cache-pilote.mjs (Tech) ;
   N1 : produit + 1 fruit ;
   N2 : produit + 1 fruit + sucre ;
   N3 : produit + 2 fruits ; N4 : produit + 2 fruits + sucre (non calculés, seulement estimés).
-Clé : "produit|fruit1|fruit2|sucre", ids du parcours, "-" si absent.
+Clé : "produit|fruit1|fruit2|sucre", ids du parcours, "-" si absent (tous les niveaux). La nuance (q1)
+et la texture (q2) restent dans "demande" : Nest les compare et signale une réponse « partielle ».
+Format vérifié par scripts/importer-cache-parcours.mjs (clé à 4 parties, règle de repli en 5 étapes).
 """
 import argparse
 import json
@@ -34,6 +37,7 @@ sys.path.insert(0, str(RACINE))
 PARCOURS_JSON = RACINE / "docs" / "parcours_product_2026-12-01.json"
 SORTIE = RACINE / "data" / "cache_parcours"
 SAUVEGARDE_TOUS_LES = 25  # réponses calculées entre deux écritures du fichier produit
+VERSION_CONTRAT = "v2.4.0-parcours (issue #44 : champs enrichis ; clés à 4 parties inchangées)"
 REGLE_REPLI = [
     {"etape": 1, "cle": "produit|fruit1|fruit2|sucre", "description": "clé exacte"},
     {"etape": 2, "cle": "produit|fruit1|fruit2|-", "description": "sans le sucre"},
@@ -153,7 +157,8 @@ def generer(niveaux: list[str], valeurs: dict, cache: Cache, calcul: Calcul) -> 
             k, produit = cle(demande), demande["product"]
             n1 = f"{produit}|{demande['fruits'][0]}|-|-"
             if niveau == "N2" and demande.get("sugar") == "classique" and n1 in cache.reponses(produit):
-                # « sucré comme d'habitude » n'ajoute aucune contrainte : même calcul que N1
+                # « sucré comme d'habitude » n'ajoute aucune contrainte : même réponse que N1, y compris
+                # profil_demande.Sucré = null (« non précisé », option C de la revue de la PR #45)
                 entree = {"niveau": niveau, "demande": demande, "copie_de": n1,
                           "reponse": cache.reponses(produit)[n1]["reponse"]}
             else:
@@ -197,13 +202,16 @@ def ecrire_index(valeurs: dict, cache: Cache, calcul_version: str, duree_moyenne
                          "taille_estimee_mo": round(total * octets_par_cle / 1e6, 1)}
     index = {
         "version_modele": calcul_version,
+        "version_contrat": VERSION_CONTRAT,
         "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source_parcours": f"parcours Product version {valeurs['version']}",
         "format_cle": "produit|fruit1|fruit2|sucre (ids du parcours Q1, Q3, Q6 ; « - » si absent)",
         "format_entree": "{niveau, demande, reponse} ; reponse a exactement le format de POST /parcours ; "
-                         "copie_de : clé N1 recopiée (sucre « classique » = aucune contrainte)",
+                         "copie_de : clé N1 recopiée à l'identique (sucre « classique » = aucune contrainte, "
+                         "profil_demande.Sucré null)",
         "niveaux_couverts": couverts,
-        "niveaux": {"N0": "exemple_reponses_demo et exemples Q7 (réponses exactes)",
+        "niveaux": {"N0": "exemple_reponses_demo et exemples Q7 (réponses exactes) ; pilote ajouté par "
+                          "scripts/preparer-cache-pilote.mjs",
                     "N1": "produit + 1 fruit", "N2": "produit + 1 fruit + sucre",
                     "N3": "produit + 2 fruits (non calculé)", "N4": "produit + 2 fruits + sucre (non calculé)"},
         "nombre_cles": n_cles, "cles_par_niveau": par_niveau, "cles_par_produit": par_produit,
@@ -213,8 +221,9 @@ def ecrire_index(valeurs: dict, cache: Cache, calcul_version: str, duree_moyenne
         "regle_repli": REGLE_REPLI,
         "duree_moyenne_s_par_reponse": round(duree_moyenne, 3) if duree_moyenne else None,
         "non_calcules": estimation,
-        "avertissement": "Références DEMO et profil_sur_5 fictifs ; étude de marché sur Open Food Facts (ODbL), "
-                         "attribution à afficher. Aucun prix, aucun dosage, aucune marque.",
+        "avertissement": "Références DEMO et profil_sur_5 fictifs ; profil_demande indicatif ; étude de marché "
+                         "sur Open Food Facts (ODbL), attribution à afficher. Aucune marque ; prix_euro_kg et "
+                         "dosage_pct toujours null (statut « indisponible »).",
     }
     (SORTIE / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return index
@@ -243,7 +252,7 @@ def marques_du_catalogue() -> set[str]:
 
 
 def verifier(cache: Cache) -> dict:
-    """3 arômes, aucun prix ni dosage, aucune marque du catalogue (colonne brands).
+    """3 arômes aux nom_arome différents, aucun prix ni dosage, aucune marque du catalogue (colonne brands).
 
     Le texte de /parcours est entièrement généré par gabarits, sans LLM : il ne contient que des noms
     d'arômes, le type de produit et les textes de la banque DEMO. Ces sources sont autorisées (comme
@@ -252,21 +261,42 @@ def verifier(cache: Cache) -> dict:
     listés pour relecture : c'est par eux seuls qu'un nom du commerce pourrait entrer."""
     import pandas as pd
     from src.moteur_v22 import BANQUE_DEFAUT, _mots
+    from src.parcours import APPLICATIONS, SUCRE_SUR_5, USAGES_COURTS, VERSION_PARCOURS
     banque = pd.read_csv(BANQUE_DEFAUT, dtype=str).fillna("")
-    texte_banque = " | ".join(banque["nom"] + " | " + banque["profil_sensoriel"])
+    texte_banque = " | ".join(banque["nom"] + " | " + banque["profil_sensoriel"] + " | " + banque["forme"])
+    # gabarits fixes du code (conseil_utilisation, conseil_detail)
+    gabarits = " | ".join([*USAGES_COURTS.values(), *APPLICATIONS.values(), "sur mesure"])
     marques = marques_du_catalogue()
     erreurs, sans_resultat, n, aromes = [], 0, 0, set()
-    prix = re.compile(r"prix|dosage|€|eur|euros?", re.IGNORECASE)
+    # sur les valeurs texte (les clés prix_euro_kg, dosage_pct… existent) ; « dosage » n'est permis
+    # que dans la phrase de renvoi vers un aromaticien
+    prix = re.compile(r"prix|tarif|dosage|€|\beur\b|euros?|\d\s*%|\d\s*(?:g|mg|ppm)\b", re.IGNORECASE)
     for produit, k, entree in cache.toutes():
         r, n = entree["reponse"], n + 1
         if len(r["aromes"]) != 3 or [a["rang"] for a in r["aromes"]] != [1, 2, 3]:
             erreurs.append((k, "pas 3 arômes"))
-        if prix.search(json.dumps(r, ensure_ascii=False)):
+        sucre_attendu = SUCRE_SUR_5.get(entree["demande"].get("sugar") or "")
+        if r.get("profil_demande", {}).get("Sucré") != sucre_attendu:  # revue PR #45, point 1
+            erreurs.append((k, f"profil_demande.Sucré {r.get('profil_demande', {}).get('Sucré')} au lieu de "
+                               f"{sucre_attendu}"))
+        noms = [a.get("nom_arome") for a in r["aromes"]]
+        if len(set(noms)) != len(noms):  # revue PR #45 : deux cartes ne doivent pas porter le même nom
+            erreurs.append((k, f"nom_arome en double {noms}"))
+        if prix.search(_valeurs_texte(r).replace("dosage à définir avec un aromaticien Givaudan", "")):
             erreurs.append((k, "prix ou dosage"))
+        if any(a.get("prix_euro_kg") is not None or a.get("dosage_pct") is not None
+               or a.get("prix_dosage_statut") != "indisponible" for a in r["aromes"]):
+            erreurs.append((k, "prix ou dosage non null"))
+        if r.get("version_modele") != VERSION_PARCOURS or "reperes_marche" not in r:
+            erreurs.append((k, f"version {r.get('version_modele')}"))
         noms_aromes = [x for a in r["aromes"] for x in a["aromes"]] + r["compris"]["aromes"]
         aromes.update(noms_aromes)
+        m = r.get("reperes_marche", {})
         autorise = _mots(" | ".join([_valeurs_texte(entree["demande"]), *noms_aromes,
-                                     str(r["compris"]["type_produit"]), texte_banque, "aucun aucune"]))
+                                     str(r["compris"]["type_produit"]), texte_banque, "aucun aucune",
+                                     gabarits, _valeurs_texte(m.get("aromes_observes", [])),
+                                     _valeurs_texte(m.get("provenance", {}))]))
+        aromes.update(o["arome"] for o in m.get("aromes_observes", []))
         texte = _mots(_valeurs_texte(r))
         trouvees = sorted(m.strip() for m in marques if m in texte and m not in autorise)
         if trouvees:

@@ -7,6 +7,7 @@ export async function openYogurtAmbiances(page: Page) {
     .locator('.composer-choice--product')
     .filter({ has: page.getByText('Yaourt', { exact: true }) })
     .click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Une envie pour votre yaourt ?' }),
   ).toBeVisible();
@@ -31,6 +32,7 @@ export async function preparePilot(page: Page) {
   await page.locator('[data-fruit-id="fruit-de-la-passion"]').click();
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: /^Mûre et juteuse/ }).click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: /^Onctueux/ }).click();
   await page.getByRole('button', { name: 'Voir le récapitulatif' }).click();
   await expect(
@@ -38,10 +40,11 @@ export async function preparePilot(page: Page) {
   ).toBeVisible();
 }
 
-export async function completeSample(page: Page) {
-  await page
-    .getByRole('radio', { name: 'Mangue + fruit de la passion', exact: true })
-    .check();
+export async function completeSample(
+  page: Page,
+  aromaName = 'Mangue + fruit de la passion',
+) {
+  await page.getByRole('radio', { name: aromaName, exact: true }).check();
   await page.getByRole('button', { name: /^Demander un échantillon/ }).click();
   await page.getByRole('radio', { name: 'Je prépare un lancement' }).check();
   await page.getByRole('radio', { name: '500 kg à 5 t', exact: true }).check();
@@ -55,7 +58,7 @@ export async function completeSample(page: Page) {
   });
   await expect(
     summary.getByRole('heading', {
-      name: 'Mangue + fruit de la passion',
+      name: aromaName,
       exact: true,
     }),
   ).toHaveCount(1);
