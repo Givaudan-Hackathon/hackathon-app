@@ -103,6 +103,19 @@ def test_glace_mangue_passion_sans_sucre_ajoute(client):
     assert r["nb_produits_etudies"] <= 50
 
 
+def test_yaourt_mangue_bio_signale_le_label_absent(client):
+    r = _parcours(client, {"product": "yaourt", "fruits": ["mangue"], "q1": "mure",
+                           "desc": "Je cherche un arôme bio."})
+    _format_q8(r)
+    assert r["compris"]["contraintes"] == ["bio"]
+    mangue = next(a for a in r["aromes"] if a["id"] == "mangue")
+    assert "Label absent (bio)" in mangue["description"]
+    assert "Mangue Alphonso" in mangue["description"]
+    assert mangue["references"] == []
+    assert mangue["sans_reference"] == []
+    assert r["sans_resultat"] is False
+
+
 def test_sucre_peu_et_sans_restent_distincts(client):
     peu = _parcours(client, {**GLACE, "sugar": "peu", "desc": None})
     sans = _parcours(client, {**GLACE, "desc": None})
@@ -253,3 +266,18 @@ def test_produit_libre_reperes_sur_tout_le_catalogue(client):
     assert m["type_produit"] is None
     assert len(m["categorie"]) > 1
     assert m["nb_produits_du_type"] == len(principal.moteur_v22.flavors)
+
+
+def test_reference_sans_le_label_pas_creation_sur_mesure(client):
+    """Mangue bio : Mangue Alphonso existe, mais pas en bio. Ce n'est pas une création sur mesure :
+    le conseil dit quel label manque (résultat attendu écrit avant d'exécuter le code)."""
+    r = _parcours(client, {"product": "yaourt", "fruits": ["mangue"], "q1": "mure",
+                           "desc": "Je cherche un arôme bio."})
+    mangue = next(a for a in r["aromes"] if a["id"] == "mangue")
+    assert mangue["references"] == [] and mangue["sans_reference"] == []
+    assert mangue["nom_arome"] == "Mangue Alphonso (sans bio)"
+    assert mangue["conseil_utilisation"] == (
+        "Convient aux yaourts et desserts lactés ; référence sans le label bio pour Mangue Alphonso, "
+        "dosage à définir avec un aromaticien Givaudan.")
+    assert "sur mesure" not in mangue["conseil_utilisation"]
+    assert mangue["profil_sur_5"] is None and mangue["profil_sur_5_statut"] == "indisponible"

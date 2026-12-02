@@ -23,8 +23,8 @@ se trouvent dans le [journal des ADR](docs/adr/README.md).
 Les deux Tech leads maîtrisent React et NestJS. Le choix React/Tailwind est
 confirmé par Christopher pour le prototype et réalisé dans le ticket #20.
 L’ADR 0009 est acceptée et la migration du socle API vers NestJS est fusionnée
-(PR #27). Les ADR 0007 et 0010 restent proposés. Le parcours React appelle `POST /api/conversation` dans Nest, qui relaie vers
-Python. Le paiement et le dépôt restent simulés.
+(PR #27). Les ADR 0007 et 0010 restent proposés. Le parcours React appelle `POST /api/parcours` dans Nest, qui relaie vers
+Python en développement. La demande d’échantillon reste simulée.
 
 Le diagnostic API affiche l’état de PostgreSQL et les échanges enregistrés.
 Son formulaire appelle `POST /api/questions`, interroge Ollama puis conserve la
@@ -73,14 +73,18 @@ dans l’environnement avant de lancer le conteneur.
 
 ```bash
 docker build -f Dockerfile.production -t hackathon-app:production .
-docker run --rm -p 127.0.0.1:3080:3000 --env DATABASE_URL hackathon-app:production
+docker run --rm -p 127.0.0.1:3080:3000 --env DATABASE_URL \
+  -e PARCOURS_CACHE_VERSION=parcours-2026-12-01-v2.3.0 hackathon-app:production
 ```
 
 Ouvrir http://localhost:3080. `GET /api/health/live` répond sans solliciter
 PostgreSQL et sert de sonde Render. `GET /api/health` vérifie la connexion
-PostgreSQL. Le mode public renvoie 503 pour la conversation pendant la
-préparation du cache. Voir les [décisions de déploiement](docs/adr/0011-deploiement.md)
-et de [cache conversationnel](docs/adr/0012-cache-conversationnel.md).
+PostgreSQL. Le mode public lit le cache précalculé pour `POST /api/parcours`.
+L’ancien endpoint conversation reste indisponible en mode public.
+Initialiser le schéma, importer et activer le jeu selon la
+[procédure de préparation du cache](docs/CACHE-PARCOURS.md), puis consulter les
+[décisions de déploiement](docs/adr/0011-deploiement.md) et de
+[cache conversationnel](docs/adr/0012-cache-conversationnel.md).
 
 ### Vérifier la connexion à Neon en local
 
@@ -91,7 +95,8 @@ PostgreSQL existant en mode public.
 
 ```bash
 npm run build
-APP_MODE=public-demo PORT=3080 node --env-file=.env.local api/dist/main.js
+APP_MODE=public-demo PORT=3080 PARCOURS_CACHE_VERSION=parcours-2026-12-01-v2.3.0 \
+  node --env-file=.env.local api/dist/main.js
 ```
 
 Dans un autre terminal, `curl --fail http://127.0.0.1:3080/api/health` vérifie
@@ -100,28 +105,21 @@ variable dans l’environnement du service.
 
 ## Prototype client React
 
-Le [cadrage web](docs/ARCHITECTURE-WEB.md), livré dans le ticket #19 / PR #22,
-fixe les fonctionnalités, l’état du parcours et les adaptateurs. Le
-[ticket #20](https://github.com/Givaudan-Hackathon/hackathon-app/issues/20)
-réalise le parcours invité : décrire un projet, préciser son besoin, comparer
-jusqu’à trois pistes illustrées, relire et simuler une demande. Cinq ingrédients
-sont couverts : citron vert, citron jaune, pamplemousse, vanille et fraise.
+Le parcours « Composer un arôme » reprend la composition visuelle du prototype
+Product dans React. Il guide le client du choix du produit jusqu’à la demande
+simulée. React envoie les choix à `POST /api/parcours`. En développement, NestJS
+relaie vers Python et valide la réponse avec le contrat Zod partagé
+`api/src/contracts/parcours.ts`. Les coordonnées restent dans le navigateur.
 
-Le parcours affiche cinq étapes nommées et navigables : Votre idée, Affiner,
-Choisir, Paiement et Votre demande. Les propositions précèdent la conversation
-à l’étape Choisir. Revenir en arrière conserve la description, le message en
-cours et les coordonnées ; modifier le brief invalide sa sélection et son
-paiement fictif.
+Dans l’écran Résultats, le site affiche les recommandations, l’attribution et
+les limites de l’étude renvoyées par Data. En production, la provenance et la
+couverture exacte ou partielle sont indiquées ; une demande hors cache est
+orientée vers la modification du projet, sans appel IA ni recommandation fictive.
 
-Une demande d’échantillon est précédée d’un **paiement fictif de 10 €**, montant
-de démonstration choisi par Christopher. Aucune donnée bancaire n’est saisie,
-aucun prestataire n’est appelé et aucun débit n’a lieu. Le panneau permet de
-tester un paiement accepté ou refusé. Un paiement réussi débloque le formulaire,
-puis le client confirme explicitement sa demande. Une demande de contact avec
-un expert reste accessible sans paiement.
-
-Le mode par défaut est connecté : configurer `api/.env` depuis son exemple,
-notamment `DATA_API_BASE_URL`, puis démarrer Python et les deux workspaces :
+Le mode par défaut est connecté. Renseigner `DATA_API_BASE_URL` dans `api/.env`
+à partir de son exemple, puis démarrer Python, PostgreSQL et les deux workspaces.
+Voir la [documentation Data](data-brique/docs/reproduire.md) pour utiliser
+Ollama avec le modèle d’embeddings et l’index du catalogue.
 
 ```bash
 # Dans un terminal, depuis data-brique/ (environnement Python séparé)
@@ -136,22 +134,10 @@ npm ci
 npm run dev
 ```
 
-Ouvrir http://localhost:5173. `web/.env.example` décrit le proxy Vite vers Nest,
-le délai navigateur et le mode `VITE_CONVERSATION_MODE=demo` explicite pour
-travailler sans backend. Une panne HTTP n’active jamais ce simulateur. Le délai
-Nest inclut la lecture du corps Python ; une réponse invalide est refusée.
-Recharger la page réinitialise le projet. Les coordonnées ne sont ni transmises ni stockées ; aucun e-mail,
-échantillon ou commande n’est envoyé. Les photos et les fontes sont locales ;
-les [prompts des visuels](web/src/assets/README.md) sont conservés.
-
-Le contrat V2 de la [PR Data #18](https://github.com/Givaudan-Hackathon/hackathon-app/pull/18)
-a servi à construire le simulateur (source `09d22f3`). La brique Python est
-reliée par Nest au front : le contrat Zod commun dans
-`api/src/contracts/conversation.ts` valide chaque snapshot. Les questions à choix
-sont fournies par Python avec `guidage: true`, sans liste métier codée dans React.
-Les composants dépendent d’une interface de service indépendante des fixtures.
-Le brouillon Data reste distinct du dépôt applicatif et de l’acceptation
-commerciale d’une commande.
+Ouvrir http://localhost:5173. `web/.env.example` décrit le proxy Vite vers Nest.
+La configuration explicite `VITE_CONVERSATION_MODE=demo` charge l’ancien atelier
+conversationnel simulé. La demande d’échantillon du parcours « Composer un
+arôme » reste une simulation. Recharger la page réinitialise le projet.
 
 Le test technique historique est accessible à http://localhost:5173/diagnostic.html
 et requiert l’API NestJS/PostgreSQL démarrée. Le build produit les deux pages.
@@ -171,8 +157,8 @@ npm run build
 
 Pour les vérifications navigateur, installer le Chromium Playwright et ses
 bibliothèques système dans l’environnement de test, puis lancer `npm run test:e2e`.
-Les tests contrôlés couvrent les formats 1440 et 360 px, les pannes HTTP,
-la reprise et l’annulation. Le scénario réel s’exécute sur les trois services
+Les tests contrôlés couvrent les formats 1440 et 360 px, la composition animée
+et statique, les pannes HTTP et la reprise. Le scénario réel s’exécute sur les trois services
 déjà démarrés : `GIVAUDAN_LIVE_URL=http://127.0.0.1:5173 npx playwright test
 --config web/playwright.live.config.ts`. Il contacte Python, qui peut utiliser
 son moteur de repli si Ollama est absent ; ce test ne mesure pas la qualité du LLM. Les captures et traces restent

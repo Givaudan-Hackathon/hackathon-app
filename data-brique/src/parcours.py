@@ -173,18 +173,24 @@ class Parcours:
         noms += [f"{a[0].upper()}{a[1:]} (sur mesure)" for a in trouve["manquants"]]
         return " + ".join(noms)
 
-    def _conseil(self, codes: list[str], manquants: list[str], application: str | None) -> str:
-        """Une phrase courte pour la carte ; jamais de dosage chiffré."""
-        if not codes:
+    def _conseil(self, codes: list[str], manquants: list[str], sans_label: list[dict],
+                 application: str | None) -> str:
+        """Une phrase courte pour la carte ; jamais de dosage chiffré. Une référence qui existe sans
+        le label demandé n'est pas une création sur mesure : on dit quel label manque."""
+        if not codes and not sans_label:
             return f"Création sur mesure : usage et {DOSAGE}"
         if application in USAGES_COURTS:  # les références sont déjà filtrées sur cette application
             debut = f"Convient {USAGES_COURTS[application]}"
         else:
             apps = {a for c in codes for a in self.lignes.loc[c, "applications"].split("|")}
-            debut = "Convient " + _phrase_et([USAGES_COURTS[a] for a in USAGES_COURTS if a in apps])                 if apps & set(USAGES_COURTS) else "Usage à valider avec un aromaticien Givaudan"
+            apps |= {a for r in sans_label for a in self.lignes.loc[r["code"], "applications"].split("|")}
+            usages = [USAGES_COURTS[a] for a in USAGES_COURTS if a in apps]
+            debut = f"Convient {_phrase_et(usages)}" if usages else "Usage à valider avec un aromaticien Givaudan"
+        precisions = [f"référence sans le label {_phrase_et(r['labels_manquants'])} pour {r['nom']}"
+                      for r in sans_label]
         if manquants:
-            return f"{debut} ; {_phrase_et(manquants)} sur mesure, {DOSAGE}"
-        return f"{debut} ; {DOSAGE}"
+            precisions.append(f"{_phrase_et(manquants)} sur mesure")
+        return f"{debut} ; " + "".join(f"{x}, " for x in precisions) + DOSAGE
 
     def _conseil_detail(self, codes: list[str]) -> str | None:
         """Forme et applications de chaque référence DEMO (fictives) ; null sans référence."""
@@ -231,11 +237,15 @@ class Parcours:
             self._meta_catalogue = json.loads(META_CATALOGUE.read_text(encoding="utf-8"))
         return self._meta_catalogue
 
-    def _description(self, references: list[dict], sans_reference: list[str]) -> str:
+    def _description(self, references: list[dict], sans_reference: list[str], sans_label: list[dict]) -> str:
         morceaux = [f"{r['nom']} : {r['profil_sensoriel']}" for r in references]
         if sans_reference:
             morceaux.append(f"création sur mesure pour l'arôme {_phrase_et(sans_reference)} "
                             "(aucune référence proche dans la banque)")
+        morceaux.extend(f"label absent ({_phrase_et(r['labels_manquants'])}) pour {r['nom']}"
+                        for r in sans_label)
+        if not morceaux:
+            return "Aucune référence compatible dans la banque."
         texte = " ; ".join(morceaux)
         return texte[0].upper() + texte[1:] + "."
 
@@ -295,12 +305,13 @@ class Parcours:
                 "id": id_piste(p["aromes"]), "rang": rang,
                 "label": " + ".join(p["aromes"])[0].upper() + " + ".join(p["aromes"])[1:],
                 "aromes": p["aromes"], "proximite": PROXIMITES[rang],
-                "description": self._description(trouve["references"], trouve["manquants"]),
+                "description": self._description(trouve["references"], trouve["manquants"], trouve["sans_label"]),
                 "explication": p["explication"], "profil_sur_5": self._profil(codes),
                 "usage": self._usage(codes), "references": codes,
                 "sans_reference": trouve["manquants"], "nb_produits_marche": p["nb_produits"],
                 "nom_arome": self._nom_arome(trouve),
-                "conseil_utilisation": self._conseil(codes, trouve["manquants"], application),
+                "conseil_utilisation": self._conseil(codes, trouve["manquants"], trouve["sans_label"],
+                                                     application),
                 "conseil_detail": self._conseil_detail(codes),
                 "profil_sur_5_statut": "fictif" if codes else "indisponible",
                 "prix_euro_kg": None, "dosage_pct": None, "prix_dosage_statut": "indisponible"})

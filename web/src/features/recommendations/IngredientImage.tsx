@@ -28,6 +28,11 @@ const visuals = new Map<string, { src: string; alt: string }>(
   Object.entries(ingredientVisuals),
 );
 
+visuals.set('menthe', {
+  src: '/assets/composer/sprites/s-menthe.png',
+  alt: 'Feuilles de menthe',
+});
+
 const ingredientPngs = import.meta.glob<string>('../../assets/*.png', {
   eager: true,
   import: 'default',
@@ -62,6 +67,8 @@ const byOption = new Map(
     pamplemousse: 'grapefruit',
     vanille: 'vanilla',
     fraise: 'strawberry',
+    cranberry: 'canneberge',
+    cranberries: 'canneberge',
   }),
 );
 

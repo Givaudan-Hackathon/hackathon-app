@@ -1,549 +1,505 @@
-import { expect, test, type Page } from '@playwright/test';
-import { createMockConversationService } from '../../src/services/adapters/mock-conversation.ts';
+import { expect, test } from '@playwright/test';
+import type { ParcoursResponse } from '../../../api/src/contracts/parcours.ts';
+import {
+  appendPrompt,
+  beginYogurt,
+  completeSample,
+  expectNoOverflow,
+  openYogurtAmbiances,
+  preparePilot,
+} from '../composer-pilot.ts';
 
-test.beforeEach(async ({ page }) => {
-  const service = createMockConversationService({ delay: 80 });
-  await page.route('**/api/conversation', async (route) => {
-    const data = await service.send(route.request().postDataJSON());
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(data),
-    });
+const aromas = [
+  {
+    id: 'mangue+fruit-de-la-passion',
+    rang: 1,
+    label: 'Mangue + fruit de la passion',
+    aromes: ['mangue', 'fruit de la passion'],
+    proximite: 'Très proche',
+  },
+  {
+    id: 'mangue',
+    rang: 2,
+    label: 'Mangue',
+    aromes: ['mangue'],
+    proximite: 'Proche',
+  },
+  {
+    id: 'mangue+vanille',
+    rang: 3,
+    label: 'Mangue + vanille',
+    aromes: ['mangue', 'vanille'],
+    proximite: 'Alternative',
+  },
+] as const;
+
+const result: ParcoursResponse = {
+  compris: {
+    type_produit: 'yaourt',
+    aromes: ['mangue', 'fruit de la passion'],
+    contraintes: [],
+  },
+  nb_produits_etudies: 23,
+  aromes: aromas.map((item) => ({
+    ...item,
+    aromes: [...item.aromes],
+    description: 'Un profil fruité',
+    explication: 'Piste issue de l’étude de marché',
+    profil_sur_5: { Fruité: 4, Sucré: 3, Acidulé: 2 },
+    usage: 'Convient aux yaourts',
+    references: ['DEMO-025'],
+    sans_reference: [],
+    nb_produits_marche: 2,
+  })),
+  sans_resultat: false,
+  remarques: [],
+  version_modele: 'v2.3.0-parcours',
+  attribution: 'Données ODbL.',
+};
+
+test('l’illustration d’accueil occupe la scène sur téléphone', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Le cadrage vertical concerne les téléphones.');
+  await page.goto('/');
+
+  const media = page.locator('.composer-home-visual canvas[data-drawn]');
+  await expect(media).toBeVisible();
+  await expect(media).toHaveCSS('object-fit', 'cover');
+
+  const area = await media.evaluate((canvas) => {
+    const { width, height } = canvas.getBoundingClientRect();
+    return {
+      widthRatio: width / window.innerWidth,
+      heightRatio: height / window.innerHeight,
+    };
   });
+
+  expect(area.widthRatio).toBeGreaterThan(0.95);
+  expect(area.heightRatio).toBeGreaterThan(0.45);
+  await expectNoOverflow(page);
 });
 
-async function selectPiste(page: Page, index = 0) {
-  await page
-    .getByRole('button', { name: /Explorer :/ })
-    .nth(index)
-    .click();
-  await page
-    .getByRole('button', { name: 'Choisir cette piste', exact: true })
-    .click();
-  await page
-    .getByRole('button', { name: 'Vérifier mon brief', exact: true })
-    .first()
-    .click();
-}
+test('la molette parcourt les cartes et libère la page au bord', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'La molette concerne le parcours avec souris.');
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto('/#produit');
 
-async function noOverflow(page: Page) {
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
-}
-async function start(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Une boisson fraîche' }).click();
-  await expect(
-    page.getByRole('heading', { name: '3 pistes pour votre projet' }),
-  ).toBeVisible();
-}
-async function pay(page: Page) {
-  await page
-    .getByRole('checkbox', { name: 'Je confirme mon intérêt', exact: false })
-    .check();
-  await page
-    .getByRole('button', { name: /Simuler le paiement de 10,00/ })
-    .click();
-  await expect(
-    page.getByRole('heading', { name: 'Parlons de votre projet.' }),
-  ).toBeVisible();
-}
-async function fillContact(page: Page) {
-  await page.getByLabel('Où en êtes-vous ?').selectOption('prototype');
-  await page.getByLabel('Produit fini prévu par mois').selectOption('unknown');
-  await page.getByLabel('Prénom et nom').fill('Camille Martin');
-  await page
-    .getByLabel('Société', { exact: true })
-    .fill('Atelier Démonstration');
-  await page.getByLabel('E-mail professionnel').fill('camille@example.com');
-}
+  const cards = page.locator('.composer-products-row .composer-choice-row');
+  await cards.hover();
+  await page.mouse.wheel(0, 180);
+  await expect
+    .poll(() => cards.evaluate((row) => row.scrollLeft))
+    .toBeGreaterThan(0);
 
-test('sans piste, les questions affinent le besoin avant de proposer des arômes', async ({
+  const scrollAllowedAtEdge = await cards.evaluate((row) => {
+    row.scrollLeft = row.scrollWidth;
+    return row.dispatchEvent(
+      new WheelEvent('wheel', { deltaY: 100, cancelable: true, bubbles: true }),
+    );
+  });
+  expect(scrollAllowedAtEdge).toBe(true);
+});
+
+test('parcours animé, résultats structurés et fiche Coordonnées fusionnée', async ({
   page,
 }) => {
-  await page.goto('/');
-  await page
-    .getByRole('textbox', { name: 'Qu’avez-vous envie de créer ?' })
-    .fill('Je veux créer un produit alimentaire.');
-  await page
-    .getByRole('button', { name: 'Explorer les arômes de mon projet' })
-    .click();
-  const nav = page.getByRole('navigation', { name: 'Étapes de votre projet' });
-  await expect(nav.getByRole('button', { name: '2. Affiner' })).toHaveAttribute(
-    'aria-current',
-    'step',
-  );
-  await expect(nav.getByRole('button', { name: '3. Choisir' })).toBeDisabled();
-  await expect(page.locator('.chat-assistant')).toContainText(
-    'Dans quel produit souhaitez-vous retrouver ce goût',
-  );
-  await expect(page.locator('.options-section')).toHaveCount(0);
-  const answer = page.getByRole('textbox', { name: 'Précisons votre idée' });
-  await answer.fill('Une boisson pétillante');
-  await page.getByRole('button', { name: 'Envoyer ma précision' }).click();
-  await expect(page.locator('.chat-assistant')).toContainText(
-    'Quel goût imaginez-vous ?',
-  );
-  await expect(nav.getByRole('button', { name: '3. Choisir' })).toBeDisabled();
-  await answer.fill('Citron vert');
-  await page.getByRole('button', { name: 'Envoyer ma précision' }).click();
-  await expect(
-    page.getByRole('heading', { name: '3 pistes pour votre projet' }),
-  ).toBeVisible();
-  await expect(page.locator('.atelier-option')).toHaveCount(3);
-  await expect(nav.getByRole('button', { name: '4. Paiement' })).toBeDisabled();
-  await noOverflow(page);
-});
-
-test('accueil et dialogues centrés, accessibles et utilisables en petit écran', async ({
-  page,
-}, testInfo) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
+  const submitted: unknown[] = [];
+  await page.route('**/api/parcours', async (route) => {
+    submitted.push(route.request().postDataJSON());
+    await route.fulfill({ json: result });
+  });
+  await preparePilot(page);
+  await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
   await expect(
     page.getByRole('heading', {
-      name: 'Vos idées ont de la saveur. Donnons-leur vie.',
+      name: /^Voici 3 arômes.*mangue.*fruit de la passion/i,
     }),
   ).toBeVisible();
-  await page
-    .locator('.hero-photo')
-    .evaluate((img) => (img as HTMLImageElement).decode());
-  await page
-    .locator('.hero-art')
-    .evaluate((element) =>
-      Promise.all(
-        element
-          .getAnimations({ subtree: true })
-          .map((animation) => animation.finished.catch(() => undefined)),
-      ),
-    );
-  await page.screenshot({
-    path: `../.scratch/qa/v2/accueil-${testInfo.project.name}.png`,
-    fullPage: true,
+  await expectNoOverflow(page);
+  await completeSample(page);
+  await expectNoOverflow(page);
+  await page.goBack();
+  await expect(page.locator('[data-screen="coordonnees"]')).toBeVisible();
+  await page.goForward();
+  await expect(page.locator('[data-screen="confirmation"]')).toBeVisible();
+  expect(submitted).toEqual([
+    expect.objectContaining({
+      product: 'yaourt',
+      fruits: ['mangue', 'fruit-de-la-passion'],
+      q1: 'mure',
+      q2: 'onctueux',
+      desc: null,
+    }),
+  ]);
+  expect(Object.keys(submitted[0] as object).sort()).toEqual(
+    ['product', 'fruits', 'tastes', 'q1', 'q2', 'sugar', 'desc'].sort(),
+  );
+});
+
+test('le pot vidéo suit les choix et rembobine quand un fruit est retiré', async ({
+  page,
+}) => {
+  await openYogurtAmbiances(page);
+
+  const base = page.locator('.composer-yogurt-base');
+  const frame = base.locator('canvas');
+  const sharp = base.locator('.composer-yogurt-still');
+  const expectRest = async (target: number) => {
+    await expect(frame).toHaveAttribute('data-drawn', String(target));
+    await expect(base).toHaveAttribute('data-still-frame', String(target));
+    await expect(sharp).toBeVisible();
+    await expect(frame).toBeHidden();
+    await expect(sharp).toHaveJSProperty('naturalWidth', 1000);
+    await expect(sharp).toHaveJSProperty('naturalHeight', 1102);
+  };
+  await expectRest(62);
+  await page.getByRole('button', { name: /^Exotique/ }).click();
+  await expectRest(88);
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+
+  const mango = page.locator('[data-fruit-id="mangue"]');
+  const passion = page.locator('[data-fruit-id="fruit-de-la-passion"]');
+  await mango.click();
+  await expectRest(94);
+  await passion.click();
+  await expectRest(124);
+  await passion.click();
+  await expectRest(94);
+  await passion.click();
+  await expectRest(124);
+
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await page.getByRole('button', { name: /^Mûre et juteuse/ }).click();
+  await expectRest(160);
+  await page.getByRole('button', { name: /^Onctueux/ }).click();
+  await expectRest(196);
+  await page.getByRole('button', { name: 'Voir le récapitulatif' }).click();
+  await expectRest(196);
+});
+
+test('la scène d’un même parcours passe de l’animé au statique selon les ingrédients', async ({
+  page,
+}) => {
+  await beginYogurt(page);
+  await page.locator('[data-fruit-id="mangue"]').click();
+  await expect(page.locator('[data-scene-mode="animated"]')).toBeVisible();
+  const taste = page.getByRole('textbox', { name: 'Un autre goût ?' });
+  await taste.fill('ananas, banane');
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  const scene = page.locator('[data-scene-mode="static"]');
+  await expect(scene).toBeVisible();
+  await expect(scene.locator('[data-fruit="mangue"]')).toBeVisible();
+  await expect(scene.locator('[data-fruit="ananas"]')).toHaveCount(0);
+  await expect(scene.locator('[data-fruit="banane"]')).toBeVisible();
+  await page.locator('[data-fruit-id="mangue"]').click();
+  await expect(scene.locator('[data-fruit="mangue"]')).toHaveCount(0);
+  await expectNoOverflow(page);
+});
+
+test('l’ananas conserve sa vidéo et la banane s’affiche à côté du contenant', async ({
+  page,
+}) => {
+  const videos: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('.webm')) videos.push(request.url());
   });
-  const original = page.viewportSize()!;
-  for (const viewport of [original, { width: original.width, height: 360 }]) {
+  await page.addInitScript(() => {
+    document.addEventListener(
+      'timeupdate',
+      ({ target }) => {
+        if (
+          !(target instanceof HTMLVideoElement) ||
+          !target.dataset.decoded ||
+          target.currentTime < 0.1 ||
+          target.dataset.observed
+        )
+          return;
+        const fruit = target.closest<HTMLElement>('[data-ingredient-clip]')
+          ?.dataset.ingredientClip;
+        if (!fruit) return;
+        target.dataset.observed = 'true';
+        const documentData = document.documentElement.dataset;
+        documentData.playedIngredients = [documentData.playedIngredients, fruit]
+          .filter(Boolean)
+          .join(',');
+      },
+      true,
+    );
+  });
+
+  await beginYogurt(page);
+  await page
+    .getByRole('textbox', { name: 'Un autre goût ?' })
+    .fill('ananas, banane');
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-played-ingredients',
+    'ananas',
+    { timeout: 10_000 },
+  );
+  await expect(page.locator('[data-ingredient-clip]')).toHaveCount(0);
+  await expect(page.locator('[data-fruit="ananas"]')).toHaveCount(0);
+  await expect(page.locator('[data-fruit="banane"]')).toBeVisible();
+  await expect(page.locator('[data-ingredient-clip="banane"]')).toHaveCount(0);
+  expect(videos.some((url) => url.endsWith('/banane.webm'))).toBe(false);
+  await expect(page.locator('[data-fruit-id="ananas"]')).toBeVisible();
+  await expect(page.locator('[data-fruit-id="banane"]')).toBeVisible();
+  const poster = page.locator('[data-ingredient-clip-poster="ananas"]');
+  const base = page.locator('.composer-yogurt-base');
+  await expect(poster).toHaveAttribute('data-ready', 'true');
+  await expect(base).toHaveCSS('opacity', '0');
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await expect(poster).toHaveAttribute('data-ready', 'true');
+  await page.goBack();
+  await expect(poster).toHaveAttribute('data-ready', 'true');
+  await page.locator('[data-fruit-id="ananas"]').click();
+  await expect(poster).toHaveCount(0);
+  await expect(base).toHaveCSS('opacity', '1');
+});
+
+test('continuer reste accessible sans défiler à l’étape Goût sur ordinateur', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Ce contrôle concerne les écrans d’ordinateur.');
+
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 1440, height: 900 },
+  ]) {
     await page.setViewportSize(viewport);
-    const help = page.getByRole('button', { name: 'Obtenir de l’aide' });
-    await help.click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-    await expect
-      .poll(() =>
-        dialog.evaluate(
-          (el) =>
-            el
-              .getAnimations()
-              .filter((animation) => animation.playState === 'running').length,
-        ),
-      )
-      .toBe(0);
-    const box = await dialog.boundingBox();
-    const clientWidth = await page.evaluate(
-      () => document.body.getBoundingClientRect().width,
-    );
-    expect(Math.abs(box!.x + box!.width / 2 - clientWidth / 2)).toBeLessThan(2);
-    expect(
-      Math.abs(box!.y + box!.height / 2 - viewport.height / 2),
-    ).toBeLessThan(2);
-    expect(box!.height).toBeLessThanOrEqual(viewport.height - 30);
-    await page.keyboard.press('Tab');
-    expect(
-      await dialog.evaluate((el) => el.contains(document.activeElement)),
-    ).toBe(true);
-    await page.screenshot({
-      path: `../.scratch/qa/v2/dialogue-${testInfo.project.name}-${viewport.height}.png`,
-    });
-    await page.keyboard.press('Escape');
-    await expect(dialog).not.toBeVisible();
-    await expect(help).toBeFocused();
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
-  }
-  await page.setViewportSize(original);
-  await page.getByRole('button', { name: 'Vos données' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.mouse.click(5, 5);
-  await expect(page.getByRole('dialog')).not.toBeVisible();
-  await noOverflow(page);
-  await expect(page.locator('.ingredient-tile')).toHaveCount(5);
-  expect(errors).toEqual([]);
-});
-
-test('propositions en premier, étapes lisibles, paiement refusé puis accepté et confirmation explicite', async ({
-  page,
-}, testInfo) => {
-  await start(page);
-  const nav = page.getByRole('navigation', { name: 'Étapes de votre projet' });
-  for (const button of await nav.getByRole('button').all())
-    await expect(button).toBeVisible();
-  await expect(nav.getByRole('button', { name: '3. Choisir' })).toHaveAttribute(
-    'aria-current',
-    'step',
-  );
-  await expect(
-    nav.getByRole('button', { name: '5. Votre demande' }),
-  ).toBeDisabled();
-  expect(
+    await beginYogurt(page);
+    await page.locator('[data-fruit-id="mangue"]').click();
     await page
-      .locator('.options-section')
-      .evaluate((el) =>
-        Boolean(
-          el.compareDocumentPosition(
-            document.querySelector('.conversation-panel')!,
-          ) & Node.DOCUMENT_POSITION_FOLLOWING,
-        ),
-      ),
-  ).toBe(true);
-  await page.screenshot({
-    path: `../.scratch/qa/v2/pistes-${testInfo.project.name}.png`,
-    fullPage: true,
-  });
-  await selectPiste(page, 0);
-  await page.getByRole('button', { name: 'Passer au paiement fictif' }).click();
-  await expect(
-    nav.getByRole('button', { name: '4. Paiement' }),
-  ).toHaveAttribute('aria-current', 'step');
-  await expect(
-    nav.getByRole('button', { name: '5. Votre demande' }),
-  ).toBeDisabled();
-  await page
-    .getByRole('button', { name: /Simuler le paiement de 10,00/ })
-    .click();
-  await expect(
-    page.getByText(
-      'Confirmez votre intérêt pour ce projet avant de continuer.',
-    ),
-  ).toBeVisible();
-  await page
-    .getByRole('checkbox', { name: 'Je confirme mon intérêt', exact: false })
-    .check();
-  await page.locator('.payment-scenarios > summary').click();
-  await page.getByLabel('Résultat du paiement fictif').selectOption('declined');
-  await page
-    .getByRole('button', { name: /Simuler le paiement de 10,00/ })
-    .click();
-  await expect(page.getByRole('alert')).toContainText('Paiement fictif refusé');
-  await expect(
-    nav.getByRole('button', { name: '5. Votre demande' }),
-  ).toBeDisabled();
-  await page.getByLabel('Résultat du paiement fictif').selectOption('success');
-  await noOverflow(page);
-  await page.screenshot({
-    path: `../.scratch/qa/v2/paiement-${testInfo.project.name}.png`,
-    fullPage: true,
-  });
-  await page
-    .getByRole('button', { name: /Simuler le paiement de 10,00/ })
-    .dblclick();
-  await expect(
-    page.getByRole('heading', { name: 'Parlons de votre projet.' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Votre demande a été simulée.' }),
-  ).toHaveCount(0);
-  await page
-    .getByRole('button', { name: 'Simuler l’envoi de ma demande' })
-    .click();
-  await expect(
-    page.getByText('Indiquez votre prénom et votre nom.'),
-  ).toBeVisible();
-  await fillContact(page);
-  await page.screenshot({
-    path: `../.scratch/qa/v2/demande-${testInfo.project.name}.png`,
-    fullPage: true,
-  });
-  await page
-    .getByRole('button', { name: 'Simuler l’envoi de ma demande' })
-    .dblclick();
-  await expect(
-    page.getByRole('heading', { name: 'Votre demande a été simulée.' }),
-  ).toBeVisible();
-  await expect(
-    page.getByText('Aucun e-mail ni échantillon n’a été envoyé.'),
-  ).toBeVisible();
-  await expect(page.locator('.confirmation-payment')).toContainText('10,00');
-  await noOverflow(page);
-  await page.screenshot({
-    path: `../.scratch/qa/v2/confirmation-${testInfo.project.name}.png`,
-    fullPage: true,
-  });
-  await page.getByRole('button', { name: 'Explorer une autre idée' }).click();
-  await expect(
-    page.getByRole('heading', {
-      name: 'Vos idées ont de la saveur. Donnons-leur vie.',
-    }),
-  ).toBeVisible();
+      .getByRole('textbox', { name: 'Un autre goût ?' })
+      .fill('ananas, banane, fraise, citron vert, menthe');
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(
+      page.getByRole('button', { name: 'Continuer', exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await expectNoOverflow(page);
+  }
 });
 
-test('retours sans perte, corrections du brief et nouvelle validation du paiement', async ({
-  page,
-}) => {
-  await start(page);
-  await page.getByRole('button', { name: '1. Votre idée' }).click();
-  await expect(page.getByLabel('Décrivez votre projet')).toHaveValue(
-    /citron vert/,
-  );
-  await page
-    .getByRole('button', { name: 'Poursuivre avec cette idée' })
-    .click();
-  await selectPiste(page, 0);
-  await page.getByRole('button', { name: 'Passer au paiement fictif' }).click();
-  await pay(page);
-  await fillContact(page);
-  await page.getByRole('button', { name: '4. Paiement' }).click();
-  await expect(
-    page.getByText('Paiement déjà simulé pour ce projet.'),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Continuer vers ma demande' }).click();
-  await expect(page.getByLabel('Prénom et nom')).toHaveValue('Camille Martin');
-  await page.getByRole('button', { name: '2. Affiner' }).click();
-  await page
-    .getByRole('textbox', { name: 'Une précision ou une question ?' })
-    .fill('Elle doit être bio.');
-  await page.getByRole('button', { name: 'Envoyer ma précision' }).click();
-  await expect(
-    page.getByRole('button', { name: '5. Votre demande' }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole('button', { name: '4. Paiement' }),
-  ).toBeDisabled();
-  await selectPiste(page, 1);
-  await page.getByRole('button', { name: 'Passer au paiement fictif' }).click();
-  await expect(
-    page.getByText('Paiement déjà simulé pour ce projet.'),
-  ).toHaveCount(0);
-  await pay(page);
-  await expect(page.getByLabel('Prénom et nom')).toHaveValue('Camille Martin');
-  await expect(page.getByLabel('E-mail professionnel')).toHaveValue(
-    'camille@example.com',
-  );
-  await expect(page.getByLabel('Où en êtes-vous ?')).toHaveValue('prototype');
-  await noOverflow(page);
-});
-
-test('refuser puis demander un contact sans paiement, avec images de remplacement', async ({
-  page,
-}) => {
-  await page.route(/\.(?:webp|png)(?:\?|$)/, (route) =>
-    route.request().resourceType() === 'image'
-      ? route.abort()
-      : route.fallback(),
-  );
-  await start(page);
-  await expect(page.locator('.ingredient-fallback').first()).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Aucune de ces pistes ne me convient' })
-    .click();
-  await expect(
-    page.getByText('Dites-moi ce qui manque', { exact: false }),
-  ).toBeVisible();
-  await page
-    .getByRole('button', { name: 'En parler avec un expert', exact: true })
-    .click();
-  await expect(
-    page.getByRole('heading', { name: 'Parlons de votre projet.' }),
-  ).toBeVisible();
-  await fillContact(page);
-  await page
-    .getByRole('button', { name: 'Simuler l’envoi de ma demande' })
-    .click();
-  await expect(
-    page.getByRole('heading', { name: 'Votre demande a été simulée.' }),
-  ).toBeVisible();
-  await expect(page.locator('.confirmation-payment')).toHaveCount(0);
-  await noOverflow(page);
-});
-
-test('texte traité sans HTML et mouvement réduit respecté', async ({
+test('le mouvement réduit conserve le repli des goûts sans prise finale', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  expect(
-    await page
-      .locator('.hero-photo')
-      .evaluate((el) => getComputedStyle(el).animationName),
-  ).toBe('none');
-  const message =
-    'Une boisson au citron vert <img src=x onerror="window.injected=true">';
+  await beginYogurt(page);
   await page
-    .getByRole('textbox', { name: 'Qu’avez-vous envie de créer ?' })
-    .fill(message);
-  await page
-    .getByRole('button', { name: 'Explorer les arômes de mon projet' })
-    .click();
-  await expect(page.locator('.chat-user')).toContainText(message);
-  expect(await page.locator('.chat-user img').count()).toBe(0);
-  await page.getByRole('button', { name: 'Obtenir de l’aide' }).click();
-  expect(
-    await page
-      .getByRole('dialog')
-      .evaluate((el) => getComputedStyle(el).animationName),
-  ).toBe('none');
+    .getByRole('textbox', { name: 'Un autre goût ?' })
+    .fill('ananas, banane');
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(
+    page.locator('[data-ingredient-clip-poster="ananas"]'),
+  ).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('[data-fruit="ananas"]')).toHaveCount(0);
+  await expect(page.locator('[data-fruit="banane"]')).toBeVisible();
+  await expect(page.locator('[data-ingredient-clip]')).toHaveCount(0);
 });
-
-test('footer en bas des pages courtes, étapes persistantes et réinitialisation confirmée', async ({
+test('les choix du récapitulatif se corrigent sur place en gardant les contraintes', async ({
   page,
 }) => {
-  const original = page.viewportSize()!;
-  await page.setViewportSize({ width: original.width, height: 1800 });
-  await page.goto('/');
+  const submitted: unknown[] = [];
+  await page.route('**/api/parcours', async (route) => {
+    submitted.push(route.request().postDataJSON());
+    await route.fulfill({ json: result });
+  });
+  await preparePilot(page);
+  const constraints = page.getByRole('textbox', {
+    name: 'Votre demande',
+  });
+  await appendPrompt(page, 'Sans colorant');
+  const editTaste = page.getByRole('button', { name: /Modifier le goût/ });
+  const passion = page.locator('[data-fruit-id="fruit-de-la-passion"]');
+  await editTaste.click();
+  await passion.click();
+  await page.getByRole('button', { name: 'Annuler la modification' }).click();
+  await expect(editTaste).toContainText('Fruit de la passion');
+  await expect(editTaste).toBeFocused();
+
+  await editTaste.click();
+  await passion.click();
   await page
-    .getByRole('textbox', { name: 'Qu’avez-vous envie de créer ?' })
-    .fill('Une boisson');
-  await page
-    .getByRole('button', { name: 'Explorer les arômes de mon projet' })
+    .getByRole('button', { name: 'Enregistrer la modification' })
     .click();
-  await expect(
-    page.getByRole('textbox', { name: 'Précisons votre idée' }),
-  ).toBeEnabled();
-  const geometry = await page.evaluate(() => ({
-    footer: document.querySelector('footer')!.getBoundingClientRect().bottom,
-    main: document.querySelector('main')!.getBoundingClientRect().bottom,
-    footerTop: document.querySelector('footer')!.getBoundingClientRect().top,
-    height: window.innerHeight,
-    doc: document.documentElement.scrollHeight,
-  }));
-  expect(Math.abs(geometry.footer - geometry.height)).toBeLessThan(2);
-  expect(geometry.main).toBeLessThanOrEqual(geometry.footerTop);
+  await expect(editTaste).not.toContainText('Fruit de la passion');
+  await expect(constraints).toHaveValue(/Sans colorant$/);
+
+  const editSugar = page.getByRole('button', { name: /Modifier le sucre/ });
+  await editSugar.click();
+  await expect(page.locator('[data-edit-field="sucre"]')).toBeFocused();
+  await page.getByRole('button', { name: 'Sans sucre ajouté' }).click();
   await page
-    .getByRole('button', { name: 'Nouvelle idée', exact: true })
+    .getByRole('button', { name: 'Enregistrer la modification' })
     .click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('button', { name: 'Garder mon projet' }).click();
-  await expect(
-    page.getByRole('textbox', { name: 'Précisons votre idée' }),
-  ).toBeVisible();
-  await page.setViewportSize(original);
-  await page.evaluate(() =>
-    window.scrollTo(0, document.documentElement.scrollHeight),
-  );
-  expect(
-    (await page.locator('.journey-bar').boundingBox())!.y,
-  ).toBeGreaterThanOrEqual(0);
-  await noOverflow(page);
+  await expect(editSugar).toContainText('Sans sucre ajouté');
+  await expect(constraints).toHaveValue(/Sans colorant$/);
+  await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
+  await expect(page.locator('[data-screen="choisir"]')).toBeVisible();
+  expect(submitted).toEqual([
+    expect.objectContaining({
+      fruits: ['mangue'],
+      q1: 'mure',
+      q2: 'onctueux',
+      sugar: 'sans',
+      desc: 'Sans colorant',
+    }),
+  ]);
+
+  await page.getByRole('button', { name: 'Modifier Onctueux' }).click();
+  await page.getByRole('button', { name: 'Annuler la modification' }).click();
+  await expect(page.locator('[data-screen="choisir"]')).toBeVisible();
 });
 
-test('une indisponibilité conserve la saisie et permet une reprise explicite', async ({
+test('la contrainte saisie dans Ajuster résiste à un échec', async ({
   page,
 }) => {
-  const service = createMockConversationService({ delay: 0 });
-  const sent: string[] = [];
-  await page.route('**/api/conversation', async (route) => {
-    const input = route.request().postDataJSON();
-    sent.push(input.message);
-    if (sent.length === 1) {
+  const submitted: unknown[] = [];
+  await page.route('**/api/parcours', async (route) => {
+    submitted.push(route.request().postDataJSON());
+    if (submitted.length === 2) {
       await route.fulfill({
         status: 503,
-        json: { error: 'Assistant indisponible. Réessayez.' },
+        json: { error: 'Le service est en cours de préparation.' },
       });
     } else {
-      await route.fulfill({ json: await service.send(input) });
+      await route.fulfill({ json: result });
     }
   });
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Une boisson fraîche' }).click();
-  await expect(page.getByRole('alert')).toContainText('Assistant indisponible');
-  await expect(page.locator('.atelier-option')).toHaveCount(0);
-  await expect(page.locator('.chat-composer textarea')).toHaveValue(sent[0]);
-  expect(sent).toHaveLength(1);
-  await page.getByRole('button', { name: 'Réessayer', exact: true }).click();
-  await expect(page.locator('.atelier-option')).toHaveCount(3);
-  expect(sent).toEqual([sent[0], sent[0]]);
-  await page
-    .getByRole('button', { name: 'Préciser mon projet', exact: true })
-    .click();
-  await page.locator('.chat-composer textarea').fill('Finalement bio');
-  await page.route('**/api/conversation', (route) =>
-    route.fulfill({
-      status: 502,
-      json: { error: 'Réponse incomplète. Réessayez.' },
-    }),
+  await preparePilot(page);
+  await appendPrompt(page, 'Bio');
+  await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
+  await page.getByRole('button', { name: 'Aucun ne me convient' }).click();
+  const extra = page.getByRole('textbox');
+  await extra.fill('Sans colorant');
+  const submit = page.getByRole('button', {
+    name: 'Relancer avec cette contrainte',
+  });
+  await submit.click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Le service est en cours de préparation.',
   );
-  await page.getByRole('button', { name: 'Envoyer ma précision' }).click();
-  await expect(page.getByRole('alert')).toContainText('Réponse incomplète');
-  await expect(page.locator('.chat-composer textarea')).toHaveValue(
-    'Finalement bio',
-  );
-  await expect(page.locator('.project-summary')).toContainText(
-    'boisson pétillante',
-  );
-  await noOverflow(page);
+  await expect(extra).toHaveValue('Sans colorant');
+  await submit.click();
+  await expect(page.locator('[data-screen="choisir"]')).toBeVisible();
+  expect(submitted).toEqual([
+    expect.objectContaining({ desc: 'Bio' }),
+    expect.objectContaining({ desc: 'Bio Sans colorant' }),
+    expect.objectContaining({ desc: 'Bio Sans colorant' }),
+  ]);
 });
 
-test('annuler l’attente conserve le texte et ignore la réponse tardive', async ({
+test('une panne garde le récapitulatif et autorise une nouvelle recherche', async ({
   page,
 }) => {
-  const service = createMockConversationService({ delay: 0 });
-  let release!: () => void;
-  let completed!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const settled = new Promise<void>((resolve) => {
-    completed = resolve;
-  });
-  let calls = 0;
-  await page.route('**/api/conversation', async (route) => {
-    calls++;
-    if (calls === 1) {
-      const data = await service.send(route.request().postDataJSON());
-      await gate;
-      await route.fulfill({ json: data }).catch(() => undefined);
-      completed();
-    } else {
+  let requests = 0;
+  await page.route('**/api/parcours', async (route) => {
+    requests++;
+    if (requests === 1) {
       await route.fulfill({
-        json: await service.send(route.request().postDataJSON()),
+        status: 503,
+        json: { error: 'Le service est en cours de préparation.' },
       });
+    } else {
+      await route.fulfill({ json: { ...result, sans_resultat: true } });
     }
   });
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Une boisson fraîche' }).click();
+  await preparePilot(page);
+  const description = page.getByRole('textbox', {
+    name: 'Votre demande',
+  });
+  await appendPrompt(page, 'Sans colorant');
+  await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Le service est en cours de préparation.',
+  );
+  await expect(description).toHaveValue(/Sans colorant$/);
+  await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
   await expect(
-    page.getByRole('button', { name: 'Annuler l’attente' }),
+    page.getByRole('heading', { name: /pas encore d’arôme assez proche/ }),
   ).toBeVisible();
-  await expect.poll(() => calls).toBe(1);
-  await expect(page.locator('.chat-composer textarea')).toBeDisabled();
-  await page.getByRole('button', { name: 'Annuler l’attente' }).click();
-  await expect(
-    page.getByRole('status').filter({ hasText: 'L’attente a été annulée' }),
-  ).toContainText('L’attente a été annulée');
-  const composer = page.locator('.chat-composer textarea');
-  await expect(composer).not.toHaveValue('');
-  await composer.fill('Un yaourt à la fraise');
-  await page.getByRole('button', { name: 'Envoyer ma précision' }).click();
-  await expect(page.locator('.project-summary')).toContainText('yaourt');
-  release();
-  await settled;
-  await expect(page.locator('.project-summary')).toContainText('yaourt');
-  await expect(page.locator('.atelier-sheet')).toContainText('Fraise');
-  expect(calls).toBe(2);
+  expect(requests).toBe(2);
 });
 
-for (const count of [1, 2]) {
-  test(`${count} piste(s) : le titre et les alternatives suivent la réponse Data`, async ({
-    page,
-  }) => {
-    const service = createMockConversationService({ delay: 0 });
-    await page.route('**/api/conversation', async (route) => {
-      const data = await service.send(route.request().postDataJSON());
-      data.pistes = data.pistes.slice(0, count);
-      await route.fulfill({ json: data });
-    });
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Une boisson fraîche' }).click();
+test('les cartes de fin de parcours séparent le visuel des informations et restent lisibles en thème sombre', async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.route('**/api/parcours', (route) =>
+    route.fulfill({ json: result }),
+  );
+  await preparePilot(page);
+  await page.getByRole('button', { name: /Modifier la texture/ }).click();
+  await page.getByRole('button', { name: /^Ferme/ }).click();
+  await page
+    .getByRole('button', { name: 'Enregistrer la modification' })
+    .click();
+  await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
+  await page
+    .getByRole('radio', { name: 'Mangue + fruit de la passion', exact: true })
+    .check();
+  await page.getByRole('button', { name: /^Demander un échantillon/ }).click();
+
+  if (!isMobile) {
+    const project = page.locator('.composer-project-visual');
+    const caption = project.locator('.composer-project-caption');
+    await expect(caption).toContainText('Yaourt ferme');
     await expect(
-      page.getByRole('heading', {
-        name: `${count} ${count === 1 ? 'piste' : 'pistes'} pour votre projet`,
-      }),
+      project.locator('.composer-scene-product[data-form="ferme"]'),
     ).toBeVisible();
-    await expect(page.locator('.atelier-option')).toHaveCount(count);
-    await expect(page.locator('.atelier-sheet')).toHaveCount(1);
-    await noOverflow(page);
+    await expect(caption).toHaveCSS('color', 'rgb(255, 250, 243)');
+    await expect(project.locator('[data-stage-word]')).toHaveCount(0);
+    const title = await caption.boundingBox();
+    const scene = await project.locator('.composer-scene').boundingBox();
+    expect(title!.y + title!.height).toBeLessThanOrEqual(scene!.y + 1);
+  }
+
+  await page.getByRole('radio', { name: 'Je teste une recette' }).check();
+  await page
+    .getByRole('radio', { name: 'Moins de 500 kg', exact: true })
+    .check();
+  await page
+    .getByRole('radio', { name: 'Moins de 200 €', exact: true })
+    .check();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+  const summary = page.getByRole('region', {
+    name: 'Récapitulatif de la demande',
   });
-}
+  await expect(summary).toHaveCSS('color', 'rgb(247, 241, 232)');
+  await expect(summary).toHaveCSS('background-color', 'rgb(31, 26, 21)');
+  await expect(summary.locator('.composer-request-visual')).toHaveCSS(
+    'color',
+    'rgb(255, 250, 243)',
+  );
+  await expect(summary.locator('.composer-request-visual')).not.toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  );
+  await expect(summary.locator('.composer-request-details')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  );
+  await expect(summary.locator('.composer-scene-photo')).toHaveCount(0);
+  await expect(summary.locator('[data-fruit="mangue"] img')).toBeVisible();
+  await expect(
+    summary.locator('[data-fruit="fruit-de-la-passion"] img'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Simuler ma demande' }).click();
+  await expect(
+    page.locator('.composer-done-stage [data-stage-word]'),
+  ).toHaveCount(0);
+  const restart = page.getByRole('button', {
+    name: 'Faire une nouvelle recherche',
+  });
+  await expect(restart).toHaveCSS('color', 'rgb(247, 241, 232)');
+  await restart.click();
+  await expect(page.locator('[data-screen="accueil"]')).toBeVisible();
+});

@@ -34,6 +34,15 @@ async function bootstrap() {
       redirect: false,
       immutable: true,
       maxAge: '1y',
+      setHeaders: (response, path) => {
+        // Les ressources du compositeur conservent leur nom entre les versions.
+        // Seuls les bundles et les imports Vite à URL hachée sont immuables.
+        if (path.startsWith(fileURLToPath(new URL('assets/composer/', web))))
+          response.setHeader(
+            'Cache-Control',
+            'public, max-age=0, must-revalidate',
+          );
+      },
     });
     const http: Express = app.getHttpAdapter().getInstance();
     http.get('/', (_request, response) => {
