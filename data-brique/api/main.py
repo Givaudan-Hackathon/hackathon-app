@@ -448,6 +448,65 @@ class AromeParcours(BaseModel):
     references: list[str] = Field(description="Codes DEMO fictifs.", examples=[["DEMO-025", "DEMO-026"]])
     sans_reference: list[str] = Field(description="Arômes sans référence : création sur mesure.")
     nb_produits_marche: int = Field(description="Produits du marché étudié qui justifient la piste.")
+    # --- ajouts V2.4 (issue #44) : aucun champ existant renommé ni supprimé ---
+    nom_arome: str = Field(description="Noms de toutes les références DEMO de la piste, puis « <arôme> (sur "
+                                       "mesure) » pour un arôme sans référence.",
+                           examples=["Mangue Alphonso + Fruit de la passion"])
+    conseil_utilisation: str = Field(description="Une phrase courte pour la carte ; jamais de dosage chiffré.",
+                                     examples=["Convient aux yaourts et desserts lactés ; dosage à définir "
+                                               "avec un aromaticien Givaudan."])
+    conseil_detail: str | None = Field(description="Forme et applications de chaque référence DEMO ; null "
+                                                   "sans référence.")
+    profil_sur_5_statut: Literal["fictif", "indisponible"] = Field(
+        description="fictif : profil de la banque DEMO ; indisponible : profil_sur_5 est null.")
+    prix_euro_kg: None = Field(description="Toujours null : aucun prix validé.")
+    dosage_pct: None = Field(description="Toujours null : aucun dosage validé.")
+    prix_dosage_statut: Literal["indisponible"] = Field(
+        description="Toujours indisponible : le front n'affiche ni prix ni coût.")
+
+
+class ProfilDemande(BaseModel):
+    model_config = {"populate_by_name": True}
+
+    fruite: int = Field(alias="Fruité", ge=1, le=5)
+    sucre: int | None = Field(alias="Sucré", ge=1, le=5,
+                              description="peu 2, sans 1 ; null = non précisé (sugar absent ou « classique »).")
+    acidule: int | None = Field(alias="Acidulé", ge=1, le=5, description="null si q1 est absent ou nsp.")
+
+
+class AromeObserve(BaseModel):
+    arome: str
+    nb_produits: int
+
+
+class AromePrincipalMarche(BaseModel):
+    arome: str
+    nb_produits_du_type: int = Field(description="Produits du type, dans tout le catalogue, qui citent "
+                                                 "l'arôme (nom ou ingrédients).")
+
+
+class Provenance(BaseModel):
+    source: str
+    licence: str
+    export: str
+    revision: str
+    date: str
+    nb_produits_catalogue: int = Field(description="Produits du catalogue Flavors complet publié "
+                                                   "(sample_v1.meta.json).")
+    catalogue_utilise: Literal["complet", "echantillon"] = Field(
+        description="Catalogue réellement utilisé par le moteur : complet si ses vecteurs bge-m3 "
+                    "existent, sinon échantillon.")
+    nb_produits_catalogue_utilise: int = Field(description="Produits Flavors du catalogue utilisé.")
+
+
+class ReperesMarche(BaseModel):
+    type_produit: str | None
+    categorie: list[str] = Field(description="Catégorie(s) du catalogue étudiée(s) (query_category).")
+    nb_produits_du_type: int
+    nb_produits_etudies: int
+    aromes_observes: list[AromeObserve] = Field(max_length=5)
+    arome_principal: AromePrincipalMarche
+    provenance: Provenance
 
 
 class CompriParcours(BaseModel):
@@ -460,6 +519,10 @@ class ReponseParcours(BaseModel):
     compris: CompriParcours
     nb_produits_etudies: int = Field(description="Produits du marché étudiés (au plus 50).")
     aromes: list[AromeParcours] = Field(min_length=3, max_length=3, description="Toujours 3 arômes.")
+    profil_demande: ProfilDemande = Field(description="Règle fixe (Fruité 4 ; Sucré selon sugar ; Acidulé "
+                                                      "selon q1), pour le marqueur de comparaison.")
+    profil_demande_statut: Literal["indicatif"]
+    reperes_marche: ReperesMarche
     sans_resultat: bool = Field(description="true si l'arôme principal n'a aucune référence DEMO "
                                             "(création sur mesure), même si une association en a "
                                             "une : écran « pas d'arôme assez proche ».")
