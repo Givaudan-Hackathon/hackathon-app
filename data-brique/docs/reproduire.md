@@ -1,37 +1,42 @@
 # Relancer l'API Data sur son poste (ticket #29)
 
-Guide pour un membre de l'équipe Tech qui veut relancer seul l'API Data (port 8000) et les deux
-applis Streamlit de démonstration (ports 8501 et 8502).
+Guide pour un membre de l'équipe Tech qui veut relancer seul l'API Data (port 8000), les deux
+applis Streamlit de démonstration (ports 8501 et 8502) et le cache de `/parcours`.
 
-Toutes les commandes ci-dessous ont été exécutées le 2026-11-12 sur une **copie neuve** du dépôt
-(`git clone`, branche `feature/data-affiner`, commit `569fc85`), sous Windows 11 avec Git Bash.
-Les équivalents macOS / Linux sont indiqués, mais n'ont pas été testés.
+Toutes les commandes ci-dessous ont été **relancées le 2026-12-02** sur une **copie neuve** du
+dépôt (`git clone`, branche `feature/data-parcours`, commit `85fd4c3`), sous Windows 11 avec
+Git Bash. Deux exceptions, signalées à leur place : l'indexation complète du catalogue (environ
+1 h, seulement son démarrage a été vérifié) et ngrok (non relancé). Les équivalents macOS / Linux
+sont indiqués, mais n'ont pas été testés.
 
 ## 1. Version évaluée et poste de référence
 
 | Élément                 | Valeur                                                                                  |
 | ----------------------- | --------------------------------------------------------------------------------------- |
-| Branche, commit         | `feature/data-affiner`, `569fc85`                                                       |
-| Version du moteur       | `v2.3.0-affiner` (champ `version_modele` de `POST /conversation`)                       |
+| Branche, commit         | `feature/data-parcours`, `85fd4c3` (PR #45)                                             |
+| `POST /conversation`    | `version_modele` = `v2.3.1-affiner`                                                     |
+| `POST /parcours`        | `version_modele` = `v2.4.0-parcours` (champs enrichis de l'issue #44)                   |
 | `/sante`                | renvoie toujours `baseline-v1` (contrat V1 inchangé)                                    |
 | Poste                   | Intel Core i5-13420H (8 cœurs, 12 threads), 15,6 Go de RAM, Windows 11 Pro              |
 | GPU                     | aucun utilisé (Intel UHD intégré ; Ollama tourne sur le CPU)                            |
 | Python                  | 3.12.10                                                                                 |
-| Ollama                  | 0.40.16                                                                                 |
+| Ollama                  | 0.40.19                                                                                 |
 | Modèles (`ollama list`) | `llama3.2:3b` (ID `a80c4f17acd5`, 2,0 Go) ; `bge-m3:latest` (ID `790764642607`, 1,2 Go) |
 
-Temps mesurés sur ce poste (catalogue complet indexé, modèles préchargés) :
+Temps mesurés sur ce poste le 2026-12-02 (copie neuve, catalogue complet indexé) :
 
-| Mesure                                                    | Temps                                       |
-| --------------------------------------------------------- | ------------------------------------------- |
-| Message entièrement reconnu par les règles                | 0,2 à 1,5 s (médiane 0,95 s sur les 30 cas) |
-| Message qui appelle llama3.2:3b (mot inconnu, ex. durian) | 4 à 7 s                                     |
-| Démarrage de l'API (modèles et vecteurs préchargés)       | environ 10 s                                |
-| Installation des dépendances (`pip install`)              | 2 à 3 min                                   |
-| Vecteurs du catalogue complet (8 943 produits)            | 54 min                                      |
-| Vecteurs de l'échantillon (1 000 produits Flavors)        | 5,2 min (mesuré sur la copie neuve)         |
-| `pytest` (89 tests)                                       | 1 à 1,5 min                                 |
-| `benchmark/valider_30_cas.py`                             | environ 3 min                               |
+| Mesure                                                       | Temps                                           |
+| ------------------------------------------------------------ | ----------------------------------------------- |
+| Installation des dépendances (`venv` + `pip install`)        | 5 min                                           |
+| Vecteurs de l'échantillon (1 000 produits Flavors)           | 6,7 min                                         |
+| Vecteurs du catalogue complet (8 943 produits)               | environ 54 min (mesuré le 2026-11-12)           |
+| 1er démarrage de l'API (crée les vecteurs de la banque DEMO) | 42 s                                            |
+| `POST /conversation` « un yaourt à la fraise »               | 2,7 s                                           |
+| `POST /parcours` (parcours pilote)                           | 2,9 s                                           |
+| `pytest` (137 tests)                                         | 5 min                                           |
+| `benchmark/valider_30_cas.py`                                | 3 min                                           |
+| `generer_cache_parcours.py --verifier` (1 950 clés)          | 45 s                                            |
+| Régénération complète du cache (N0, N1, N2)                  | environ 50 min (2,2 s par réponse ; 2026-12-02) |
 
 ## 2. Prérequis
 
@@ -52,8 +57,9 @@ Temps mesurés sur ce poste (catalogue complet indexé, modèles préchargés) :
   déjà fait échouer bge-m3 (« unable to allocate CPU buffer »).
 - **Disque :** environ 5 Go en tout :
   - modèles Ollama : 3,2 Go ;
-  - environnement Python : 840 Mo ;
-  - données et cache : environ 200 Mo, dont 37 Mo pour les vecteurs du catalogue complet.
+  - environnement Python : 845 Mo ;
+  - données, cache de `/parcours` (8,5 Mo) et vecteurs : environ 200 Mo, dont 37 Mo pour les
+    vecteurs du catalogue complet.
 - **Windows :** cloner dans un chemin **court** (ex. `C:\Users\<vous>\hackathon-app`). Dans un
   dossier trop profond, `pip install` échoue sur un fichier de `jupyter` (limite de 260
   caractères des chemins Windows). Solution de rechange : activer les chemins longs de Windows.
@@ -62,7 +68,7 @@ Temps mesurés sur ce poste (catalogue complet indexé, modèles préchargés) :
 ## 3. Installation
 
 ```bash
-git clone --branch feature/data-affiner https://github.com/Givaudan-Hackathon/hackathon-app.git
+git clone --branch feature/data-parcours https://github.com/Givaudan-Hackathon/hackathon-app.git
 cd hackathon-app/data-brique
 
 # Windows (Git Bash ou PowerShell)
@@ -78,9 +84,15 @@ Aucun token n'est nécessaire. Ne pas créer de `.env` avec un token ngrok dans 
 
 ## 4. Données et vecteurs
 
-Les données sont **dans le dépôt** : l'échantillon `data/processed/sample_v1.csv`, le catalogue
-Flavors complet `data/processed/catalogue_complet/flavors_catalogue_complet.csv` (8 943
-produits) et la banque de références fictives `data/processed/banque_references_demo.csv`.
+Les données sont **dans le dépôt** :
+
+- l'échantillon `data/processed/sample_v1.csv` et ses métadonnées `sample_v1.meta.json`
+  (source, licence, révision : elles alimentent `reperes_marche.provenance` de `/parcours`) ;
+- le catalogue Flavors complet `data/processed/catalogue_complet/flavors_catalogue_complet.csv`
+  (8 943 produits) ;
+- la banque de références fictives `data/processed/banque_references_demo.csv` ;
+- le cache de `/parcours`, `data/cache_parcours/` (voir la section 7).
+
 Aucun téléchargement n'est nécessaire.
 
 Les **vecteurs bge-m3** ne sont pas versionnés (`benchmark/cache/` est ignoré par git). Trois
@@ -94,7 +106,9 @@ options :
    ```
 
    Résultat : `benchmark/cache/bge-m3_complet.npz` (37 Mo). L'API l'utilise automatiquement
-   au démarrage suivant.
+   au démarrage suivant. Le 2026-12-02, seul le démarrage du script a été vérifié sur la copie
+   neuve (« 8943 produits, reprise a 0 ») ; le fichier de 37 Mo a ensuite été copié depuis un
+   poste où il avait été calculé le 2026-11-12, avec les mêmes données.
 
 2. **Repli : échantillon** (1 000 produits Flavors) :
 
@@ -102,24 +116,23 @@ options :
    .venv/Scripts/python -c "from src.moteur_v2 import MoteurV2; MoteurV2().indexer()"
    ```
 
-   Durée : 5,2 min. Résultat : `benchmark/cache/bge-m3.npz` (4 Mo). L'API l'utilise quand les
-   vecteurs complets sont absents (testé : `MoteurV22()` choisit alors l'échantillon).
+   Durée : 6,7 min. Résultat : `benchmark/cache/bge-m3.npz` (4 Mo). L'API l'utilise quand les
+   vecteurs complets sont absents.
 
 3. **Sans vecteurs :** l'API fonctionne quand même. La recherche passe par le TF-IDF de
-   l'échantillon (testé sur la copie neuve : Affiner, pistes, choix et échantillons répondent).
-   Les études de marché portent alors sur moins de produits, et les choix proposés par Affiner
-   sont moins riches.
+   l'échantillon. Les études de marché portent alors sur moins de produits, et les choix
+   proposés par Affiner sont moins riches.
 
 Les autres fichiers de `benchmark/cache/` (vecteurs de la banque DEMO, vocabulaire d'arômes) se
-créent tout seuls au premier démarrage.
+créent tout seuls au premier démarrage de l'API (d'où les 42 s du 1er démarrage).
 
 ## 5. Lancement
 
 Depuis `data-brique/`, une commande par terminal :
 
 ```bash
-# API Data (port 8000)
-.venv/Scripts/uvicorn api.main:app --host 127.0.0.1 --port 8000
+# API Data (port 8000) : passer par python -m uvicorn, pas par .venv/Scripts/uvicorn.exe
+.venv/Scripts/python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 
 # Appli de test du contrat V2 (port 8501)
 .venv/Scripts/streamlit run demo_streamlit.py --server.port 8501 --server.headless true
@@ -127,7 +140,7 @@ Depuis `data-brique/`, une commande par terminal :
 # Appli « parcours » Givaudan AI Challenge (port 8502)
 .venv/Scripts/streamlit run demo_parcours.py --server.port 8502 --server.headless true
 
-# Optionnel : exposer l'API au front (le token ngrok reste sur votre poste)
+# Optionnel : exposer l'API au front (le token ngrok reste sur votre poste ; non relancé ici)
 ngrok http 8000
 ```
 
@@ -136,9 +149,25 @@ premier lancement ; ouvrir ensuite http://127.0.0.1:8501 et http://127.0.0.1:850
 navigateur.
 
 Swagger : http://127.0.0.1:8000/docs. Les deux applis Streamlit appellent l'API sur
-`http://127.0.0.1:8000`, ou sur l'adresse donnée dans la variable `API_DATA_URL`.
+`http://127.0.0.1:8000`, ou sur l'adresse donnée dans la variable `API_DATA_URL`. Toutes deux
+utilisent `POST /conversation` ; `POST /parcours` n'a pas d'appli Streamlit (le front Product
+l'appelle directement, ou lit le cache).
+
+Routes de l'API :
+
+| Route                | Rôle                                                                           | `version_modele`  |
+| -------------------- | ------------------------------------------------------------------------------ | ----------------- |
+| `GET /sante`         | l'API répond                                                                   | `baseline-v1`     |
+| `POST /recommander`  | contrat V1 : brief → top produits                                              | `baseline-v1`     |
+| `POST /conversation` | assistant V2 : un message → étape, questions, pistes, brief, échantillons      | `v2.3.1-affiner`  |
+| `POST /parcours`     | parcours Product : réponses Q1 à Q7 → 3 arômes (écran Q8), champs enrichis #44 | `v2.4.0-parcours` |
+
+Le détail des champs est dans [contrat_api.md](contrat_api.md).
 
 ## 6. Vérifications
+
+Chaque bloc ci-dessous a été relancé le 2026-12-02 sur la copie neuve ; le résultat obtenu est
+indiqué après `->`.
 
 ```bash
 # 1. l'API répond
@@ -151,27 +180,83 @@ curl -s -X POST http://127.0.0.1:8000/conversation \
   --data-binary @- <<'EOF'
 {"session_id": null, "message": "un yaourt à la fraise"}
 EOF
-# -> "etape":"affiner", "questions":[{"id":"gout", ... "choix":[..., "Je ne sais pas, proposez-moi"]}, ...],
-#    "version_modele":"v2.3.0-affiner"
+# -> "etape":"affiner", questions "gout" et "intensite" (dernier choix « Je ne sais pas, proposez-moi »),
+#    "version_modele":"v2.3.1-affiner"
 
-# 3. les tests (89, Ollama conseillé)
+# 3. le parcours pilote : yaourt, mangue + fruit de la passion, mûre, onctueux
+curl -s -X POST http://127.0.0.1:8000/parcours \
+  -H "Content-Type: application/json" \
+  --data-binary @- <<'EOF'
+{"product": "yaourt", "fruits": ["mangue", "fruit-de-la-passion"], "q1": "mure", "q2": "onctueux"}
+EOF
+# -> 3 arômes : « Mangue Alphonso + Fruit de la passion », « Mangue Alphonso »,
+#    « Mangue Alphonso + Amande (sur mesure) » ; prix_euro_kg et dosage_pct null ;
+#    reperes_marche.nb_produits_du_type 1047 ; "version_modele":"v2.4.0-parcours".
+#    Réponse identique à la clé yaourt|mangue|fruit-de-la-passion|-|mure|onctueux du cache.
+
+# 4. les tests (137, Ollama conseillé)
 .venv/Scripts/python -m pytest -q
+# -> 137 passed
 
-# 4. la validation sur les 30 cas de référence (catalogue complet indexé requis pour retrouver 26/30)
+# 5. la validation sur les 30 cas de référence (catalogue complet indexé requis pour retrouver 26/30)
 .venv/Scripts/python benchmark/valider_30_cas.py
+# -> Cas réussis : 26/30
 ```
+
+La validation réécrit `docs/validation_30_cas.md` et `benchmark/sorties/validation_30_cas.csv`
+(les temps changent à chaque passage) : ne pas les committer si les verdicts n'ont pas changé.
+
+Les deux applis Streamlit ont été lancées sur la copie neuve (page servie, `/_stcore/health`
+répond `ok`) et exécutées sans navigateur avec `streamlit.testing` : aucune exception, et le
+message « un yaourt à la fraise » reçoit la réponse de l'API dans `demo_streamlit.py`.
 
 **Windows :** un corps JSON avec des accents passé directement en argument de `curl` (`-d
 '{"message": "un yaourt à la fraise"}'`) peut être réencodé par Git Bash ou PowerShell, et
 l'API répond alors 400. Envoyer le corps depuis un fichier UTF-8 (`--data-binary @corps.json`)
 ou depuis l'entrée standard comme ci-dessus. Un front qui utilise `fetch` n'est pas concerné.
 
-## 7. Problèmes connus
+## 7. Cache de `/parcours` (`data/cache_parcours/`)
+
+Le site en ligne n'a ni Python ni Ollama : il lit les réponses de `/parcours` calculées à
+l'avance. Le cache est **versionné** : rien à faire pour l'utiliser. Format des clés et règle de
+repli : voir [contrat_api.md](contrat_api.md).
+
+État au 2026-12-02 : `v2.4.0-parcours`, 1 950 clés (N0 : 6 en clé étendue, N1 : 486,
+N2 : 1 458), 8,48 Mo, 33,6 % de `sans_resultat`.
+
+Le script a besoin du JSON du parcours Product, **non versionné** : copier
+`parcours_product_2026-12-01.json` dans `docs/` avant toute commande, y compris `--verifier`.
+Sans ce fichier, le script s'arrête avec « … introuvable : copier le JSON du Product (non
+versionné) à cet endroit. »
+
+```bash
+# contrôles : 3 arômes, prix et dosage null, aucune marque du catalogue
+.venv/Scripts/python scripts/generer_cache_parcours.py --verifier
+# -> 1950 clés · 8.48 Mo · sans_resultat 656 (33.6 %) · erreurs 0
+
+# durée et taille estimées de N3 et N4 (non calculés)
+.venv/Scripts/python scripts/generer_cache_parcours.py --estimer
+# -> N3 : 25 758 clés, ~15,7 h, ~112 Mo ; N4 : 77 274 clés, ~47 h, ~336 Mo
+
+# calcul de N0, N1, N2 (reprend où il s'est arrêté)
+.venv/Scripts/python scripts/generer_cache_parcours.py
+# -> sur un cache complet : « 0 à calculer » pour chaque niveau, puis index.json réécrit (3 s)
+```
+
+**Attention :** le script **saute les clés déjà présentes**. Après un changement du moteur, de
+la banque DEMO ou du contrat, supprimer d'abord les fichiers du cache
+(`rm data/cache_parcours/*.json`), puis relancer le calcul (environ 50 min), puis `--verifier`.
+`index.json` donne la version du modèle (`version_modele`) et du contrat (`version_contrat`).
+
+## 8. Problèmes connus
 
 | Symptôme                                                     | Cause et solution                                                                                                        |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | `pip install` : « No such file or directory … django-stubs » | Chemin trop long sous Windows : cloner plus près de la racine (`C:\Users\<vous>\…`).                                     |
+| `.venv/Scripts/uvicorn.exe` refusé ou introuvable            | Lancer `.venv/Scripts/python -m uvicorn …` (section 5).                                                                  |
 | Réponses lentes (5 s et plus) sur chaque message             | Modèles non préchargés, ou autre programme gourmand en mémoire : attendre le premier message, fermer les applis lourdes. |
 | `"version_modele"` correct mais pistes pauvres               | Vecteurs absents : lancer l'indexation (section 4).                                                                      |
 | bge-m3 : erreur 500 « unable to allocate CPU buffer »        | Mémoire insuffisante : fermer des applications (ex. Orange Data Mining), relancer Ollama.                                |
-| `/sante` répond `baseline-v1`                                | Normal : c'est le contrat V1. La version du moteur V2 est dans `version_modele` de `/conversation`.                      |
+| `/sante` répond `baseline-v1`                                | Normal : c'est le contrat V1. Les versions V2 sont dans `version_modele` de `/conversation` et `/parcours`.              |
+| `generer_cache_parcours.py` : « … introuvable »              | JSON du parcours Product absent (non versionné) : le copier dans `docs/` (section 7).                                    |
+| Cache régénéré mais anciennes valeurs                        | Le script saute les clés existantes : supprimer `data/cache_parcours/*.json` avant de relancer (section 7).              |

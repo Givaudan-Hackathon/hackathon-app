@@ -419,7 +419,12 @@ trouvée.
 - Le cache est daté et lié à une version (`index.json`) : le régénérer avec
   `scripts/generer_cache_parcours.py` après tout changement du moteur ou de la banque DEMO.
 
-### `POST /parcours` enrichi (`v2.4.0-parcours`, issue #44) — validé par la Tech le 02/12
+### `POST /parcours` enrichi (`v2.4.0-parcours`, issue #44) — en partie validé
+
+> **Statut au 02/12 :** seul le traitement du prix et du dosage (`prix_euro_kg` et `dosage_pct`
+> à `null`, statut « indisponible ») a été **validé par la Tech le 02/12**. Le reste de cette
+> section est **proposé et en attente de confirmation** : les champs sont codés et présents dans
+> l'API et le cache, mais peuvent encore changer.
 
 Pour les cartes de l'écran « Choisir » du prototype Product. **Uniquement des ajouts** : aucun
 champ de `/parcours` n'est renommé ni supprimé. La requête ne change pas. Les mêmes champs
@@ -625,7 +630,7 @@ renvoie (clé de cache `yaourt|mangue|fruit-de-la-passion|-|mure|onctueux`, 02/1
   champs enrichis). Les 1 944 clés N1 et N2 gardent exactement les mêmes valeurs pour les champs
   existants ; seuls les nouveaux champs s'ajoutent.
 
-**Décisions validées (Tech, 02/12)**
+**Choix proposés, en attente de confirmation** (seuls prix et dosage « indisponible » sont validés)
 
 1. **Clés N0 :** les deux exemples du Product passent en clé étendue :
    `yaourt|mangue|coco|peu|mure|onctueux` et `glace|mangue|fruit-de-la-passion|sans|exotique|-`.
