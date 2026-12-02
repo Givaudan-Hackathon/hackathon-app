@@ -1,1 +1,3 @@
 rag/
+# cache genere par data-brique/scripts/generer_cache_parcours.py (JSON compact, ne pas reformater)
+data-brique/data/cache_parcours/

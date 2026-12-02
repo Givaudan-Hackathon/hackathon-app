@@ -1,19 +1,25 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/ibm-plex-sans/latin-400.css';
-import '@fontsource/ibm-plex-sans/latin-500.css';
-import '@fontsource/ibm-plex-sans/latin-600.css';
-import '@fontsource/ibm-plex-sans/latin-700.css';
+import '@fontsource-variable/outfit/wght.css';
+import '@fontsource-variable/figtree/wght.css';
 import './styles/index.css';
-import './styles/prototype.css';
-import './styles/atelier.css';
-import { App } from './app/App.tsx';
+import { ComposerApp } from './features/composer/ComposerApp.tsx';
 import { ErrorBoundary } from './app/ErrorBoundary.tsx';
+
+const ConversationDemo = lazy(() => import('./app/ConversationDemo.tsx'));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      {import.meta.env.VITE_CONVERSATION_MODE === 'demo' ? (
+        <Suspense
+          fallback={<p role="status">Chargement de la démonstration…</p>}
+        >
+          <ConversationDemo />
+        </Suspense>
+      ) : (
+        <ComposerApp />
+      )}
     </ErrorBoundary>
   </StrictMode>,
 );

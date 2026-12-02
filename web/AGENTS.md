@@ -35,11 +35,12 @@ dépôt applicatif et acceptation commerciale restent des états distincts.
 
 ## Code actuel et évolution
 
-- `index.html` charge `src/main.tsx` ; `src/app/App.tsx` compose le parcours React/Tailwind. Les visuels et fontes sont locaux.
+- `index.html` charge `src/main.tsx` ; `src/features/composer/ComposerApp.tsx` compose le parcours React/Tailwind. Les visuels et les fontes sont locaux.
 - `diagnostic.html` conserve le test API chargé par `src/main.ts`. Ne pas confondre cet écran technique avec le prototype client.
 - `vite.config.ts` conserve le port 5173 et le proxy `/api` vers Nest (`API_PROXY_TARGET`, 3000 par défaut). Les routes réelles du socle restent décrites dans `../openapi.yaml`.
-- Les composants utilisent les interfaces de `src/services/`. L’adaptateur HTTP appelle uniquement Nest (`/api/conversation`) par défaut ; `VITE_CONVERSATION_MODE=demo` est un choix explicite. Aucun repli fictif automatique sur erreur HTTP.
+- Le parcours « Composer un arôme » appelle `POST /api/parcours` via `src/services/parcours-service.ts` avec le contrat Zod partagé `../api/src/contracts/parcours.ts`. L’échec d’une requête conserve la composition et propose de réessayer. En local, Nest relaie les appels vers Python. En mode public, Nest lit le cache versionné. Indiquer la provenance et les champs non couverts ; ne pas présenter un résultat partiel comme une correspondance exacte.
+- `VITE_CONVERSATION_MODE=demo` charge explicitement l’ancien atelier conversationnel simulé. Ses sources et son contrat `/api/conversation` restent distincts du parcours « Composer un arôme ».
 - Le contrat pur Zod `../api/src/contracts/conversation.ts` est partagé par Nest et React, via `src/services/conversation-service.ts`. Il préserve les champs Data additionnels ; afficher les réponses en texte, sans HTML injecté. Une correction invalide les résultats dépendants.
-- Afficher les questions et choix fournis par Python (`guidage: true`), les profils, volumes, créations sur mesure et labels manquants. Un brouillon `echantillons` conservé ne déclenche le paiement que sur action explicite.
+- Afficher les recommandations, la provenance, les remarques et le cas `sans_resultat` renvoyés par Data. Les profils indicatifs de la banque DEMO doivent être identifiés comme fictifs. L’étape Coordonnées garde son formulaire dans le navigateur.
 - Les images Data HTTP(S) sont acceptées ; les PNG de `src/assets/` sont associés au nom d’arôme en minuscules, sans accents, avec des tirets entre les mots. Un remplacement neutre est prévu.
 - Conserver les mentions de démonstration, l’attribution reçue et la distinction brouillon/dépôt/commande ; le MVP ne transmet rien à un commercial et ne persiste pas les coordonnées.

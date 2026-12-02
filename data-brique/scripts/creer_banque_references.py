@@ -1,4 +1,4 @@
-"""Cree la banque de references de demo (30 references fictives) et sa fiche .meta.json.
+"""Cree la banque de references de demo (references fictives) et sa fiche .meta.json.
 
 Usage (depuis data-brique/) : .venv/Scripts/python scripts/creer_banque_references.py
 Sorties : data/processed/banque_references_demo.csv et banque_references_demo.meta.json.
@@ -15,7 +15,8 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[1]
 SORTIE = RACINE / "data" / "processed" / "banque_references_demo.csv"
 COLONNES = ["code", "nom", "gamme", "famille", "profil_sensoriel", "forme", "labels",
-            "applications", "inspire_de"]
+            "applications", "inspire_de", "profil_fruite", "profil_sucre", "profil_acidule"]
+DATE_CREATION = "2026-11-12T09:21:25+00:00"  # premiere generation ; les mises a jour gardent cette date
 ESSENTIALS = "Givaudan, présentation publique de la gamme TasteEssentials® (famille {})"
 COLLECTIONS = "Givaudan, présentation publique de la gamme TasteCollections (fruits et épices)"
 SOLUTIONS = "Givaudan, présentation publique de la gamme TasteSolutions® ({})"
@@ -107,6 +108,78 @@ REFERENCES = [
     ("Saltiness", "TasteSolutions", "solution",
      "renforce la perception salée pour réduire le sel", "poudre", "naturel|vegan|halal|casher",
      "salé"),
+    # DEMO-031 et suivantes (01/12, parcours Product) : un fruit de Q3 sans référence chacun, par
+    # nombre de produits du catalogue. La famille porte le nom de l'arôme (c'est elle qui rattache
+    # la référence) ; le profil ne cite aucun autre fruit, pour ne compter que pour le sien.
+    ("Grenadine", "TasteCollections", "grenadine",
+     "grenadine rouge, sucrée, gourmande", "soluble eau", "naturel|vegan|halal|casher",
+     "boissons|sucré|laitier"),
+    ("Abricot", "TasteCollections", "abricot",
+     "abricot doré, juteux, légèrement acidulé", "soluble eau", "naturel|vegan|halal",
+     "laitier|sucré|boissons"),
+    ("Pomme verte", "TasteCollections", "pomme",
+     "pomme croquante, acidulée, fraîche", "soluble eau", "naturel|vegan|halal|casher",
+     "boissons|sucré|laitier"),
+    ("Cerise griotte", "TasteCollections", "cerise",
+     "cerise noire, intense, légèrement acidulée", "soluble eau", "naturel|vegan|halal",
+     "laitier|sucré|boissons"),
+    ("Fruit de la passion", "TasteCollections", "fruit de la passion",
+     "passion tropicale, acidulée, parfumée", "soluble eau", "naturel|vegan|sans allergène",
+     "boissons|laitier|sucré"),
+    ("Myrtille sauvage", "TasteCollections", "myrtille",
+     "myrtille douce, notes de baies des bois", "soluble eau", "naturel|vegan|bio",
+     "laitier|sucré|boissons"),
+    ("Banane", "TasteCollections", "banane",
+     "banane ronde, crémeuse, sucrée", "poudre", "naturel|vegan|halal|casher",
+     "laitier|sucré|boissons"),
+    ("Raisin muscat", "TasteCollections", "raisin",
+     "raisin blanc, sucré, juteux", "soluble eau", "naturel|vegan|halal",
+     "boissons|sucré|laitier"),
+    ("Ananas", "TasteCollections", "ananas",
+     "ananas juteux, vif, tropical", "soluble eau", "naturel|vegan|halal|casher",
+     "boissons|laitier|sucré"),
+    ("Kiwi", "TasteCollections", "kiwi",
+     "kiwi vert, acidulé, frais", "soluble eau", "naturel|vegan",
+     "boissons|sucré|laitier"),
+    ("Canneberge", "TasteCollections", "canneberge",
+     "canneberge acidulée, légèrement amère", "soluble eau", "naturel|vegan|sans allergène",
+     "boissons|sucré|laitier"),
+    ("Poire Williams", "TasteCollections", "poire",
+     "poire fondante, sucrée, délicate", "soluble eau", "naturel|vegan|halal|casher",
+     "laitier|sucré|boissons"),
+    ("Grenade", "TasteCollections", "grenade",
+     "grenade rubis, acidulée, légèrement tannique", "soluble eau", "naturel|vegan",
+     "boissons|sucré|laitier"),
+    ("Mandarine", "TasteCollections", "mandarine",
+     "mandarine douce, zestée, ensoleillée", "soluble eau", "naturel|vegan|halal",
+     "boissons|sucré|laitier"),
+    ("Litchi", "TasteCollections", "litchi",
+     "litchi floral, sucré, délicat", "soluble eau", "naturel|vegan|halal",
+     "boissons|sucré|laitier"),
+    ("Melon", "TasteCollections", "melon",
+     "melon charentais, sucré, juteux", "soluble eau", "naturel|vegan|sans allergène",
+     "boissons|sucré|laitier"),
+    ("Goyave", "TasteCollections", "goyave",
+     "goyave tropicale, parfumée, douce", "soluble eau", "naturel|vegan",
+     "boissons|sucré|laitier"),
+    ("Pastèque", "TasteCollections", "pastèque",
+     "pastèque fraîche, désaltérante, légère", "soluble eau", "naturel|vegan|halal|casher",
+     "boissons|sucré|laitier"),
+    ("Multifruits", "TasteCollections", "multifruits",
+     "mélange de fruits, équilibré, gourmand", "soluble eau", "naturel|vegan|halal",
+     "boissons|sucré|laitier"),
+    ("Rhubarbe", "TasteCollections", "rhubarbe",
+     "rhubarbe acidulée, végétale, fraîche", "soluble eau", "naturel|vegan",
+     "sucré|laitier|boissons"),
+    ("Concombre", "TasteCollections", "concombre",
+     "concombre frais, vert, désaltérant", "soluble eau", "naturel|vegan|sans allergène",
+     "boissons|laitier"),
+    ("Mirabelle", "TasteCollections", "mirabelle",
+     "mirabelle dorée, sucrée, parfumée", "soluble eau", "naturel|vegan|halal",
+     "sucré|laitier|boissons"),
+    ("Mûre sauvage", "TasteCollections", "mûre",
+     "mûre noire, fruitée, légèrement acidulée", "soluble eau", "naturel|vegan",
+     "laitier|sucré|boissons"),
 ]
 
 
@@ -118,9 +191,33 @@ def inspiration(gamme: str, famille: str, nom: str) -> str:
     return COLLECTIONS
 
 
+# Profil sur 5 (fruite, sucre, acidule) : valeurs FICTIVES, ecrites a la main pour rester
+# coherentes avec le profil sensoriel (« acidulé » -> acidule 4 ou 5, « sucrée » -> sucre 4, une
+# vanille ou un cafe ne sont pas fruites). Utilisees par POST /parcours (champ profil_sur_5).
+PROFILS_SUR_5 = {
+    "Citron jaune zesté": (4, 1, 3), "Citron jaune bio": (4, 2, 4), "Citron vert frais": (4, 1, 5),
+    "Citron vert bio": (4, 2, 3), "Citron vert et menthe": (3, 1, 4), "Orange douce": (5, 4, 2),
+    "Orange bio": (4, 3, 2), "Pamplemousse": (4, 1, 3), "Pamplemousse rose": (4, 2, 3),
+    "Yuzu": (4, 2, 4), "Bergamote": (3, 1, 3), "Agrumes mélangés": (4, 2, 3),
+    "Agrumes mélangés bio": (4, 2, 3), "Vanille bourbon": (1, 4, 1), "Vanille bio": (1, 4, 1),
+    "Café torréfié": (1, 1, 2), "Thé vert": (1, 1, 2), "Thé noir pêche": (3, 2, 2),
+    "Crème fraîche": (1, 2, 1), "Chocolat noir": (1, 2, 1), "Menthe poivrée": (1, 1, 1),
+    "Menthe verte": (1, 2, 1), "Fruits rouges": (5, 3, 3), "Fraise mûre": (5, 4, 2),
+    "Mangue Alphonso": (5, 4, 2), "Noix de coco": (3, 3, 1), "Gingembre": (1, 1, 2),
+    "Sweetness": (1, 4, 1), "Mouthfeel": (1, 2, 1), "Saltiness": (1, 1, 1),
+    "Grenadine": (3, 5, 2), "Abricot": (4, 3, 3), "Pomme verte": (4, 2, 4), "Cerise griotte": (5, 3, 3),
+    "Fruit de la passion": (4, 2, 5), "Myrtille sauvage": (4, 3, 2), "Banane": (4, 4, 1),
+    "Raisin muscat": (4, 4, 2), "Ananas": (4, 3, 4), "Kiwi": (4, 2, 4), "Canneberge": (3, 2, 5),
+    "Poire Williams": (4, 4, 2), "Grenade": (4, 2, 4), "Mandarine": (4, 3, 3), "Litchi": (4, 4, 2),
+    "Melon": (4, 4, 1), "Goyave": (4, 3, 2), "Pastèque": (4, 3, 1), "Multifruits": (4, 3, 3),
+    "Rhubarbe": (3, 1, 5), "Concombre": (2, 1, 1), "Mirabelle": (4, 4, 2), "Mûre sauvage": (5, 3, 3),
+}
+
+
 def main() -> None:
     lignes = [dict(zip(COLONNES, (f"DEMO-{i:03d}", nom, gamme, famille, profil, forme, labels,
-                                  applications, inspiration(gamme, famille, nom))))
+                                  applications, inspiration(gamme, famille, nom),
+                                  *PROFILS_SUR_5[nom])))
               for i, (nom, gamme, famille, profil, forme, labels, applications)
               in enumerate(REFERENCES, 1)]
     with open(SORTIE, "w", encoding="utf-8", newline="") as fichier:
@@ -139,13 +236,14 @@ def main() -> None:
         "a_valider": "La répartition des familles entre TasteEssentials et TasteCollections est "
                      "une hypothèse : le document de Product « Défi 02 : les arômes du catalogue "
                      "Givaudan » n'a pas été transmis avec la demande.",
-        "date_creation": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "date_creation": DATE_CREATION,
+        "date_mise_a_jour": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "script": "scripts/creer_banque_references.py",
         "licence": "Données fictives créées par l'équipe G15, libres de réutilisation pour le "
                    "hackathon.",
         "n_references": len(lignes),
         "colonnes": {
-            "code": "identifiant fictif DEMO-001 à DEMO-030",
+            "code": f"identifiant fictif DEMO-001 à DEMO-{len(lignes):03d}",
             "gamme": "TasteEssentials, TasteCollections ou TasteSolutions",
             "famille": "famille d'arôme ; « solution » pour les TasteSolutions",
             "profil_sensoriel": "description courte du goût",
@@ -153,7 +251,15 @@ def main() -> None:
             "labels": "séparés par | : naturel, vegan, bio, halal, casher, sans allergène",
             "applications": "séparées par | : boissons, sucré, laitier, salé",
             "inspire_de": "référence publique d'origine (gamme et famille)",
+            "profil_fruite": "FICTIF : entier de 1 à 5, écrit à la main d'après profil_sensoriel",
+            "profil_sucre": "FICTIF : entier de 1 à 5, écrit à la main d'après profil_sensoriel",
+            "profil_acidule": "FICTIF : entier de 1 à 5, écrit à la main d'après profil_sensoriel",
         },
+        "ajouts": "DEMO-031 à DEMO-053 (01/12/2026) : références FICTIVES ajoutées pour les fruits du "
+                  "parcours Product (écran Q3) qui n'avaient pas de référence, par nombre de produits "
+                  "du catalogue. Noms génériques, aucune marque. Les 30 premières sont inchangées.",
+        "profils_sur_5": "Valeurs fictives pour la démo (écran Q8 du parcours Product, route "
+                         "POST /parcours) : ce ne sont pas des mesures sensorielles.",
         "familles": familles,
         "n_agrumes": sum(ligne["famille"] == "agrumes" for ligne in lignes),
     }

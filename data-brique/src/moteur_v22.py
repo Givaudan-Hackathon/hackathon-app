@@ -480,6 +480,16 @@ class NomsDuCommerce:
 
 # --- Banque de references -----------------------------------------------------------------------
 
+# « fraise mûre », « mangue mûre », « orange mûre » : adjectif, pas le fruit mûre (mûre seule ou
+# « Mûre sauvage » restent le fruit)
+_ADJECTIF_MURE = re.compile(r"\b(fraises?|mangues?|oranges?|bananes?|pommes?|poires?|p[eê]ches?|prunes?"
+                            r"|abricots?|figues?)\s+m[uû]res?\b", re.IGNORECASE)
+
+
+def sans_adjectif_mure(texte: str) -> str:
+    return _ADJECTIF_MURE.sub(r"\1", texte)
+
+
 class BanqueReferences:
     """Banque de demo (codes DEMO fictifs) : references les plus proches d'un arome.
 
@@ -493,9 +503,9 @@ class BanqueReferences:
         self.df = pd.read_csv(chemin, dtype=str).fillna("")
         self.textes = (self.df["nom"] + " | " + self.df["profil_sensoriel"] + " | "
                        + self.df["applications"].str.replace("|", ", ")).tolist()
-        self.aromes = [set(extraire_aromes(f"{n} {p}")) | {f} for n, p, f in
+        self.aromes = [set(extraire_aromes(sans_adjectif_mure(f"{n} {p}"))) | {f} for n, p, f in
                        zip(self.df["nom"], self.df["profil_sensoriel"], self.df["famille"])]
-        self.aromes_du_nom = [set(extraire_aromes(n)) for n in self.df["nom"]]
+        self.aromes_du_nom = [set(extraire_aromes(sans_adjectif_mure(n))) for n in self.df["nom"]]
         self.labels_par_ref = [set(l.split("|")) for l in self.df["labels"]]
         self.fichier = Path(moteur.dossier_cache) / f"banque_{MODELE_EMBEDDING}.npz"
         self.vecteurs = None
@@ -707,8 +717,12 @@ class MoteurV22(MoteurV21):
         return masque
 
     def etude(self, division: str, arome: str | None, type_produit: str | None, requete: str,
-              contraintes: list[str], k: int = 3) -> dict:
-        """Pistes V2.1 sur les produits du type demande qui respectent les contraintes."""
+              contraintes: list[str], k: int = 3, motifs_contraintes: dict | None = None) -> dict:
+        """Pistes V2.1 sur les produits du type demande qui respectent les contraintes.
+
+        motifs_contraintes : motifs (client, produit) a utiliser a la place de _CONTRAINTES ; seul
+        POST /parcours s'en sert (contrainte « sans sucre ajouté »). /conversation ne le passe pas."""
+        motifs_contraintes = motifs_contraintes or _CONTRAINTES
         df, sims, recherche = self._classer(division, requete)
         retenus = np.ones(len(df), dtype=bool)
         bilan_type = None
@@ -718,7 +732,7 @@ class MoteurV22(MoteurV21):
         textes_filtre = self._textes(df)[1]
         bilan = []
         for nom in contraintes:
-            motif = _CONTRAINTES[nom][1]
+            motif = motifs_contraintes[nom][1]
             if motif is None:
                 if nom not in SOLUTIONS:
                     bilan.append({"contrainte": nom, "appliquee": False,

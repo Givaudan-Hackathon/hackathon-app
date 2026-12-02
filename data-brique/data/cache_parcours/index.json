@@ -1,0 +1,163 @@
+{
+  "version_modele": "v2.3.0-parcours",
+  "date": "2026-12-01T15:24:07+00:00",
+  "source_parcours": "parcours Product version 2026-12-01",
+  "format_cle": "produit|fruit1|fruit2|sucre (ids du parcours Q1, Q3, Q6 ; « - » si absent)",
+  "format_entree": "{niveau, demande, reponse} ; reponse a exactement le format de POST /parcours ; copie_de : clé N1 recopiée (sucre « classique » = aucune contrainte)",
+  "niveaux_couverts": [
+    "N0",
+    "N1",
+    "N2"
+  ],
+  "niveaux": {
+    "N0": "exemple_reponses_demo et exemples Q7 (réponses exactes)",
+    "N1": "produit + 1 fruit",
+    "N2": "produit + 1 fruit + sucre",
+    "N3": "produit + 2 fruits (non calculé)",
+    "N4": "produit + 2 fruits + sucre (non calculé)"
+  },
+  "nombre_cles": 1946,
+  "cles_par_niveau": {
+    "N0": 2,
+    "N1": 486,
+    "N2": 1458
+  },
+  "cles_par_produit": {
+    "yaourt": 217,
+    "glace": 217,
+    "yaourt-boire": 216,
+    "creme": 216,
+    "soda": 216,
+    "the": 216,
+    "eau": 216,
+    "sirop": 216,
+    "vegetale": 216
+  },
+  "fichiers": [
+    "creme.json",
+    "eau.json",
+    "glace.json",
+    "sirop.json",
+    "soda.json",
+    "the.json",
+    "vegetale.json",
+    "yaourt.json",
+    "yaourt-boire.json"
+  ],
+  "taille_octets": 4678833,
+  "valeurs": {
+    "produits": [
+      "yaourt",
+      "yaourt-boire",
+      "creme",
+      "glace",
+      "soda",
+      "the",
+      "eau",
+      "sirop",
+      "vegetale"
+    ],
+    "fruits": [
+      "citron-vert",
+      "citron",
+      "orange-sanguine",
+      "orange",
+      "pamplemousse",
+      "mandarine",
+      "clementine",
+      "yuzu",
+      "bergamote",
+      "cedrat",
+      "combava",
+      "fraise",
+      "framboise",
+      "cerise",
+      "myrtille",
+      "cassis",
+      "groseille",
+      "mure",
+      "canneberge",
+      "acai",
+      "goji",
+      "aronia",
+      "peche",
+      "nectarine",
+      "abricot",
+      "prune",
+      "mirabelle",
+      "pomme",
+      "poire",
+      "coing",
+      "raisin",
+      "mangue",
+      "ananas",
+      "fruit-de-la-passion",
+      "banane",
+      "coco",
+      "litchi",
+      "goyave",
+      "papaye",
+      "kiwi",
+      "grenade",
+      "fruit-du-dragon",
+      "acerola",
+      "pasteque",
+      "melon",
+      "figue",
+      "datte",
+      "concombre",
+      "carotte",
+      "courge",
+      "rhubarbe",
+      "grenadine",
+      "multifruits",
+      "menthe"
+    ],
+    "sucres": [
+      "classique",
+      "peu",
+      "sans"
+    ]
+  },
+  "regle_repli": [
+    {
+      "etape": 1,
+      "cle": "produit|fruit1|fruit2|sucre",
+      "description": "clé exacte"
+    },
+    {
+      "etape": 2,
+      "cle": "produit|fruit1|fruit2|-",
+      "description": "sans le sucre"
+    },
+    {
+      "etape": 3,
+      "cle": "produit|fruit1|-|sucre",
+      "description": "sans le 2e fruit"
+    },
+    {
+      "etape": 4,
+      "cle": "produit|fruit1|-|-",
+      "description": "produit et 1er fruit seuls"
+    },
+    {
+      "etape": 5,
+      "cle": null,
+      "description": "écran « pas d'arôme assez proche » (Q8bis)"
+    }
+  ],
+  "duree_moyenne_s_par_reponse": 0.675,
+  "non_calcules": {
+    "N3": {
+      "cles": 25758,
+      "duree_estimee_h": 4.8,
+      "taille_estimee_mo": 61.9
+    },
+    "N4": {
+      "cles": 77274,
+      "duree_estimee_h": 14.5,
+      "taille_estimee_mo": 185.8
+    }
+  },
+  "avertissement": "Références DEMO et profil_sur_5 fictifs ; étude de marché sur Open Food Facts (ODbL), attribution à afficher. Aucun prix, aucun dosage, aucune marque."
+}

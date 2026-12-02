@@ -1,0 +1,938 @@
+{
+  "source": "Open Food Facts (licence ODbL), catalogue Flavors du hackathon : 8 943 produits. Comptages sur le nom, les catégories et les arômes déclarés (confiance haute ou moyenne).",
+  "referentiel": [
+    {
+      "id": "citron-vert",
+      "label": "Citron vert",
+      "famille": "Agrumes",
+      "motifs": ["citrons? verts?", "limettes?", "\\blimes?\\b"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "citron",
+      "label": "Citron",
+      "famille": "Agrumes",
+      "motifs": ["citrons? jaunes?", "citrons?", "citronnades?", "lemons?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "orange-sanguine",
+      "label": "Orange sanguine",
+      "famille": "Agrumes",
+      "motifs": ["oranges? sanguines?", "blood oranges?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "orange",
+      "label": "Orange",
+      "famille": "Agrumes",
+      "motifs": ["oranges?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "pamplemousse",
+      "label": "Pamplemousse",
+      "famille": "Agrumes",
+      "motifs": ["pamplemousses?", "pomelos?", "grapefruits?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "mandarine",
+      "label": "Mandarine",
+      "famille": "Agrumes",
+      "motifs": ["mandarines?", "tangerines?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "clementine",
+      "label": "Clémentine",
+      "famille": "Agrumes",
+      "motifs": ["clementines?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "yuzu",
+      "label": "Yuzu",
+      "famille": "Agrumes",
+      "motifs": ["yuzu"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "bergamote",
+      "label": "Bergamote",
+      "famille": "Agrumes",
+      "motifs": ["bergamotes?", "bergamot"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "cedrat",
+      "label": "Cédrat",
+      "famille": "Agrumes",
+      "motifs": ["cedrats?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "combava",
+      "label": "Combava",
+      "famille": "Agrumes",
+      "motifs": ["combava", "kaffir"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "agrumes",
+      "label": "Agrumes",
+      "famille": "Agrumes",
+      "motifs": ["agrumes?", "citrus"],
+      "generique": true,
+      "pasApres": null
+    },
+    {
+      "id": "fraise",
+      "label": "Fraise",
+      "famille": "Fruits rouges et baies",
+      "motifs": ["fraises?(?: des bois)?", "strawberr(?:y|ies)"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "framboise",
+      "label": "Framboise",
+      "famille": "Fruits rouges et baies",
+      "motifs": ["framboises?", "raspberr(?:y|ies)"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "cerise",
+      "label": "Cerise",
+      "famille": "Fruits rouges et baies",
+      "motifs": ["cerises?", "griottes?", "cherr(?:y|ies)"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "myrtille",
+      "label": "Myrtille",
+      "famille": "Fruits rouges et baies",
+      "motifs": [
+        "myrtilles?",
+        "bleuets?",
+        "blueberr(?:y|ies)",
+        "bilberr(?:y|ies)"
+      ],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "cassis",
+      "label": "Cassis",
+      "famille": "Fruits rouges et baies",
+      "motifs": ["cassis", "black ?currants?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "groseille",
+      "label": "Groseille",
+      "famille": "Fruits rouges et baies",
+      "motifs": ["groseilles?", "red ?currants?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "mure",
+      "label": "Mûre",
+      "famille": "Fruits rouges et baies",
+      "motifs": ["mures?", "blackberr(?:y|ies)"],
+      "generique": false,
+      "pasApres": "(mangue|banane|peche|poire|pomme|fruit|abricot|figue|cerise|fraise)s?(?: (?:bien|tres|trop|assez|plus|juste|tout juste|parfaitement))? $"
+    },
+    {
+      "id": "canneberge",
+      "label": "Canneberge",
+      "famille": "Fruits rouges et baies",
+      "motifs": ["canneberges?", "cranberr(?:y|ies)", "airelles?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "acai",
+      "label": "Açaï",
+      "famille": "Fruits rouges et baies",
+      "motifs": ["acai"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "goji",
+      "label": "Goji",
+      "famille": "Fruits rouges et baies",
+      "motifs": ["goji"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "aronia",
+      "label": "Aronia",
+      "famille": "Fruits rouges et baies",
+      "motifs": ["aronia"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "fruits-rouges",
+      "label": "Fruits rouges",
+      "famille": "Fruits rouges et baies",
+      "motifs": [
+        "fruits? rouges?",
+        "fruits? des bois",
+        "fruits? noirs?",
+        "red fruits?",
+        "\\bbaies\\b",
+        "berries",
+        "forest fruits?"
+      ],
+      "generique": true,
+      "pasApres": null
+    },
+    {
+      "id": "peche",
+      "label": "Pêche",
+      "famille": "Fruits à noyau",
+      "motifs": ["peches?", "peach(?:es)?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "nectarine",
+      "label": "Nectarine",
+      "famille": "Fruits à noyau",
+      "motifs": ["nectarines?", "brugnons?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "abricot",
+      "label": "Abricot",
+      "famille": "Fruits à noyau",
+      "motifs": ["abricots?", "apricots?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "prune",
+      "label": "Prune",
+      "famille": "Fruits à noyau",
+      "motifs": ["prunes?", "quetsches?", "reines?-claudes?", "plums?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "mirabelle",
+      "label": "Mirabelle",
+      "famille": "Fruits à noyau",
+      "motifs": ["mirabelles?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "pomme",
+      "label": "Pomme",
+      "famille": "Fruits à pépins",
+      "motifs": ["pommes?(?! de terre)", "apples?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "poire",
+      "label": "Poire",
+      "famille": "Fruits à pépins",
+      "motifs": ["poires?", "pears?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "coing",
+      "label": "Coing",
+      "famille": "Fruits à pépins",
+      "motifs": ["coings?", "quinces?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "raisin",
+      "label": "Raisin",
+      "famille": "Fruits à pépins",
+      "motifs": ["raisins?", "grapes?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "mangue",
+      "label": "Mangue",
+      "famille": "Fruits exotiques",
+      "motifs": ["mangues?", "mangos?", "mangoes"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "ananas",
+      "label": "Ananas",
+      "famille": "Fruits exotiques",
+      "motifs": ["ananas", "pineapples?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "fruit-de-la-passion",
+      "label": "Fruit de la passion",
+      "famille": "Fruits exotiques",
+      "motifs": [
+        "fruits? de la passion",
+        "passion ?fruits?",
+        "maracuja",
+        "passion"
+      ],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "banane",
+      "label": "Banane",
+      "famille": "Fruits exotiques",
+      "motifs": ["bananes?", "bananas?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "coco",
+      "label": "Noix de coco",
+      "famille": "Fruits exotiques",
+      "motifs": ["noix de coco", "coco", "coconuts?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "litchi",
+      "label": "Litchi",
+      "famille": "Fruits exotiques",
+      "motifs": ["litchis?", "letchis?", "lychees?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "goyave",
+      "label": "Goyave",
+      "famille": "Fruits exotiques",
+      "motifs": ["goyaves?", "guavas?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "papaye",
+      "label": "Papaye",
+      "famille": "Fruits exotiques",
+      "motifs": ["papayes?", "papayas?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "kiwi",
+      "label": "Kiwi",
+      "famille": "Fruits exotiques",
+      "motifs": ["kiwis?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "grenade",
+      "label": "Grenade",
+      "famille": "Fruits exotiques",
+      "motifs": ["grenades?", "pomegranates?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "fruit-du-dragon",
+      "label": "Fruit du dragon",
+      "famille": "Fruits exotiques",
+      "motifs": ["fruits? du dragon", "pitaya", "dragon ?fruits?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "acerola",
+      "label": "Acérola",
+      "famille": "Fruits exotiques",
+      "motifs": ["acerola"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "fruits-exotiques",
+      "label": "Fruits exotiques",
+      "famille": "Fruits exotiques",
+      "motifs": [
+        "fruits? exotiques?",
+        "exotiques?",
+        "exotic",
+        "tropical",
+        "tropicaux",
+        "tropicales?"
+      ],
+      "generique": true,
+      "pasApres": null
+    },
+    {
+      "id": "pasteque",
+      "label": "Pastèque",
+      "famille": "Melons",
+      "motifs": ["pasteques?", "watermelons?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "melon",
+      "label": "Melon",
+      "famille": "Melons",
+      "motifs": ["melons?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "figue",
+      "label": "Figue",
+      "famille": "Autres fruits",
+      "motifs": ["figues?", "figs?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "datte",
+      "label": "Datte",
+      "famille": "Autres fruits",
+      "motifs": ["dattes?", "dates? fruits?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "concombre",
+      "label": "Concombre",
+      "famille": "Légumes",
+      "motifs": ["concombres?", "cucumbers?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "carotte",
+      "label": "Carotte",
+      "famille": "Légumes",
+      "motifs": ["carottes?", "carrots?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "courge",
+      "label": "Courge",
+      "famille": "Légumes",
+      "motifs": [
+        "potirons?",
+        "courges?",
+        "citrouilles?",
+        "potimarrons?",
+        "butternut",
+        "pumpkins?"
+      ],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "rhubarbe",
+      "label": "Rhubarbe",
+      "famille": "Légumes",
+      "motifs": ["rhubarbes?", "rhubarb"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "grenadine",
+      "label": "Grenadine",
+      "famille": "Mélanges de fruits",
+      "motifs": ["grenadines?"],
+      "generique": false,
+      "pasApres": null
+    },
+    {
+      "id": "multifruits",
+      "label": "Multifruits",
+      "famille": "Mélanges de fruits",
+      "motifs": [
+        "multi[ -]?fruits?",
+        "multivitamin\\w*",
+        "cocktail de fruits",
+        "tutti[ -]?frutti",
+        "mix(?:ed)? fruits?",
+        "fruits? melanges?"
+      ],
+      "generique": false,
+      "pasApres": null
+    }
+  ],
+  "marche": {
+    "Yaourts": {
+      "n": 791,
+      "top": [
+        "citron",
+        "coco",
+        "fraise",
+        "framboise",
+        "abricot",
+        "peche",
+        "banane",
+        "fruit-de-la-passion"
+      ],
+      "aromes": {
+        "citron": 126,
+        "coco": 73,
+        "fraise": 62,
+        "framboise": 47,
+        "abricot": 25,
+        "peche": 18,
+        "banane": 13,
+        "fruit-de-la-passion": 9,
+        "mangue": 8,
+        "myrtille": 7,
+        "citron-vert": 7,
+        "pomme": 7,
+        "cerise": 7,
+        "poire": 5,
+        "ananas": 5,
+        "cassis": 4,
+        "mure": 4,
+        "goyave": 3,
+        "grenadine": 3,
+        "pamplemousse": 2,
+        "kiwi": 2,
+        "figue": 1,
+        "groseille": 1,
+        "canneberge": 1,
+        "orange": 1,
+        "clementine": 1,
+        "coing": 1,
+        "goji": 1,
+        "grenade": 1,
+        "litchi": 1
+      }
+    },
+    "Yaourts a boire et laits fermentes": {
+      "n": 571,
+      "top": [
+        "fraise",
+        "framboise",
+        "peche",
+        "abricot",
+        "banane",
+        "ananas",
+        "mangue",
+        "coco"
+      ],
+      "aromes": {
+        "fraise": 166,
+        "framboise": 73,
+        "peche": 52,
+        "abricot": 30,
+        "banane": 29,
+        "ananas": 25,
+        "mangue": 24,
+        "coco": 21,
+        "citron": 14,
+        "fruit-de-la-passion": 14,
+        "myrtille": 11,
+        "pomme": 5,
+        "cerise": 5,
+        "mure": 4,
+        "grenade": 4,
+        "goyave": 4,
+        "litchi": 4,
+        "orange": 3,
+        "poire": 3,
+        "kiwi": 3,
+        "cassis": 2,
+        "yuzu": 2,
+        "groseille": 1,
+        "mandarine": 1,
+        "goji": 1,
+        "citron-vert": 1,
+        "carotte": 1,
+        "melon": 1
+      }
+    },
+    "Cremes dessert et entremets": {
+      "n": 924,
+      "top": [
+        "raisin",
+        "fraise",
+        "framboise",
+        "coco",
+        "banane",
+        "abricot",
+        "cerise",
+        "poire"
+      ],
+      "aromes": {
+        "raisin": 16,
+        "fraise": 10,
+        "framboise": 8,
+        "coco": 7,
+        "banane": 3,
+        "abricot": 3,
+        "cerise": 2,
+        "poire": 2,
+        "citron": 2,
+        "cassis": 1,
+        "yuzu": 1,
+        "fruit-de-la-passion": 1,
+        "courge": 1,
+        "pomme": 1,
+        "orange": 1,
+        "mangue": 1,
+        "ananas": 1
+      }
+    },
+    "Glaces et sorbets": {
+      "n": 43,
+      "top": [
+        "coco",
+        "banane",
+        "fraise",
+        "pomme",
+        "cassis",
+        "myrtille",
+        "mure",
+        "framboise"
+      ],
+      "aromes": {
+        "coco": 9,
+        "banane": 2,
+        "fraise": 1,
+        "pomme": 1,
+        "cassis": 1,
+        "myrtille": 1,
+        "mure": 1,
+        "framboise": 1
+      }
+    },
+    "Sodas et limonades": {
+      "n": 1426,
+      "top": [
+        "citron",
+        "orange",
+        "citron-vert",
+        "pomme",
+        "pamplemousse",
+        "fraise",
+        "framboise",
+        "ananas"
+      ],
+      "aromes": {
+        "citron": 401,
+        "orange": 302,
+        "citron-vert": 183,
+        "pomme": 103,
+        "pamplemousse": 53,
+        "fraise": 48,
+        "framboise": 37,
+        "ananas": 36,
+        "mangue": 31,
+        "fruit-de-la-passion": 30,
+        "peche": 28,
+        "orange-sanguine": 27,
+        "mandarine": 24,
+        "cerise": 20,
+        "grenadine": 20,
+        "cassis": 19,
+        "raisin": 18,
+        "poire": 13,
+        "grenade": 12,
+        "canneberge": 12,
+        "coco": 12,
+        "myrtille": 11,
+        "melon": 10,
+        "kiwi": 10,
+        "pasteque": 6,
+        "abricot": 6,
+        "figue": 5,
+        "concombre": 4,
+        "clementine": 4,
+        "rhubarbe": 4,
+        "goyave": 4,
+        "mure": 3,
+        "yuzu": 3,
+        "litchi": 2,
+        "banane": 2,
+        "mirabelle": 2,
+        "fruit-du-dragon": 2,
+        "prune": 1,
+        "combava": 1,
+        "acai": 1
+      }
+    },
+    "Thes glaces": {
+      "n": 599,
+      "top": [
+        "peche",
+        "citron",
+        "citron-vert",
+        "framboise",
+        "mangue",
+        "pomme",
+        "grenade",
+        "myrtille"
+      ],
+      "aromes": {
+        "peche": 282,
+        "citron": 81,
+        "citron-vert": 35,
+        "framboise": 31,
+        "mangue": 24,
+        "pomme": 11,
+        "grenade": 10,
+        "myrtille": 9,
+        "abricot": 7,
+        "fruit-de-la-passion": 6,
+        "fraise": 6,
+        "mure": 6,
+        "poire": 5,
+        "pamplemousse": 5,
+        "melon": 4,
+        "orange": 4,
+        "bergamote": 4,
+        "pasteque": 4,
+        "canneberge": 3,
+        "cassis": 3,
+        "ananas": 3,
+        "acai": 3,
+        "nectarine": 2,
+        "litchi": 2,
+        "aronia": 2,
+        "cerise": 2,
+        "rhubarbe": 1,
+        "yuzu": 1,
+        "grenadine": 1,
+        "acerola": 1,
+        "cedrat": 1,
+        "coco": 1
+      }
+    },
+    "Eaux aromatisees": {
+      "n": 406,
+      "top": [
+        "citron",
+        "citron-vert",
+        "fraise",
+        "pomme",
+        "peche",
+        "orange",
+        "framboise",
+        "pamplemousse"
+      ],
+      "aromes": {
+        "citron": 133,
+        "citron-vert": 83,
+        "fraise": 57,
+        "pomme": 53,
+        "peche": 44,
+        "orange": 26,
+        "framboise": 25,
+        "pamplemousse": 21,
+        "mangue": 21,
+        "ananas": 16,
+        "raisin": 15,
+        "fruit-de-la-passion": 12,
+        "cassis": 9,
+        "abricot": 6,
+        "poire": 5,
+        "orange-sanguine": 5,
+        "mure": 5,
+        "mandarine": 5,
+        "cerise": 4,
+        "acerola": 3,
+        "coco": 3,
+        "litchi": 3,
+        "concombre": 2,
+        "melon": 2,
+        "pasteque": 2,
+        "kiwi": 2,
+        "grenade": 2,
+        "nectarine": 1,
+        "banane": 1,
+        "myrtille": 1,
+        "acai": 1,
+        "canneberge": 1,
+        "bergamote": 1
+      }
+    },
+    "Sirops": {
+      "n": 1424,
+      "top": [
+        "citron",
+        "fraise",
+        "grenadine",
+        "cassis",
+        "framboise",
+        "peche",
+        "citron-vert",
+        "orange"
+      ],
+      "aromes": {
+        "citron": 188,
+        "fraise": 185,
+        "grenadine": 181,
+        "cassis": 160,
+        "framboise": 142,
+        "peche": 120,
+        "citron-vert": 90,
+        "orange": 61,
+        "pamplemousse": 53,
+        "fruit-de-la-passion": 40,
+        "cerise": 37,
+        "pomme": 33,
+        "groseille": 32,
+        "ananas": 24,
+        "mangue": 23,
+        "kiwi": 22,
+        "abricot": 18,
+        "canneberge": 16,
+        "banane": 14,
+        "mure": 14,
+        "mandarine": 12,
+        "litchi": 11,
+        "grenade": 11,
+        "myrtille": 9,
+        "coco": 8,
+        "melon": 7,
+        "orange-sanguine": 5,
+        "mirabelle": 4,
+        "aronia": 3,
+        "pasteque": 3,
+        "goyave": 3,
+        "clementine": 3,
+        "rhubarbe": 3,
+        "poire": 3,
+        "raisin": 2,
+        "yuzu": 2,
+        "figue": 2,
+        "courge": 1,
+        "papaye": 1,
+        "concombre": 1,
+        "cedrat": 1,
+        "nectarine": 1
+      }
+    },
+    "Boissons vegetales": {
+      "n": 372,
+      "top": [
+        "coco",
+        "fraise",
+        "orange",
+        "banane",
+        "cassis",
+        "myrtille",
+        "pomme",
+        "abricot"
+      ],
+      "aromes": {
+        "coco": 56,
+        "fraise": 6,
+        "orange": 3,
+        "banane": 3,
+        "cassis": 2,
+        "myrtille": 2,
+        "pomme": 2,
+        "abricot": 2,
+        "peche": 2,
+        "cerise": 1,
+        "mangue": 1,
+        "citron": 1,
+        "litchi": 1
+      }
+    },
+    "Tous": {
+      "n": 8943,
+      "top": [
+        "citron",
+        "fraise",
+        "peche",
+        "framboise",
+        "orange",
+        "citron-vert",
+        "coco",
+        "pomme"
+      ],
+      "aromes": {
+        "citron": 1027,
+        "fraise": 684,
+        "peche": 611,
+        "framboise": 465,
+        "orange": 456,
+        "citron-vert": 433,
+        "coco": 368,
+        "pomme": 302,
+        "cassis": 215,
+        "mangue": 213,
+        "grenadine": 206,
+        "fruit-de-la-passion": 171,
+        "abricot": 156,
+        "ananas": 147,
+        "pamplemousse": 139,
+        "cerise": 125,
+        "banane": 104,
+        "myrtille": 100,
+        "raisin": 62,
+        "mure": 55,
+        "mandarine": 50,
+        "grenade": 47,
+        "poire": 46,
+        "kiwi": 46,
+        "orange-sanguine": 39,
+        "canneberge": 38,
+        "groseille": 38,
+        "goyave": 29,
+        "litchi": 28,
+        "melon": 24,
+        "pasteque": 23,
+        "yuzu": 13,
+        "acai": 11,
+        "rhubarbe": 11,
+        "concombre": 10,
+        "figue": 10,
+        "clementine": 8,
+        "nectarine": 7,
+        "mirabelle": 7,
+        "bergamote": 6,
+        "aronia": 5,
+        "acerola": 5,
+        "fruit-du-dragon": 5,
+        "goji": 4,
+        "cedrat": 3,
+        "courge": 2,
+        "papaye": 2,
+        "carotte": 2,
+        "prune": 2,
+        "coing": 1,
+        "combava": 1
+      }
+    }
+  }
+}
