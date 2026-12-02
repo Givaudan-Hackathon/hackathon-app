@@ -382,10 +382,11 @@ l'avance** dans `data-brique/data/cache_parcours/`.
 - **Clé :** `produit|fruit1|fruit2|sucre`, avec les ids du parcours (Q1, Q3, Q6) et `-` si absent.
   Exemples : `yaourt|fraise|-|-`, `glace|mangue|-|sans`.
 - **Niveaux calculés :**
-  - **N0** : `exemple_reponses_demo`, les 2 exemples de Q7 et, depuis `v2.4.0-parcours`, le
-    parcours pilote de l'issue #44 avec ses 3 variantes de sucre : réponses exactes (avec nuance
-    et texture), **en clé étendue** `produit|fruit1|fruit2|sucre|q1|q2` (6 clés, voir la section
-    « `POST /parcours` enrichi » plus bas) ;
+  - **N0** : `exemple_reponses_demo` et les 2 exemples de Q7, réponses exactes (avec nuance,
+    texture et phrase). Clés `yaourt|mangue|coco|peu` et `glace|mangue|fruit-de-la-passion|sans` ;
+    la nuance (q1) et la texture (q2) restent dans `demande`, que Nest compare (réponse
+    « partielle » si elles diffèrent). Le parcours pilote n'est **pas** dans notre export : la
+    Tech l'ajoute avec `scripts/preparer-cache-pilote.mjs` ;
   - **N1** : produit + 1 fruit ;
   - **N2** : produit + 1 fruit + sucre. Pour `classique`, la réponse est celle de N1 (aucune
     contrainte), signalée par `copie_de`.
@@ -408,7 +409,7 @@ trouvée.
 | 5     | aucune clé trouvée : écran « pas d'arôme assez proche » (Q8bis) | —                                           |
 
 - Une réponse trouvée avec `sans_resultat: true` mène aussi à l'écran « pas d'arôme assez proche ».
-  **Dans le cache du 02/12 (`v2.4.0-parcours`, banque de 53 références), c'est le cas de 33,6 % des clés (656 sur 1 950)** (74 % avec
+  **Dans le cache du 02/12 (`v2.4.0-parcours`, banque de 53 références), c'est le cas de 33,7 % des clés (656 sur 1 946)** (74 % avec
   les 30 premières références) : 38 fruits Q3 sur 54 ont une référence DEMO. Les 16 autres restent
   en création sur mesure : açaï, acérola, aronia, carotte, cédrat, clémentine, coing, courge,
   datte, figue, fruit du dragon, goji, groseille, nectarine, papaye, prune. Certaines références ne
@@ -434,15 +435,15 @@ catalogue Open Food Facts, ou d'une règle fixe écrite ci-dessous.
 
 **Nouveaux champs de chaque arôme (`aromes[]`)**
 
-| Champ                 | Type           | Règle                                                                                                                                                                                                                                                                                    |
-| --------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nom_arome`           | string         | Noms de **toutes** les références DEMO de la piste, joints par « + », puis « <Arôme> (sur mesure) » pour chaque arôme sans référence. Ex. « Mangue Alphonso + Fruit de la passion », « Mangue Alphonso + Amande (sur mesure) ». Les 3 cartes ont des noms différents                     |
-| `conseil_utilisation` | string         | **Une phrase courte pour la carte**, selon le type de produit, ex. « Convient aux yaourts et desserts lactés ; dosage à définir avec un aromaticien Givaudan. » Aucun dosage chiffré. Sans référence : « Création sur mesure : usage et dosage à définir avec un aromaticien Givaudan. » |
-| `conseil_detail`      | string \| null | Détail pour une vue dépliée : forme et applications de chaque référence DEMO, ex. « Mangue Alphonso (DEMO-025) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés ». `null` sans référence                                                              |
-| `profil_sur_5_statut` | string         | `"fictif"` (profil de la banque DEMO) ; `"indisponible"` quand `profil_sur_5` est `null` (aucune référence)                                                                                                                                                                              |
-| `prix_euro_kg`        | null           | Toujours `null` : aucun prix validé par Product                                                                                                                                                                                                                                          |
-| `dosage_pct`          | null           | Toujours `null` : aucun dosage validé par Product                                                                                                                                                                                                                                        |
-| `prix_dosage_statut`  | string         | Toujours `"indisponible"`. Le front n'affiche ni prix ni coût par portion ou par tonne tant que ce statut ne change pas                                                                                                                                                                  |
+| Champ                 | Type           | Règle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `nom_arome`           | string         | Noms de **toutes** les références DEMO de la piste, joints par « + », puis « <Arôme> (sur mesure) » pour chaque arôme sans référence. Ex. « Mangue Alphonso + Fruit de la passion », « Mangue Alphonso + Amande (sur mesure) ». Les 3 cartes ont des noms différents                                                                                                                                                                                                                                               |
+| `conseil_utilisation` | string         | **Une phrase courte pour la carte**, selon le type de produit, ex. « Convient aux yaourts et desserts lactés ; dosage à définir avec un aromaticien Givaudan. » Aucun dosage chiffré. Sans référence : « Création sur mesure : usage et dosage à définir avec un aromaticien Givaudan. » Référence qui existe sans le label demandé : « Convient aux yaourts et desserts lactés ; référence sans le label bio pour Mangue Alphonso, dosage à définir avec un aromaticien Givaudan. » (pas « création sur mesure ») |
+| `conseil_detail`      | string \| null | Détail pour une vue dépliée : forme et applications de chaque référence DEMO, ex. « Mangue Alphonso (DEMO-025) : forme « soluble eau », prévue pour boissons, produits laitiers et produits sucrés ». `null` sans référence                                                                                                                                                                                                                                                                                        |
+| `profil_sur_5_statut` | string         | `"fictif"` (profil de la banque DEMO) ; `"indisponible"` quand `profil_sur_5` est `null` (aucune référence)                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `prix_euro_kg`        | null           | Toujours `null` : aucun prix validé par Product                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `dosage_pct`          | null           | Toujours `null` : aucun dosage validé par Product                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `prix_dosage_statut`  | string         | Toujours `"indisponible"`. Le front n'affiche ni prix ni coût par portion ou par tonne tant que ce statut ne change pas                                                                                                                                                                                                                                                                                                                                                                                            |
 
 Les champs existants (`label`, `description`, `usage`, `profil_sur_5`…) ne changent pas.
 
@@ -468,7 +469,8 @@ Les champs existants (`label`, `description`, `usage`, `profil_sur_5`…) ne cha
 
 **Exemple réel : parcours pilote** (`product: yaourt`, `fruits: [mangue, fruit-de-la-passion]`,
 `q1: mure`, `q2: onctueux`, sans `sugar`). Réponse complète, telle que l'API `v2.4.0-parcours` la
-renvoie (clé de cache `yaourt|mangue|fruit-de-la-passion|-|mure|onctueux`, 02/12).
+renvoie (02/12). Cette réponse n'est pas dans notre export : la Tech la calcule avec
+`scripts/preparer-cache-pilote.mjs` en appelant cette API.
 
 ```json
 {
@@ -608,34 +610,27 @@ renvoie (clé de cache `yaourt|mangue|fruit-de-la-passion|-|mure|onctueux`, 02/1
 }
 ```
 
-**Cache : clé étendue pour les réponses exactes**
+**Cache : format inchangé**
 
-- **Clé actuelle inchangée :** `produit|fruit1|fruit2|sucre` (niveaux N1 et N2), avec la même
-  règle de repli.
-- **Clé étendue**, réservée aux réponses exactes (niveau N0) : `produit|fruit1|fruit2|sucre|q1|q2`
-  (`-` si absent).
-- **Clés étendues du cache (6) :** les 2 exemples du Product,
-  `yaourt|mangue|coco|peu|mure|onctueux` et `glace|mangue|fruit-de-la-passion|sans|exotique|-`,
-  puis le pilote sans sucre et ses 3 variantes :
-  - `yaourt|mangue|fruit-de-la-passion|-|mure|onctueux` ;
-  - `yaourt|mangue|fruit-de-la-passion|classique|mure|onctueux` ;
-  - `yaourt|mangue|fruit-de-la-passion|peu|mure|onctueux` ;
-  - `yaourt|mangue|fruit-de-la-passion|sans|mure|onctueux`.
-- **Ordre de recherche côté front ou Nest :** d'abord la clé étendue, si `q1` ou `q2` est
-  renseigné ; puis la règle de repli actuelle (clé exacte à 4 parties → sans sucre → sans 2e
-  fruit → produit + 1er fruit → écran « pas d'arôme assez proche »).
-- **`index.json` :** il indique la nouvelle version du contrat (`version_contrat`) et le format
-  des deux clés.
-- **Cache du 02/12 :** 1 950 clés (N0 : 6, N1 : 486, N2 : 1 458), 8,48 Mo (4,68 Mo avant les
-  champs enrichis). Les 1 944 clés N1 et N2 gardent exactement les mêmes valeurs pour les champs
-  existants ; seuls les nouveaux champs s'ajoutent.
+- **Clés :** toujours `produit|fruit1|fruit2|sucre`, à 4 parties, pour tous les niveaux, avec la
+  règle de repli en 5 étapes. Format vérifié par `scripts/importer-cache-parcours.mjs` (Tech) en
+  mode `--check`. Une clé étendue `…|q1|q2` a été essayée puis abandonnée (accord avec la Tech,
+  02/12) : Nest compare déjà `q1` et `q2` dans `demande`.
+- **Pilote :** absent de notre export ; ajouté par le script de complément de la Tech
+  (`scripts/preparer-cache-pilote.mjs`, 8 réponses : 2 ordres de fruits × 4 sucres), qui
+  s'arrête si une de ses clés existe déjà.
+- **Nouveaux champs :** chaque `reponse` du cache contient les champs enrichis ci-dessus ;
+  les schémas de Nest les laissent passer (`passthrough`).
+- **`index.json` :** `version_modele` `v2.4.0-parcours` et `version_contrat`.
+- **Cache du 02/12 :** 1 946 clés (N0 : 2, N1 : 486, N2 : 1 458), 8,46 Mo (4,68 Mo avant les
+  champs enrichis), `--verifier` sans erreur, export validé par l'import de la Tech (`--check`).
+  Mêmes clés que le cache de develop ; les champs existants sont identiques, sauf 18 clés qui
+  trouvent maintenant DEMO-041 pour « cranberry » (correction V2.3.1).
 
 **Choix proposés, en attente de confirmation** (seuls prix et dosage « indisponible » sont validés)
 
-1. **Clés N0 :** les deux exemples du Product passent en clé étendue :
-   `yaourt|mangue|coco|peu|mure|onctueux` et `glace|mangue|fruit-de-la-passion|sans|exotique|-`.
-   Les anciennes clés `yaourt|mangue|coco|peu` et `glace|mangue|fruit-de-la-passion|sans`
-   n'existent plus : **à mettre à jour dans l'import Neon**.
+1. **Clés N0 :** inchangées (`yaourt|mangue|coco|peu`, `glace|mangue|fruit-de-la-passion|sans`) ;
+   pas de clé étendue (décidé avec la Tech le 02/12).
 2. **`nom_arome` :** noms de toutes les références, plus « (sur mesure) » pour un arôme sans
    référence (voir le tableau).
 3. **Profil de la demande :** échelle sur 5 (classique 4, peu 2, sans 1), à la place de

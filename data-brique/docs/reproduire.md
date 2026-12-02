@@ -33,9 +33,9 @@ Temps mesurés sur ce poste le 2026-12-02 (copie neuve, catalogue complet index�
 | 1er démarrage de l'API (crée les vecteurs de la banque DEMO) | 42 s                                            |
 | `POST /conversation` « un yaourt à la fraise »               | 2,7 s                                           |
 | `POST /parcours` (parcours pilote)                           | 2,9 s                                           |
-| `pytest` (137 tests)                                         | 5 min                                           |
+| `pytest` (139 tests)                                         | 5 min                                           |
 | `benchmark/valider_30_cas.py`                                | 3 min                                           |
-| `generer_cache_parcours.py --verifier` (1 950 clés)          | 45 s                                            |
+| `generer_cache_parcours.py --verifier` (1 946 clés)          | 45 s                                            |
 | Régénération complète du cache (N0, N1, N2)                  | environ 50 min (2,2 s par réponse ; 2026-12-02) |
 
 ## 2. Prérequis
@@ -192,11 +192,11 @@ EOF
 # -> 3 arômes : « Mangue Alphonso + Fruit de la passion », « Mangue Alphonso »,
 #    « Mangue Alphonso + Amande (sur mesure) » ; prix_euro_kg et dosage_pct null ;
 #    reperes_marche.nb_produits_du_type 1047 ; "version_modele":"v2.4.0-parcours".
-#    Réponse identique à la clé yaourt|mangue|fruit-de-la-passion|-|mure|onctueux du cache.
+#    Le pilote n'est pas dans notre cache : la Tech l'ajoute avec scripts/preparer-cache-pilote.mjs.
 
-# 4. les tests (137, Ollama conseillé)
+# 4. les tests (139 au 2026-12-02 après la fusion de develop ; 137 sur la copie neuve de 85fd4c3)
 .venv/Scripts/python -m pytest -q
-# -> 137 passed
+# -> 139 passed
 
 # 5. la validation sur les 30 cas de référence (catalogue complet indexé requis pour retrouver 26/30)
 .venv/Scripts/python benchmark/valider_30_cas.py
@@ -221,8 +221,17 @@ Le site en ligne n'a ni Python ni Ollama : il lit les réponses de `/parcours` c
 l'avance. Le cache est **versionné** : rien à faire pour l'utiliser. Format des clés et règle de
 repli : voir [contrat_api.md](contrat_api.md).
 
-État au 2026-12-02 : `v2.4.0-parcours`, 1 950 clés (N0 : 6 en clé étendue, N1 : 486,
-N2 : 1 458), 8,48 Mo, 33,6 % de `sans_resultat`.
+État au 2026-12-02 : `v2.4.0-parcours`, 1 946 clés à 4 parties (N0 : 2, N1 : 486,
+N2 : 1 458), 8,46 Mo, 33,7 % de `sans_resultat`. Le parcours pilote n'y est pas : la Tech
+l'ajoute avec `scripts/preparer-cache-pilote.mjs` (voir `docs/CACHE-PARCOURS.md` à la racine).
+
+Avant de livrer un cache, vérifier qu'il passe l'import de la Tech en mode validation (aucune
+écriture en base ; depuis la racine du dépôt, après `npm ci`) :
+
+```bash
+node scripts/importer-cache-parcours.mjs --version <version> --check
+# -> Export validé : 1946 réponses, modèle v2.4.0-parcours, SHA-256 …
+```
 
 Le script a besoin du JSON du parcours Product, **non versionné** : copier
 `parcours_product_2026-12-01.json` dans `docs/` avant toute commande, y compris `--verifier`.
@@ -232,7 +241,7 @@ versionné) à cet endroit. »
 ```bash
 # contrôles : 3 arômes, prix et dosage null, aucune marque du catalogue
 .venv/Scripts/python scripts/generer_cache_parcours.py --verifier
-# -> 1950 clés · 8.48 Mo · sans_resultat 656 (33.6 %) · erreurs 0
+# -> 1946 clés · 8.46 Mo · sans_resultat 656 (33.7 %) · erreurs 0
 
 # durée et taille estimées de N3 et N4 (non calculés)
 .venv/Scripts/python scripts/generer_cache_parcours.py --estimer
