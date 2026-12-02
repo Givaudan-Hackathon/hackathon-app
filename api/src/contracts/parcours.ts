@@ -37,6 +37,9 @@ const aromaSchema = z
     references: z.array(z.string()),
     sans_reference: z.array(z.string()),
     nb_produits_marche: z.number().int().nonnegative(),
+    prix_euro_kg: z.number().finite().positive().nullish(),
+    dosage_pct: z.number().finite().positive().max(100).nullish(),
+    prix_dosage_statut: z.enum(['indisponible', 'fictif']).optional(),
   })
   .passthrough();
 
@@ -83,6 +86,16 @@ export const parcoursCacheGuideSchema = z.object({
   cle: z.string().min(1).max(500),
   choix: cacheGuideChoicesSchema,
 });
+
+export const parcoursConfigSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('direct') }),
+  z.object({
+    mode: z.literal('cache'),
+    choix_recommandes: cacheGuideChoicesSchema.optional(),
+    fruits_recommandes: z.array(z.string().min(1)).min(1).max(4).optional(),
+  }),
+]);
+export type ParcoursConfig = z.output<typeof parcoursConfigSchema>;
 
 const exactCacheSchema = z.object({
   statut: z.literal('exact'),

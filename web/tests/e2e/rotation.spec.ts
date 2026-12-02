@@ -8,6 +8,7 @@ test('la rotation du contenant conserve son volume et son image au repos', async
     .locator('.composer-choice--product')
     .filter({ has: page.getByText('Boisson gazeuse', { exact: true }) })
     .click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: /^Exotique/ }).click();
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
 
@@ -70,6 +71,7 @@ test('le mouvement réduit conserve le produit immobile', async ({ page }) => {
     .locator('.composer-choice--product')
     .filter({ has: page.getByText('Boisson gazeuse', { exact: true }) })
     .click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: /^Exotique/ }).click();
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await expect(page.locator('.composer-scene-product > img')).toBeVisible();
@@ -88,6 +90,9 @@ for (const product of ['Glace ou sorbet', 'Crème dessert', 'Yaourt']) {
       await page
         .locator('.composer-choice--product')
         .filter({ has: page.getByText(product, { exact: true }) })
+        .click();
+      await page
+        .getByRole('button', { name: 'Continuer', exact: true })
         .click();
       await page
         .getByRole('button', {

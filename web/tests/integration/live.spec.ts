@@ -19,7 +19,7 @@ test('parcours réel React, Nest et Python jusqu’à la demande simulée', asyn
   await page.getByRole('button', { name: 'Trouver mes arômes' }).click();
   await expect(
     page.getByRole('heading', {
-      name: /^Voici 3 arômes.*mangue.*fruit de la passion/i,
+      name: /^Découvrez 3 arômes.*mangue.*fruit de la passion/i,
     }),
   ).toBeVisible({ timeout: 40_000 });
   await completeSample(page);

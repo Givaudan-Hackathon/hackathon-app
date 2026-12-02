@@ -106,17 +106,6 @@
   letter-spacing: -0.035em;
   white-space: nowrap;
 }
-.composer-brand > span {
-  width: 12px;
-  height: 12px;
-  margin-right: 30px;
-  flex: none;
-  border-radius: 50%;
-  background: #c33f13;
-  box-shadow:
-    14px 0 #a0c75c,
-    28px 0 #e59e32;
-}
 .composer-skip {
   z-index: 30;
   position: fixed;
@@ -335,9 +324,6 @@
   }
 }
 @media (max-width: 960px) {
-  .composer-brand > span {
-    display: none;
-  }
   .composer-progress {
     flex-direction: column;
     align-items: flex-end;
@@ -393,4 +379,56 @@
     padding-inline: max(16px, env(safe-area-inset-left, 0px))
       max(16px, env(safe-area-inset-right, 0px));
   }
+}
+
+/* Fenêtre d’introduction, uniquement lorsque Nest confirme le mode cache. */
+.composer-demo-guide {
+  width: min(calc(100vw - 32px), 610px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #514638;
+  border-radius: 26px;
+  color: #f7f1e8;
+  background: #261f17;
+  box-shadow: 0 24px 90px rgb(0 0 0 / 35%);
+}
+.composer-demo-guide::backdrop {
+  background: rgb(24 18 13 / 65%);
+  backdrop-filter: blur(4px);
+}
+.composer-demo-guide-content {
+  display: grid;
+  gap: 12px;
+  padding: clamp(20px, 5vw, 30px);
+  line-height: 1.45;
+}
+.composer-demo-guide-eyebrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #f4b55c;
+  font-weight: 700;
+  font-size: 14px;
+}
+.composer-demo-guide h2 {
+  font: 650 clamp(26px, 4vw, 35px) / 1.1 var(--composer-display);
+  letter-spacing: -0.025em;
+}
+.composer-demo-guide ol {
+  list-style: decimal;
+  padding-inline-start: 1.6em;
+  display: grid;
+  gap: 3px;
+}
+.composer-demo-guide .composer-primary {
+  justify-self: end;
+  margin-top: 4px;
+  color: #231a12;
+  background: #f7f1e8;
+}
+.composer-demo-guide .composer-primary:focus-visible {
+  outline: 2px solid #f4b55c;
+  outline-offset: 4px;
 }

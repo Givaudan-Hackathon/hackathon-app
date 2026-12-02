@@ -6,15 +6,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  HandPlatter,
-  Info,
-  Mail,
-  Pencil,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Info, Mail, Pencil } from 'lucide-react';
 import type { ParcoursResponse } from '../../../../api/src/contracts/parcours.ts';
 import { contactSchema } from '../../services/request-service.ts';
 import {
@@ -135,7 +127,7 @@ function recommendationTitle(response: ParcoursResponse, product: string) {
   const notes = response.compris.aromes
     .map((arome) => fruitLabel(arome).toLocaleLowerCase('fr'))
     .filter(Boolean);
-  const title = `Voici ${response.aromes.length} arômes qui ressemblent à votre ${product}`;
+  const title = `Découvrez ${response.aromes.length} arômes pour votre ${product}`;
   if (!notes.length) return title;
   const tastePhrases = notes.flatMap(
     (note) => featuredTastePhrases.get(note) ?? [],
@@ -154,7 +146,13 @@ const ignoredFieldLabels = {
   tastes: 'les goûts saisis librement',
 } as const;
 
-function ResultSource({ response }: { response: ParcoursResponse }) {
+function ResultSource({
+  response,
+  demoGuideShown,
+}: {
+  response: ParcoursResponse;
+  demoGuideShown: boolean;
+}) {
   const cache = response.cache;
   if (response.provenance === 'direct') {
     return (
@@ -171,6 +169,18 @@ function ResultSource({ response }: { response: ParcoursResponse }) {
       <p className="composer-result-source">
         <Info size={16} aria-hidden="true" />
         Recommandations précalculées correspondant à vos choix.
+      </p>
+    );
+  }
+
+  // Sur l'écran Choisir, le titre est construit à partir des goûts
+  // effectivement compris. Le statut reste disponible dans la réponse,
+  // sans répéter le long avertissement déjà expliqué au début du parcours.
+  if (cache.statut === 'partiel' && !response.sans_resultat) {
+    return (
+      <p className="composer-result-source">
+        <Info size={16} aria-hidden="true" />
+        Recommandations précalculées.
       </p>
     );
   }
@@ -215,7 +225,7 @@ function ResultSource({ response }: { response: ParcoursResponse }) {
             </p>
           </>
         )}
-        {cache.choix_recommandes?.length ? (
+        {!demoGuideShown && cache.choix_recommandes?.length ? (
           <div className="composer-cache-guide">
             <strong>Pour essayer le parcours complet :</strong>
             <ol>
@@ -253,19 +263,86 @@ function recommendationVisual(recommendation: Recommendation) {
   };
 }
 
+const priceNumber = new Intl.NumberFormat('fr-FR', {
+  maximumFractionDigits: 2,
+});
+const euroNumber = new Intl.NumberFormat('fr-FR', {
+  style: 'currency',
+  currency: 'EUR',
+  maximumFractionDigits: 2,
+});
+
+// Jeux d’illustration séparés du catalogue et des recommandations Data.
+const demoPrices = {
+  1: { price: 72, dosage: 0.25 },
+  2: { price: 58, dosage: 0.22 },
+  3: { price: 46, dosage: 0.2 },
+} as const;
+
+function RecommendationPrice({
+  recommendation,
+  yogurt,
+}: {
+  recommendation: Recommendation;
+  yogurt: boolean;
+}) {
+  const dataPrice = recommendation.prix_euro_kg;
+  const dataDosage = recommendation.dosage_pct;
+  const hasData =
+    recommendation.prix_dosage_statut === 'fictif' &&
+    dataPrice != null &&
+    dataDosage != null;
+  const estimate = hasData
+    ? { price: dataPrice, dosage: dataDosage }
+    : demoPrices[recommendation.rang];
+  const { price, dosage } = estimate;
+  const costPerKg = (price * dosage) / 100;
+  const costPerTon = costPerKg * 1000;
+  if (!Number.isFinite(costPerTon)) return null;
+  return (
+    <div className="composer-recommendation-price">
+      <p>Part de l’arôme dans votre prix de revient</p>
+      {yogurt ? (
+        <>
+          <strong>
+            ≈ {priceNumber.format(costPerKg * 12.5)} centimes{' '}
+            <small>par pot de 125 g</small>
+          </strong>
+          <p>soit {euroNumber.format(costPerTon)} par tonne de yaourt</p>
+        </>
+      ) : (
+        <strong>
+          {euroNumber.format(costPerTon)}{' '}
+          <small>par tonne de produit fini</small>
+        </strong>
+      )}
+      <p className="composer-price-disclaimer">
+        Arôme à {euroNumber.format(price)}/kg, dosé à{' '}
+        {priceNumber.format(dosage)} % · chiffres fictifs
+      </p>
+      {!hasData && (
+        <p className="composer-price-disclaimer">
+          Simulation de démonstration · prix non contractuels.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function RecommendationCard({
   recommendation,
   selected,
   onSelect,
+  yogurt,
 }: {
   recommendation: Recommendation;
+  yogurt: boolean;
   selected: boolean;
   onSelect(): void;
 }) {
   const id = useId();
   const { main, supporting, source } = recommendationVisual(recommendation);
   const profile = recommendation.profil_sur_5;
-  const marketCount = recommendation.nb_produits_marche;
   const description = recommendation.description.trim();
   const explanation = recommendation.explication.trim();
   const describedBy = [id + '-proximity', description && id + '-description']
@@ -285,7 +362,15 @@ function RecommendationCard({
       />
       <div
         className="composer-recommendation-visual"
-        data-art={source ? 'poster' : supporting ? 'association' : 'ingredient'}
+        data-art={
+          source
+            ? 'poster'
+            : supporting
+              ? 'association'
+              : main
+                ? 'ingredient'
+                : 'none'
+        }
       >
         <div className="composer-recommendation-images" aria-hidden="true">
           <IngredientImage
@@ -293,12 +378,16 @@ function RecommendationCard({
             source={source}
             className="composer-recommendation-primary-image"
             decorative
+            eager
+            hideMissing
           />
           {!source && supporting && (
             <IngredientImage
               ingredient={supporting}
               className="composer-recommendation-secondary-image"
               decorative
+              eager
+              hideMissing
             />
           )}
         </div>
@@ -357,20 +446,7 @@ function RecommendationCard({
             <p>Profil de goût à définir</p>
           )}
         </div>
-        {marketCount > 0 && (
-          <p className="composer-recommendation-market">
-            {(supporting ?? main) && (
-              <IngredientImage ingredient={supporting ?? main} decorative />
-            )}
-            <span>
-              Repère marché · {marketCount}{' '}
-              {marketCount === 1 ? 'produit étudié' : 'produits étudiés'}
-            </span>
-          </p>
-        )}
-        <p className="composer-recommendation-use">
-          <HandPlatter size={18} aria-hidden="true" /> {recommendation.usage}
-        </p>
+        <RecommendationPrice recommendation={recommendation} yogurt={yogurt} />
       </div>
     </article>
   );
@@ -405,6 +481,7 @@ type ComposerOutcomeProps = {
   step: OutcomeStep;
   draft: ComposerDraft;
   response: ParcoursResponse | null;
+  demoGuideShown: boolean;
   selectedId: string | null;
   projectChoices: ComposerProject;
   contact: ComposerContact;
@@ -427,6 +504,7 @@ export function ComposerOutcome({
   step,
   draft,
   response,
+  demoGuideShown,
   selectedId,
   projectChoices,
   contact,
@@ -575,7 +653,7 @@ export function ComposerOutcome({
         >
           {recommendationTitle(response, product)}
         </h1>
-        <ResultSource response={response} />
+        <ResultSource response={response} demoGuideShown={demoGuideShown} />
         <fieldset
           className="composer-recommendation-grid"
           aria-labelledby="composer-outcome-title"
@@ -584,6 +662,7 @@ export function ComposerOutcome({
             <RecommendationCard
               key={recommendation.id}
               recommendation={recommendation}
+              yogurt={draft.product === 'yaourt'}
               selected={recommendation.id === selectedId}
               onSelect={() => onSelect(recommendation.id)}
             />
@@ -591,7 +670,7 @@ export function ComposerOutcome({
         </fieldset>
         <aside
           className="composer-outcome-attribution"
-          aria-label="Source des repères marché"
+          aria-label="Source des données"
         >
           <p>{response.attribution}</p>
           {!!response.remarques.length && (
@@ -810,7 +889,9 @@ export function ComposerOutcome({
                 ? 'Votre demande sort de notre sélection actuelle. Un expert Givaudan peut la regarder avec vous.'
                 : 'Retournez au récapitulatif pour relancer la recherche.'}
           </p>
-          {response && <ResultSource response={response} />}
+          {response && (
+            <ResultSource response={response} demoGuideShown={demoGuideShown} />
+          )}
           {response?.attribution && (
             <p className="composer-outcome-note">{response.attribution}</p>
           )}
@@ -910,29 +991,6 @@ export function ComposerOutcome({
                 </div>
               </fieldset>
             ))}
-            <div className="composer-outcome-actions">
-              <button
-                type="button"
-                className="composer-primary"
-                onClick={() => {
-                  if (canContinue) onNavigate('coordonnees');
-                }}
-                aria-disabled={canContinue ? undefined : true}
-                aria-describedby={
-                  canContinue ? undefined : 'composer-project-hint'
-                }
-              >
-                Continuer <ArrowRight size={20} aria-hidden="true" />
-              </button>
-              {!canContinue && (
-                <span
-                  className="composer-project-hint"
-                  id="composer-project-hint"
-                >
-                  Répondez aux trois questions pour continuer.
-                </span>
-              )}
-            </div>
           </div>
           <aside
             className="composer-project-visual"
@@ -942,6 +1000,24 @@ export function ComposerOutcome({
             {caption}
             {composition}
           </aside>
+        </div>
+        <div className="composer-outcome-actions composer-project-actions">
+          <button
+            type="button"
+            className="composer-primary"
+            onClick={() => {
+              if (canContinue) onNavigate('coordonnees');
+            }}
+            aria-disabled={canContinue ? undefined : true}
+            aria-describedby={canContinue ? undefined : 'composer-project-hint'}
+          >
+            Continuer <ArrowRight size={20} aria-hidden="true" />
+          </button>
+          {!canContinue && (
+            <span className="composer-project-hint" id="composer-project-hint">
+              Répondez aux trois questions pour continuer.
+            </span>
+          )}
         </div>
       </section>
     );
@@ -1074,7 +1150,7 @@ export function ComposerOutcome({
                 );
               },
             )}
-            <div className="composer-outcome-actions">
+            <div className="composer-outcome-actions composer-contact-actions">
               <button type="submit" className="composer-primary">
                 Simuler ma demande <ArrowRight size={20} aria-hidden="true" />
               </button>
@@ -1090,6 +1166,11 @@ export function ComposerOutcome({
 
   const selectedVisual =
     !expert && selected ? recommendationVisual(selected) : null;
+  const thumbnail = selectedVisual
+    ? selectedVisual.main
+    : (draft.fruits
+        .map((fruit) => resolveIngredient(fruit, []))
+        .find(Boolean) ?? null);
 
   return (
     <section
@@ -1116,24 +1197,21 @@ export function ComposerOutcome({
         pour parler de votre projet.
       </p>
       <div className="composer-done-summary" style={compositionStyle}>
-        <div
-          className="composer-done-thumbnail"
-          data-pair={Boolean(selectedVisual?.supporting)}
-        >
-          <IngredientImage
-            ingredient={
-              selectedVisual?.main ??
-              resolveIngredient(draft.fruits[0] ?? '', [])
-            }
-            decorative
-          />
-          {selectedVisual?.supporting && (
-            <IngredientImage
-              ingredient={selectedVisual.supporting}
-              decorative
-            />
-          )}
-        </div>
+        {thumbnail && (
+          <div
+            className="composer-done-thumbnail"
+            data-pair={Boolean(selectedVisual?.supporting)}
+          >
+            <IngredientImage ingredient={thumbnail} decorative hideMissing />
+            {selectedVisual?.supporting && (
+              <IngredientImage
+                ingredient={selectedVisual.supporting}
+                decorative
+                hideMissing
+              />
+            )}
+          </div>
+        )}
         <div>
           <strong>{title}</strong>
           <p>{subtitle}</p>

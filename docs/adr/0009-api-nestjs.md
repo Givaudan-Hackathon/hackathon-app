@@ -88,6 +88,14 @@ La réponse indique sa provenance et le caractère exact, partiel ou absent
 du cache. En cas de correspondance partielle ou absente, le manifeste
 actif peut fournir un parcours de démonstration recommandé, validé à
 l’import. Les recommandations ne déclenchent aucune écriture en base.
+
+`GET /api/parcours/config` expose le mode de recommandation. En mode public,
+il lit les choix recommandés du manifeste de la version active et les goûts
+de sa demande précalculée, pour guider la composition publique. En développement
+il retourne `mode: direct` sans interroger PostgreSQL ou Python. Le contrat
+conserve les prix et dosages optionnels de Data. Dans les deux modes, l’interface peut
+afficher une estimation de démonstration à partir de valeurs explicites,
+stables et fictives, distinctes des recommandations Data et sans écriture en base.
 Voir [la procédure du cache](../CACHE-PARCOURS.md).
 
 [Contrat de l’API applicative](../../openapi.yaml)

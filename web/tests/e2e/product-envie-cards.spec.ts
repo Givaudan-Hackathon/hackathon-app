@@ -29,6 +29,8 @@ test('les cartes Produit et Envie sont translucides et la sélection est signal�
     .filter({ has: page.getByText('Yaourt', { exact: true }) });
   await expectTranslucent(product);
   await product.click();
+  await expectSelected(product);
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   const exotic = page.getByRole('button', { name: /^Exotique/ });
   await expectTranslucent(exotic);
   await exotic.click();
@@ -80,4 +82,45 @@ test('les cartes Nuance et Texture utilisent la même sélection sans coche', as
   const nuance = page.getByRole('button', { name: /^Mûre et juteuse/ });
   await expectTranslucent(nuance);
   await expectSelected(nuance);
+});
+
+test('la navigation sélectionne sans avance automatique et propose une seule action pour l’envie', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#produit');
+  await expect(page.locator('.composer-brand > span')).toHaveCount(0);
+  const next = page.getByRole('button', { name: 'Continuer', exact: true });
+  await expect(next).toBeDisabled();
+  const input = page.getByRole('textbox', { name: 'Un autre produit ?' });
+  await input.fill('a');
+  await expect(next).toBeDisabled();
+  await input.fill('Biscuit');
+  await expect(next).toBeEnabled();
+  const product = page
+    .locator('.composer-choice--product')
+    .filter({ has: page.getByText('Yaourt', { exact: true }) });
+  await product.click();
+  await expect(input).toHaveValue('');
+  await expect(product).toHaveAttribute('aria-pressed', 'true');
+  await expect(next).toBeEnabled();
+  await expect(page.locator('[data-screen=produit]')).toBeVisible();
+  await next.click();
+  const skip = page.getByRole('button', { name: 'Passer cette étape' });
+  await expect(skip).toBeVisible();
+  await expect(next).toHaveCount(0);
+  const exotic = page.getByRole('button', { name: /^Exotique/ });
+  await exotic.click();
+  await expect(skip).toHaveCount(0);
+  await expect(next).toBeEnabled();
+  await expect(page.locator('[data-screen=envie]')).toBeVisible();
+  await exotic.click();
+  await expect(skip).toBeVisible();
+  await skip.click();
+  await expect(page.locator('[data-screen=gout]')).toBeVisible();
+  await expect(
+    page.getByRole('textbox', { name: 'Un autre goût ?' }),
+  ).toBeVisible();
+  await expect(page.locator('.composer-fruit-chip small')).toHaveCount(0);
+  await expect(next).toBeDisabled();
 });

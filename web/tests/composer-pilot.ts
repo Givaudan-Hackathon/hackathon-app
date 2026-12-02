@@ -7,6 +7,7 @@ export async function openYogurtAmbiances(page: Page) {
     .locator('.composer-choice--product')
     .filter({ has: page.getByText('Yaourt', { exact: true }) })
     .click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Une envie pour votre yaourt ?' }),
   ).toBeVisible();
@@ -31,6 +32,7 @@ export async function preparePilot(page: Page) {
   await page.locator('[data-fruit-id="fruit-de-la-passion"]').click();
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: /^Mûre et juteuse/ }).click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: /^Onctueux/ }).click();
   await page.getByRole('button', { name: 'Voir le récapitulatif' }).click();
   await expect(

@@ -7,11 +7,16 @@ import {
 } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import type {
+  ParcoursConfig,
   ParcoursRequest,
   ParcoursResponse,
 } from '../../../../api/src/contracts/parcours.ts';
-import { recommanderAromes } from '../../services/parcours-service.ts';
+import {
+  chargerConfigParcours,
+  recommanderAromes,
+} from '../../services/parcours-service.ts';
 import { ComposerHome } from './ComposerHome.tsx';
+import { ComposerDemoGuide } from './ComposerDemoGuide.tsx';
 import { ComposerOutcome } from './ComposerOutcome.tsx';
 import { ComposerScene } from './ComposerScene.tsx';
 import { ComposerSteps } from './ComposerSteps.tsx';
@@ -30,6 +35,8 @@ import type {
   RecapField,
 } from './composer-types.ts';
 import { compositionTheme, nextThemeIngredient } from './composer-theme.ts';
+import { adjustPrompt } from './composer-prompt.ts';
+import { cacheRequestFruits } from './composer-demo-order.ts';
 import './composer.css';
 
 const emptyDraft: ComposerDraft = {
@@ -116,15 +123,18 @@ function updateDraft(
   return next;
 }
 
-function parcoursInput(draft: ComposerDraft, extra = ''): ParcoursRequest {
+function parcoursInput(
+  draft: ComposerDraft,
+  cacheFruits?: readonly string[],
+): ParcoursRequest {
   return {
     product: draft.product,
-    fruits: draft.fruits,
+    fruits: cacheRequestFruits(draft.fruits, cacheFruits),
     tastes: draft.tastes.trim() || null,
     q1: draft.q1,
     q2: draft.q2,
     sugar: draft.sugar,
-    desc: [draft.desc.trim(), extra.trim()].filter(Boolean).join(' ') || null,
+    desc: draft.desc.trim() || null,
   };
 }
 
@@ -148,6 +158,17 @@ export function ComposerApp() {
   const [step, setStep] = useState<ComposerStep>(() =>
     window.location.hash === '#produit' ? 'produit' : 'accueil',
   );
+  const [config, setConfig] = useState<ParcoursConfig | null>(null);
+  const cacheFruits =
+    config?.mode === 'cache' ? (config.fruits_recommandes ?? []) : undefined;
+  const [demoGuideDismissed, setDemoGuideDismissed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void chargerConfigParcours(controller.signal).then((value) => {
+      if (!controller.signal.aborted) setConfig(value);
+    });
+    return () => controller.abort();
+  }, []);
   const [savedDraft, setDraft] = useState(emptyDraft);
   const [edit, setEdit] = useState<{
     field: RecapField;
@@ -453,8 +474,8 @@ export function ComposerApp() {
   function commitDraft(next: ComposerDraft) {
     if (JSON.stringify(next) === JSON.stringify(savedDraft)) return;
     if (
-      JSON.stringify(parcoursInput(next)) !==
-      JSON.stringify(parcoursInput(savedDraft))
+      JSON.stringify(parcoursInput(next, cacheFruits)) !==
+      JSON.stringify(parcoursInput(savedDraft, cacheFruits))
     )
       invalidateResults();
     setDraft(next);
@@ -537,7 +558,8 @@ export function ComposerApp() {
       return;
     }
     const controller = new AbortController();
-    const input = parcoursInput(draft, extra);
+    const nextDraft = extra.trim() ? adjustPrompt(draft, extra) : draft;
+    const input = parcoursInput(nextDraft, cacheFruits);
     activeRequest.current = controller;
     searchFrom.current = from;
     setError(null);
@@ -551,7 +573,7 @@ export function ComposerApp() {
       setExpert(false);
       setConfirmed(false);
       setAdjustment('');
-      if (extra.trim()) setDraft({ ...draft, desc: input.desc ?? '' });
+      if (extra.trim()) setDraft(nextDraft);
       navigate(result.sans_resultat ? 'sans-resultat' : 'choisir');
     } catch (issue) {
       if (controller.signal.aborted) return;
@@ -649,7 +671,6 @@ export function ComposerApp() {
             className="composer-brand"
             aria-label="Givaudan, retour à l’accueil"
           >
-            <span aria-hidden="true" />
             Givaudan
           </button>
           {step !== 'accueil' && (
@@ -748,6 +769,7 @@ export function ComposerApp() {
           <ComposerSteps
             step={onCompositionStep}
             draft={draft}
+            demoFruits={cacheFruits}
             onPatch={patchDraft}
             onNext={goNext}
             onBack={goBack}
@@ -786,6 +808,11 @@ export function ComposerApp() {
               step={onOutcomeStep}
               draft={draft}
               response={response}
+              demoGuideShown={
+                demoGuideDismissed &&
+                config?.mode === 'cache' &&
+                Boolean(config.choix_recommandes?.length)
+              }
               selectedId={selectedId}
               projectChoices={projectChoices}
               contact={contact}
@@ -838,6 +865,19 @@ export function ComposerApp() {
           </div>
         )}
       </main>
+      {config?.mode === 'cache' &&
+        (step === 'produit' || step === 'envie') &&
+        !demoGuideDismissed && (
+          <ComposerDemoGuide
+            choices={config.choix_recommandes}
+            onClose={() => {
+              setDemoGuideDismissed(true);
+              mainElement.current
+                ?.querySelector('h1')
+                ?.focus({ preventScroll: true });
+            }}
+          />
+        )}
     </div>
   );
 }

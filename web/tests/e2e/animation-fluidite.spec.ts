@@ -70,6 +70,7 @@ test('la séquence du yaourt précharge les images et ne saute pas la chute des 
     ).toBeLessThanOrEqual(3);
   };
 
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await resetProbe();
   await page.getByRole('button', { name: /^Exotique/ }).click();
   await checkContinuity(62, 88);
@@ -166,6 +167,7 @@ test('un arrêt HD lent conserve le canvas et ne montre pas un visuel de la mauv
   const base = page.locator('.composer-yogurt-base');
   const canvas = base.locator('canvas');
   await expect(base).toHaveAttribute('data-still-frame', '62');
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: /^Exotique/ }).click();
   await expect(base).toHaveAttribute('data-still-frame', '88');
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
@@ -197,6 +199,7 @@ test('le remplacement du pot par son image HD se fait progressivement sans flash
   const base = page.locator('.composer-yogurt-base');
   await expect(base).toHaveAttribute('data-still-frame', '62');
   await expect(base.locator('canvas')).toBeHidden();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
 
   const samples = page.evaluate(
     () =>
@@ -268,22 +271,87 @@ test('le mouvement réduit utilise directement le pot fixe en haute définition'
   );
 });
 
-test('la séquence d’accueil utilise également les images intermédiaires du prototype', async ({
+test('l’accueil utilise la séquence d’origine en 1280 × 720 dans les deux sens', async ({
   page,
 }) => {
   const requested = new Set<string>();
   page.on('request', (request) => {
     if (request.url().includes('/assets/composer/home/'))
-      requested.add(request.url().split('/').at(-1) ?? '');
+      requested.add(new URL(request.url()).pathname);
   });
+  const root = '/assets/composer/home/';
   await page.goto('/');
-  await expect.poll(() => requested.has('f002.webp')).toBe(true);
+  await expect.poll(() => requested.has(root + 'f002.webp')).toBe(true);
   const canvas = page.locator('.composer-home-frame canvas');
+  await expect(canvas).toHaveAttribute('width', '1280');
+  await expect(canvas).toHaveAttribute('height', '720');
   await expect(canvas).toHaveAttribute('data-drawn', '0');
+  await expect(canvas).toBeVisible();
   await page.evaluate(() =>
     window.scrollTo(0, document.body.scrollHeight * 0.45),
   );
   await expect
     .poll(async () => Number(await canvas.getAttribute('data-drawn')))
     .toBeGreaterThan(20);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(canvas).toHaveAttribute('data-drawn', '119');
+  await expect(page.locator('.home-beat.is-on')).toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(canvas).toHaveAttribute('data-drawn', '0');
+  expect(
+    [...requested].every(
+      (url) => url.startsWith(root) && !url.includes('/home/mobile/'),
+    ),
+  ).toBe(true);
+});
+
+test('l’accueil en mouvement réduit ne télécharge que son visuel final', async ({
+  page,
+}) => {
+  const requested = new Set<string>();
+  page.on('request', (request) => {
+    if (request.url().includes('/assets/composer/home/'))
+      requested.add(new URL(request.url()).pathname);
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const image = page.locator('.composer-home-visual > img');
+  await expect(image).toBeVisible();
+  await expect(image).toHaveJSProperty('complete', true);
+  await expect(page.locator('.composer-home-frame canvas')).toHaveCount(0);
+  expect([...requested]).toEqual(['/assets/composer/home/fin-hd.webp']);
+});
+
+test('le saut direct au milieu de l’accueil priorise la destination sur réseau lent', async ({
+  page,
+  baseURL,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Le contrôle porte sur la variante la plus lourde.');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditionsByRule', {
+    offline: false,
+    matchedNetworkConditions: [
+      {
+        urlPattern: new URL('/assets/composer/home/*', baseURL).href,
+        latency: 120,
+        downloadThroughput: 300000,
+        uploadThroughput: 93750,
+      },
+    ],
+  });
+  await page.goto('/');
+  const canvas = page.locator('.composer-home-frame canvas');
+  await expect(canvas).toHaveAttribute('data-drawn', '0', { timeout: 10000 });
+  await page.evaluate(() => {
+    const track = document.querySelector('.home-track')!;
+    window.scrollTo(
+      0,
+      (track.getBoundingClientRect().height - window.innerHeight) * 0.5,
+    );
+  });
+  await expect(canvas).toHaveAttribute('data-drawn', '55', { timeout: 7500 });
+  await expect(page.locator('.home-beat.is-on')).toHaveCount(1);
+  await cdp.detach();
 });

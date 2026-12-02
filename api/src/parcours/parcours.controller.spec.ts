@@ -106,6 +106,81 @@ describe('POST /api/parcours', () => {
     vi.unstubAllGlobals();
   });
 
+  it('indique le mode direct sans appeler le cache ou Python', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await request(app.getHttpServer())
+      .get('/api/parcours/config')
+      .expect(200, { mode: 'direct' });
+    expect(query).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('fournit uniquement le guide du manifeste actif en mode public', async () => {
+    const choices = ['Yaourt', 'Exotique', 'Mangue puis fruit de la passion'];
+    const fetchMock = publicMode([
+      {
+        manifest: {
+          ...manifest,
+          parcours_recommande: { cle: 'secret-interne', choix: choices },
+        },
+        demande: choix,
+      },
+    ]);
+    await request(app.getHttpServer()).get('/api/parcours/config').expect(200, {
+      mode: 'cache',
+      choix_recommandes: choices,
+      fruits_recommandes: choix.fruits,
+    });
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('WHERE v.version = $1'),
+      [version],
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('ne propose pas de goûts si aucun guide n’est défini dans le cache', async () => {
+    publicMode([{ manifest, demande: null }]);
+    await request(app.getHttpServer())
+      .get('/api/parcours/config')
+      .expect(200, { mode: 'cache' });
+  });
+
+  it('refuse un guide dont la demande précalculée est absente', async () => {
+    publicMode([
+      {
+        manifest: {
+          ...manifest,
+          parcours_recommande: { cle: 'missing', choix: ['Yaourt'] },
+        },
+        demande: null,
+      },
+    ]);
+    await request(app.getHttpServer()).get('/api/parcours/config').expect(502);
+  });
+
+  it('retourne 503 si le manifeste actif est absent', async () => {
+    publicMode();
+    await request(app.getHttpServer()).get('/api/parcours/config').expect(503);
+  });
+
+  it('conserve les prix fictifs valides et les valeurs indisponibles', async () => {
+    const data = {
+      ...reponseData,
+      aromes: reponseData.aromes.map((arome, index) => ({
+        ...arome,
+        prix_euro_kg: index === 0 ? 72 : null,
+        dosage_pct: index === 0 ? 0.25 : null,
+        prix_dosage_statut: index === 0 ? 'fictif' : 'indisponible',
+      })),
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(data)));
+    await request(app.getHttpServer())
+      .post('/api/parcours')
+      .send(choix)
+      .expect(200, { ...data, provenance: 'direct' });
+  });
+
   it('relaie les choix structurés mais écarte les champs supplémentaires', async () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json(reponseData));
     vi.stubGlobal('fetch', fetchMock);

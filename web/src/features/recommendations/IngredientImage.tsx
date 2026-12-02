@@ -2,23 +2,23 @@ import { useState } from 'react';
 
 const ingredientVisuals = {
   lemon: {
-    src: new URL('../../assets/lemon.webp', import.meta.url).href,
+    src: new URL('../../assets/citron.png', import.meta.url).href,
     alt: 'Citron jaune et son zeste',
   },
   lime: {
-    src: new URL('../../assets/lime.webp', import.meta.url).href,
+    src: new URL('../../assets/citron-vert.png', import.meta.url).href,
     alt: 'Citron vert fraîchement coupé',
   },
   grapefruit: {
-    src: new URL('../../assets/grapefruit.webp', import.meta.url).href,
+    src: new URL('../../assets/pamplemousse.png', import.meta.url).href,
     alt: 'Pamplemousse rose coupé en deux',
   },
   vanilla: {
-    src: new URL('../../assets/vanilla.webp', import.meta.url).href,
+    src: new URL('../../assets/vanille.png', import.meta.url).href,
     alt: 'Gousses et fleur de vanille',
   },
   strawberry: {
-    src: new URL('../../assets/strawberry.webp', import.meta.url).href,
+    src: new URL('../../assets/fraise.png', import.meta.url).href,
     alt: 'Fraises mûres et leurs feuilles',
   },
 };
@@ -103,6 +103,7 @@ export function IngredientImage({
   className = '',
   decorative = false,
   eager = false,
+  hideMissing = false,
 }: {
   ingredient: string | null;
   source?: string | null;
@@ -110,6 +111,7 @@ export function IngredientImage({
   className?: string;
   decorative?: boolean;
   eager?: boolean;
+  hideMissing?: boolean;
 }) {
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const visual = ingredient ? visuals.get(ingredient) : null;
@@ -122,7 +124,8 @@ export function IngredientImage({
       /* Le visuel local ou neutre reste disponible. */
     }
   }
-  if (!imageSource || failedSource === imageSource)
+  if (!imageSource || failedSource === imageSource) {
+    if (hideMissing) return null;
     return (
       <div
         className={`ingredient-fallback ${className}`}
@@ -136,6 +139,7 @@ export function IngredientImage({
         <span aria-hidden="true">✳</span>
       </div>
     );
+  }
   return (
     <img
       src={imageSource}

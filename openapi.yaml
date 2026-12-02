@@ -169,6 +169,50 @@ paths:
         '504':
           $ref: '#/components/responses/Erreur504'
 
+  /api/parcours/config:
+    get:
+      operationId: configurerParcours
+      tags: [Parcours (Data)]
+      summary: Mode de recommandation et parcours de démonstration du cache actif
+      description: Ne retourne que le mode public et les choix de démonstration du manifeste, sans données de connexion. En développement, aucun accès à PostgreSQL n’est nécessaire.
+      responses:
+        '200':
+          description: Mode de recommandation
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [mode]
+                    properties:
+                      mode:
+                        const: direct
+                  - type: object
+                    required: [mode]
+                    properties:
+                      mode:
+                        const: cache
+                      fruits_recommandes:
+                        type: array
+                        description: Goûts du parcours recommandé, issus de sa demande précalculée.
+                        minItems: 1
+                        maxItems: 4
+                        items:
+                          type: string
+                          minLength: 1
+                      choix_recommandes:
+                        type: array
+                        minItems: 1
+                        maxItems: 8
+                        items:
+                          type: string
+                          minLength: 1
+                          maxLength: 160
+        '502':
+          $ref: '#/components/responses/Erreur502'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+
   /api/parcours:
     post:
       operationId: recommanderAromesParcours
@@ -608,6 +652,18 @@ components:
         nb_produits_marche:
           type: integer
           minimum: 0
+        prix_euro_kg:
+          type: [number, 'null']
+          exclusiveMinimum: 0
+          description: Prix indicatif de l’arôme par kilogramme, absent ou null si indisponible.
+        dosage_pct:
+          type: [number, 'null']
+          exclusiveMinimum: 0
+          maximum: 100
+          description: Pourcentage massique indicatif de l’arôme dans le produit fini.
+        prix_dosage_statut:
+          enum: [indisponible, fictif]
+          description: Un prix n’est présenté que si prix et dosage sont fournis avec le statut fictif.
 
     Erreur:
       type: object

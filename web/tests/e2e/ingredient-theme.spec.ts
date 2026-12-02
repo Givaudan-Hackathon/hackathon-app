@@ -75,6 +75,7 @@ test('le retour aux produits et aux envies retrouve leurs thèmes sans être dom
     .filter({ has: page.getByText('Eau aromatisée', { exact: true }) })
     .click();
   await expectTheme(page, 'Eau aromatisée', '#5ec2ec');
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await expect(page.locator('[data-screen="envie"]')).toBeVisible();
   // Une nouvelle catégorie n'emprunte pas la teinte de la mangue.
   expect(await themeHue(page)).not.toBe('#ee9000');

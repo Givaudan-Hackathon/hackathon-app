@@ -187,7 +187,7 @@
 }
 .composer-recommendation {
   display: grid;
-  grid-row: span 5;
+  grid-row: span 4;
   grid-template-rows: subgrid;
   border-radius: 28px;
   border: 1.5px solid var(--outcome-line);
@@ -257,19 +257,17 @@
 }
 .composer-recommendation-visual[data-art='association']
   .composer-recommendation-primary-image {
-  width: 73%;
+  width: 65%;
   height: 86%;
-  margin-inline-end: 19%;
+  margin-inline-end: 29%;
 }
 .composer-recommendation-images > .composer-recommendation-secondary-image {
   position: absolute;
-  inset: auto 8% 12% auto;
-  width: 36%;
-  height: auto;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 50%;
-  box-shadow: 0 5px 16px #6237183d;
+  inset: auto 5% 12% auto;
+  width: 42%;
+  height: 60%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 6px rgb(98 55 24 / 24%));
 }
 .composer-recommendation-images > .ingredient-fallback {
   display: grid;
@@ -304,7 +302,7 @@
 }
 .composer-recommendation-content {
   display: grid;
-  grid-row: span 4;
+  grid-row: span 3;
   grid-template-rows: subgrid;
   padding: 20px 22px 24px;
   overflow-wrap: anywhere;
@@ -334,9 +332,7 @@
   font-weight: 800;
   letter-spacing: -0.02em;
 }
-.composer-recommendation-profile,
-.composer-recommendation-use,
-.composer-recommendation-market {
+.composer-recommendation-profile {
   margin-top: 15px;
   color: var(--outcome-muted);
   font-size: 15px;
@@ -380,30 +376,35 @@
   padding-top: 8px;
   font-size: 14px;
 }
-.composer-recommendation-market {
+/* Tarif uniquement si les valeurs fictives proviennent de l’API. */
+.composer-recommendation-price {
   grid-row: 3;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 14px;
-  font-weight: 600;
+  display: grid;
+  align-self: end;
+  gap: 5px;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-top: 20px;
+  background: var(--outcome-soft-accent);
+  color: var(--composer-ink);
+  font-size: 15px;
+  line-height: 1.4;
 }
-.composer-recommendation-market img {
-  width: 26px;
-  height: 26px;
-  object-fit: contain;
-  flex: none;
+.composer-recommendation-price > p:first-child {
+  font-weight: 650;
+  color: var(--outcome-muted);
 }
-.composer-recommendation-use {
-  grid-row: 4;
-  border-top: 1px solid var(--outcome-line);
-  padding-top: 14px;
-  display: flex;
-  gap: 8px;
+.composer-recommendation-price > strong {
+  font: 800 25px / 1.15 var(--composer-display);
 }
-.composer-recommendation-use > svg {
-  flex: none;
-  margin-top: 2px;
+.composer-recommendation-price small {
+  display: block;
+  margin-top: 4px;
+  font: 650 15px / 1.25 var(--composer-body);
+}
+.composer-recommendation-price .composer-price-disclaimer {
+  font-size: 13px;
+  color: var(--outcome-muted);
 }
 .composer-understood {
   display: flex;
@@ -705,7 +706,18 @@
 .composer-request-visual .composer-request-heading > p {
   color: inherit;
 }
-.composer-request-composition .composer-scene--summary {
+/* Le visuel combiné reprend le fond pêche de la photo sur toute la tête
+   de la carte ; le récapitulatif du projet conserve sa surface sombre. */
+.composer-request-visual:has([data-composition-art='mangue-passion']) {
+  background-color: #f9c9b3;
+  background-image: linear-gradient(90deg, #fbceb7, #f9c9b3 50%, #f6bea7);
+  color: #271b14;
+}
+.composer-request-composition [data-composition-art='mangue-passion'] {
+  --composer-summary-scene-height: clamp(250px, 27vw, 310px);
+}
+.composer-request-composition
+  .composer-scene--summary:not([data-composition-art]) {
   --composer-summary-scene-height: 250px;
 }
 .composer-request-composition .composer-scene-ingredient {
@@ -854,6 +866,9 @@
   position: relative;
   background: transparent;
 }
+.composer-done-thumbnail:empty {
+  display: none;
+}
 .composer-done-thumbnail img {
   width: 100%;
   height: 100%;
@@ -918,8 +933,7 @@
   }
   .composer-recommendation,
   .composer-recommendation-content,
-  .composer-recommendation-market,
-  .composer-recommendation-use {
+  .composer-recommendation-price {
     grid-row: auto;
   }
   .composer-empty-visual {
@@ -1003,5 +1017,34 @@
   .composer-recommendation:hover,
   .composer-recommendation:hover .composer-recommendation-primary-image {
     transform: none;
+  }
+}
+
+.composer-contact-actions {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.composer-project-actions {
+  justify-content: flex-start;
+  flex-direction: row-reverse;
+  margin-top: 24px;
+}
+@media (min-width: 721px) and (min-height: 480px) {
+  .composer[data-screen='projet'] .composer-outcome {
+    padding-bottom: 110px;
+  }
+  .composer-project-option {
+    scroll-margin-bottom: 100px;
+  }
+  .composer-project-actions {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    margin: 0;
+    padding: 12px max(16px, calc((100vw - 1192px) / 2));
+    background: var(--composer-background);
+    border-top: 1px solid var(--composer-border);
+    justify-content: flex-start;
   }
 }

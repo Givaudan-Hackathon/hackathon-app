@@ -11,7 +11,7 @@
   --steps-ease: cubic-bezier(0.16, 1, 0.3, 1);
   display: grid;
   grid-template-rows: auto minmax(32svh, 1fr) auto;
-  min-height: calc(100svh - 64px);
+  min-height: calc(100svh - 65px);
   overflow-x: clip;
   padding-block: 4px 20px;
   color: var(--steps-ink);
@@ -664,6 +664,12 @@
   gap: 8px;
 }
 
+/* Avec deux goûts dans le pilote, une seule rangée sur ordinateur suffit. */
+@media (min-width: 721px) {
+  .composer-taste-rows[data-demo] .composer-taste-list {
+    grid-template-rows: auto;
+  }
+}
 .composer-fruit-chip {
   display: inline-flex;
   align-items: center;
@@ -693,14 +699,8 @@
   object-fit: contain;
   flex: none;
 }
-.composer-fruit-chip small {
-  color: var(--steps-muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-.composer-fruit-chip[aria-pressed='true'] small {
-  color: inherit;
-  opacity: 0.75;
+.composer-fruit-chip:not(:has(img, svg)) {
+  padding-inline: 14px;
 }
 .composer-fruit-chip[aria-pressed='true'],
 .composer-free-chip {
@@ -735,12 +735,19 @@
   min-width: 0;
   max-width: 100%;
 }
-.composer-textures-row .composer-choice-row {
-  justify-content: flex-start;
+/* Deux textures : grille stable, sans rail dont les flèches apparaîtraient
+   pendant la translation d’entrée des cartes. */
+.composer-textures-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 168px));
+  gap: 12px;
+  width: 100%;
+  overflow: clip;
   padding-inline: 0;
 }
 .composer-textures-row .composer-choice {
-  width: 168px;
+  width: 100%;
+  min-width: 0;
 }
 .composer-textures-row .composer-choice-image {
   aspect-ratio: 1 / 1;
@@ -935,6 +942,28 @@
   font-size: 14px;
   text-align: left;
 }
+.composer-recap-actions {
+  width: 100%;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.composer-recap-actions .composer-privacy-note {
+  max-width: 64ch;
+  flex: 1;
+}
+.composer-recap-actions .composer-primary {
+  flex: none;
+}
+@media (max-width: 720px) {
+  .composer-recap-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .composer-recap-actions .composer-privacy-note {
+    flex: 1 1 100%;
+    text-align: left;
+  }
+}
 .composer-privacy-note svg {
   flex-shrink: 0;
   margin-top: 2px;
@@ -1045,9 +1074,6 @@
   }
   .composer-catalog-attribution {
     line-height: 1.5;
-  }
-  .composer-textures-row .composer-choice {
-    width: min(168px, calc((100vw - 44px) / 2));
   }
   .composer-precision-groups {
     gap: 10px;

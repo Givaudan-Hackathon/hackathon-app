@@ -55,12 +55,13 @@ const recipe = [
   { label: 'Arôme', value: 'Mangue Alphonso', at: 0.81 },
 ];
 
-function chapterOpacity(progress: number, from: number, to: number) {
-  const edge = 0.03;
-  if (progress <= from - edge || progress >= to + edge) return 0;
-  if (progress < from) return (progress - from + edge) / edge;
-  if (progress > to) return (to + edge - progress) / edge;
-  return 1;
+// Un seul chapitre lisible à la fois, même si le visiteur s’arrête
+// exactement entre deux repères de défilement.
+function chapterAt(progress: number) {
+  return chapters.findIndex((chapter, index) => {
+    const next = chapters[index + 1];
+    return !next || progress < (chapter.to + next.from) / 2;
+  });
 }
 
 export function ComposerHome({ onStart }: { onStart(): void }) {
@@ -135,11 +136,7 @@ export function ComposerHome({ onStart }: { onStart(): void }) {
               const first = index === 0;
               const last = index === chapters.length - 1;
               const Heading = first ? 'h1' : 'h2';
-              const opacity = still
-                ? 1
-                : chapterOpacity(progress, item.from, item.to);
-              const active = opacity > 0.5;
-              const direction = progress < item.from ? 1 : -1;
+              const active = still || index === chapterAt(progress);
               const classes = [
                 'home-beat',
                 first ? 'home-hero' : '',
@@ -154,13 +151,6 @@ export function ComposerHome({ onStart }: { onStart(): void }) {
                   className={classes}
                   aria-hidden={!active}
                   inert={!active}
-                  style={{
-                    opacity,
-                    transform:
-                      opacity < 1
-                        ? 'translateY(' + direction * (1 - opacity) * 18 + 'px)'
-                        : undefined,
-                  }}
                 >
                   <p className="home-kicker">{item.label}</p>
                   <Heading className="home-title">{item.title}</Heading>

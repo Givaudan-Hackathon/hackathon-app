@@ -1,9 +1,28 @@
 import {
+  parcoursConfigSchema,
   parcoursRequestSchema,
   parcoursResponseSchema,
+  type ParcoursConfig,
   type ParcoursRequest,
   type ParcoursResponse,
 } from '../../../api/src/contracts/parcours.ts';
+
+export async function chargerConfigParcours(
+  signal: AbortSignal,
+): Promise<ParcoursConfig | null> {
+  try {
+    const response = await fetch('/api/parcours/config', {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+    });
+    if (!response.ok) return null;
+    const result = parcoursConfigSchema.safeParse(await response.json());
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function recommanderAromes(
   input: ParcoursRequest,

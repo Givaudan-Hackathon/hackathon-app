@@ -90,7 +90,7 @@ const ingredientAliases: Readonly<Record<string, string>> = {
 const mango = {
   mure: { hue: '#ee9000', word: 'Juteuse' },
   acidulee: { hue: '#b5c93a', word: 'Acidulée' },
-  exotique: { hue: '#e8743b', word: 'Exotique' },
+  exotique: { hue: '#e8743b', word: 'Florale' },
 };
 
 const shortEnvies: Readonly<Record<string, string>> = {

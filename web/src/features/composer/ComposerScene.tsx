@@ -14,15 +14,11 @@ import {
   preloadYogurtSequence,
   yogurtFrameFor,
 } from './ComposerYogurtSequence.tsx';
-import {
-  ComposerIngredientClips,
-  hasIngredientClip,
-  preloadIngredientVideos,
-} from './ComposerIngredientClips.tsx';
 import { createFrameSource } from './composer-frame-source.ts';
 import { useProductTurntable } from './ComposerProductTurntable.tsx';
 import { fruitLabel, productLabel } from './catalog.ts';
 import type { ComposerStep } from './composer-types.ts';
+import { isMangoPassion } from './composer-demo-order.ts';
 import './composer-scene.css';
 
 const mediaRoot = '/assets/composer';
@@ -276,6 +272,8 @@ function SceneIngredient({
   style?: CSSProperties;
 }) {
   const sprite = ingredientSprites.get(fruit);
+  const ingredient = resolveIngredient(fruit, []);
+  if (!sprite && !ingredient) return null;
   return (
     <span
       className={'composer-scene-ingredient ' + className}
@@ -291,11 +289,7 @@ function SceneIngredient({
           decoding="async"
         />
       ) : (
-        <IngredientImage
-          ingredient={resolveIngredient(fruit, [])}
-          decorative
-          eager
-        />
+        <IngredientImage ingredient={ingredient} decorative eager hideMissing />
       )}
     </span>
   );
@@ -347,7 +341,7 @@ type SceneProps = {
 const nuances = new Map([
   ['mure', 'Juteuse'],
   ['acidulee', 'Acidulée'],
-  ['exotique', 'Exotique'],
+  ['exotique', 'Florale'],
 ]);
 
 const textures = new Map([
@@ -388,8 +382,12 @@ export function ComposerScene({
       : animated && !envie && (step === 'produit' || step === 'envie')
         ? 0
         : undefined;
-  const arrangedIngredients = keys.slice(0, maxSceneIngredients);
-  const [first, ...others] = summary ? keys : [];
+  const visualKeys = keys.filter(
+    (fruit) =>
+      ingredientSprites.has(fruit) || resolveIngredient(fruit, []) !== null,
+  );
+  const arrangedIngredients = visualKeys.slice(0, maxSceneIngredients);
+  const [first, ...others] = summary ? visualKeys : [];
   const productName = product ? productLabel(product) : '';
   const fallbackWord =
     textures.get(q2 ?? '') ??
@@ -421,20 +419,12 @@ export function ComposerScene({
         : undefined,
     [warmSequence],
   );
-  const fullSceneAnanas = hasYogurt && q2 !== 'ferme';
-  const warmClips =
-    !still && Boolean(silhouette) && (step === 'envie' || step === 'gout');
-  useEffect(() => {
-    if (warmClips) preloadIngredientVideos(fullSceneAnanas);
-  }, [warmClips, fullSceneAnanas]);
-  const composedYogurt = fullSceneAnanas && keys.includes('ananas');
-  const sides = animated
-    ? []
-    : arrangedIngredients.filter(
-        (fruit) =>
-          !(fullSceneAnanas && fruit === 'ananas') &&
-          !(silhouette && !still && hasIngredientClip(fruit)),
-      );
+  // L'ananas est traité comme les autres ingrédients sans animation vidéo.
+  const passionAside =
+    animated &&
+    keys.includes('fruit-de-la-passion') &&
+    !keys.includes('mangue');
+  const sides = animated ? [] : arrangedIngredients;
   const turn = useProductTurntable(
     summary || mode === 'loading' ? undefined : silhouette,
     still,
@@ -456,12 +446,7 @@ export function ComposerScene({
     if (step === last.step || !last.step || mode === 'loading') return;
 
     let stopTurn: (() => void) | undefined;
-    if (
-      !animated &&
-      !composedYogurt &&
-      silhouette &&
-      silhouette === last.silhouette
-    ) {
+    if (!animated && silhouette && silhouette === last.silhouette) {
       const canvas = scene.querySelector<HTMLCanvasElement>(
         '.composer-product-turntable',
       );
@@ -496,7 +481,28 @@ export function ComposerScene({
       stopTurn?.();
       animations.forEach((effect) => effect.cancel());
     };
-  }, [animated, composedYogurt, mode, silhouette, step, still, turn]);
+  }, [animated, mode, silhouette, step, still, turn]);
+
+  if (summary && isMangoPassion(keys)) {
+    return (
+      <div
+        className={className}
+        data-scene-mode="static"
+        data-composition-art="mangue-passion"
+        role="img"
+        aria-label={label}
+      >
+        <img
+          className="composer-scene-photo composer-scene-combined"
+          src={mediaRoot + '/stills/11-mangue-passion.jpg'}
+          alt=""
+          width={1024}
+          height={1024}
+          decoding="async"
+        />
+      </div>
+    );
+  }
 
   if (summary) {
     return (
@@ -508,7 +514,7 @@ export function ComposerScene({
       >
         <div
           className="composer-scene-static-layout"
-          data-composition-count={keys.length}
+          data-composition-count={visualKeys.length}
         >
           <SceneIngredientSide fruits={others} side="left" />
           <div className="composer-scene-center">
@@ -520,6 +526,26 @@ export function ComposerScene({
             )}
           </div>
           <SceneIngredientSide fruits={others} side="right" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!silhouette && productKey) {
+    return (
+      <div
+        className={className}
+        data-scene-mode="static"
+        role="img"
+        aria-label={label}
+      >
+        <div className="composer-scene-no-product">
+          <p className="composer-scene-product-title">{productName}</p>
+          <div className="composer-scene-no-product-ingredients">
+            {arrangedIngredients.map((fruit) => (
+              <SceneIngredient key={fruit} fruit={fruit} />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -549,16 +575,6 @@ export function ComposerScene({
         </span>
       )}
       <div ref={focus} className="composer-scene-focus" aria-hidden="true">
-        <ComposerIngredientClips
-          fruits={keys}
-          fullSceneAnanas={fullSceneAnanas}
-          enabled={
-            !still &&
-            mode === 'compose' &&
-            step === 'gout' &&
-            Boolean(silhouette)
-          }
-        />
         {silhouette && (
           <span
             className="composer-scene-shadow"
@@ -612,6 +628,11 @@ export function ComposerScene({
           <span className="composer-scene-placeholder">
             {productName || 'Votre produit prendra forme ici'}
           </span>
+        )}
+        {passionAside && (
+          <div className="composer-yogurt-passion-aside">
+            <SceneIngredient fruit="fruit-de-la-passion" />
+          </div>
         )}
         {sides.length > 0 && (
           <div className="composer-scene-ingredients">
