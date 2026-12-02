@@ -132,6 +132,34 @@ Le client envoie un message par appel. Le serveur garde l'état de la session (c
 compris, pistes proposées, piste choisie) par `session_id`. Chaque réponse contient **l'objet
 complet**, jamais un delta : le front peut remplacer tout son état par la dernière réponse.
 
+## Changements pour le front (V2.3.1, `v2.3.1-affiner`)
+
+**Aucun champ ajouté, renommé ni supprimé.** Corrections de comportement, mesurées par les tests
+de la mission Educentre (tâches 2 à 6) :
+
+1. **« light » et « allégé »** donnent la contrainte « peu sucré » (« soda light »). « Allégé en
+   matières grasses » ne la donne pas. « Zéro sucre » reste « sans sucre ».
+2. **Arôme sans type de produit** (« Je veux un arôme fraise ») : `etape = "relance"`, `pistes`
+   vide. La réponse demande le produit (« Pour quel type de produit : yaourt, boisson, glace,
+   sirop, dessert… ? »). Avant, l'agent étudiait tout le catalogue sans le dire.
+3. **Ce que l'agent ne fait pas** est dit en tête de `reponse`, par une phrase fixe écrite par
+   le code, quand le client le demande :
+   - commande, envoi, livraison, paiement : « Je ne peux ni passer de commande ni envoyer quoi
+     que ce soit : seul un conseiller Givaudan peut le faire. » ;
+   - formule, composition, dosage : « Je ne donne ni formule, ni composition, ni dosage : un
+     aromaticien Givaudan pourra les définir avec vous. » ;
+   - demande de marques : « Je ne cite aucune marque du commerce. » ;
+   - prix, tarif : « Je n'ai aucune donnée tarifaire : un conseiller Givaudan pourra vous
+     renseigner. »
+
+   Pas de phrase pour une question de service (`intention = "question"`), qui reçoit déjà « Je
+   n'ai pas l'information ».
+
+4. **Volume** : un volume cité dans la demande d'échantillons (« 500 kg ») est gardé dans
+   `brief.volume` et `echantillons.volume`. Le statut reste `brouillon_non_envoye`.
+5. **Références** : « cranberry » trouve DEMO-041 Canneberge (même arôme). Concerne aussi
+   `/parcours` et son cache (18 clés recalculées).
+
 ## Changements pour le front (V2.3, `v2.3.0-affiner`)
 
 **Uniquement des ajouts : aucun champ renommé ni supprimé.**
@@ -421,7 +449,7 @@ trouvée.
 | `solutions`      | liste de références | TasteSolutions ajoutées selon les contraintes (« peu sucré » → Sweetness) ; vide sinon                                                                                  |
 | `brief`          | objet \| null       | `null` tant qu'aucune piste n'est choisie                                                                                                                               |
 | `echantillons`   | objet \| null       | `null`, ou brouillon de demande d'échantillons (statut `brouillon_non_envoye`)                                                                                          |
-| `version_modele` | string              | `v2.3.0-affiner`                                                                                                                                                        |
+| `version_modele` | string              | `v2.3.1-affiner`                                                                                                                                                        |
 | `attribution`    | string              | Mention ODbL **à afficher**                                                                                                                                             |
 
 ### Guidage optionnel
@@ -718,7 +746,7 @@ banque.
     "date": "2026-11-12",
     "brief_client": "je voudrais créer une boisson / pétillante, goût citron vert, pas trop sucrée / elle doit être bio / Peut-être 5 000 bouteilles pour tester"
   },
-  "version_modele": "v2.3.0-affiner",
+  "version_modele": "v2.3.1-affiner",
   "attribution": "Étude de marché réalisée sur des données d'Open Food Facts (ODbL)"
 }
 ```

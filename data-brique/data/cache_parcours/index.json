@@ -1,6 +1,6 @@
 {
   "version_modele": "v2.3.0-parcours",
-  "date": "2026-12-01T15:24:07+00:00",
+  "date": "2026-12-02T10:13:23+00:00",
   "source_parcours": "parcours Product version 2026-12-01",
   "format_cle": "produit|fruit1|fruit2|sucre (ids du parcours Q1, Q3, Q6 ; « - » si absent)",
   "format_entree": "{niveau, demande, reponse} ; reponse a exactement le format de POST /parcours ; copie_de : clé N1 recopiée (sucre « classique » = aucune contrainte)",
@@ -18,20 +18,20 @@
   },
   "nombre_cles": 1946,
   "cles_par_niveau": {
-    "N0": 2,
     "N1": 486,
-    "N2": 1458
+    "N2": 1458,
+    "N0": 2
   },
   "cles_par_produit": {
-    "yaourt": 217,
-    "glace": 217,
-    "yaourt-boire": 216,
     "creme": 216,
+    "eau": 216,
+    "glace": 217,
+    "sirop": 216,
     "soda": 216,
     "the": 216,
-    "eau": 216,
-    "sirop": 216,
-    "vegetale": 216
+    "vegetale": 216,
+    "yaourt-boire": 216,
+    "yaourt": 217
   },
   "fichiers": [
     "creme.json",
@@ -44,7 +44,7 @@
     "yaourt.json",
     "yaourt-boire.json"
   ],
-  "taille_octets": 4678833,
+  "taille_octets": 4679099,
   "valeurs": {
     "produits": [
       "yaourt",
@@ -146,16 +146,16 @@
       "description": "écran « pas d'arôme assez proche » (Q8bis)"
     }
   ],
-  "duree_moyenne_s_par_reponse": 0.675,
+  "duree_moyenne_s_par_reponse": 0.904,
   "non_calcules": {
     "N3": {
       "cles": 25758,
-      "duree_estimee_h": 4.8,
+      "duree_estimee_h": 6.5,
       "taille_estimee_mo": 61.9
     },
     "N4": {
       "cles": 77274,
-      "duree_estimee_h": 14.5,
+      "duree_estimee_h": 19.4,
       "taille_estimee_mo": 185.8
     }
   },

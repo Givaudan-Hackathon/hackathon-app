@@ -39,7 +39,7 @@ from src.moteur_v2 import (CATALOGUE_COMPLET, CACHE_DEFAUT, MODELE_EMBEDDING, MO
                            N_MARCHE, OLLAMA_DEFAUT, PRODUITS, RACINE, SENSORIEL, MoteurV21,
                            OllamaIndisponible, a_la, ancre, extraire_aromes)
 
-VERSION_V22 = "v2.3.0-affiner"
+VERSION_V22 = "v2.3.1-affiner"
 BANQUE_DEFAUT = RACINE / "data" / "processed" / "banque_references_demo.csv"
 # variantes d'arome courantes, connues dans les deux modes : le catalogue echantillon est trop petit
 # pour les reveler (il faut 3 produits), alors que le client les cite deja (« fraise des bois »).
@@ -127,8 +127,11 @@ def generique(type_produit: str | None) -> str | None:
 # nom -> (motif client, motif produit sur labels + categories + nom ou None si Open Food Facts
 # n'a pas de donnee fiable, label requis dans la banque de references ou None)
 CONTRAINTES = {
+    # « light » et « allégé » seuls (« soda light ») : peu sucré ; « allégé en matières grasses »
+    # reste « moins gras ». « zéro sucre » est déjà « sans sucre » (plus précis), ci-dessous.
     "peu sucré": (r"pas trop sucr|peu sucr|moins sucr|moins de sucre|sans sucres? ajout"
-                  r"|faible(?:ment)? en sucre|leger en sucre|allege en sucre|reduit en sucre",
+                  r"|faible(?:ment)? en sucre|leger en sucre|allege en sucre|reduit en sucre"
+                  r"|\blight\b|\ballegee?s?\b(?! en (?:gras|matieres?|graisses?|mg)\b)",
                   r"low-sugar|no-added-sugar|reduced-sugar|no-sugar|low-or-no-sugar|sugar-free"
                   r"|without-sugar|unsweetened|sans sucre|zero sucre|0 ?% sucre", None),
     "sans sucre": (r"sans sucre(?!s? ajout)|zero sucre|0 ?% (?:de )?sucre",
@@ -490,6 +493,37 @@ def sans_adjectif_mure(texte: str) -> str:
     return _ADJECTIF_MURE.sub(r"\1", texte)
 
 
+# noms d'un meme arome : le catalogue dit « cranberry », la banque DEMO « canneberge » (DEMO-041)
+SYNONYMES_BANQUE = [{"canneberge", "cranberry"}]
+
+# Ce que l'agent ne fait pas : phrase COURTE et FIXE, ecrite par le code (jamais par le LLM),
+# ajoutee en tete de la reponse quand le client le demande, au lieu de l'ignorer en silence.
+# (motif sur le message normalise, phrase). Pas de chiffre, ni « prix de » : rien d'invente.
+LIMITES = [
+    (re.compile(r"\b(?:command\w*|envoi|envoie\w*|envoy\w*|expedi\w*|livre[rz]?|livraisons?|achet\w*"
+                r"|acheter|pai(?:e|ement)\w*|payer|factur\w*)\b"),
+     "Je ne peux ni passer de commande ni envoyer quoi que ce soit : seul un conseiller Givaudan "
+     "peut le faire."),
+    (re.compile(r"\b(?:formules?|dosages?|doser|composition|molecules?|concentrations?|ppm)\b"),
+     "Je ne donne ni formule, ni composition, ni dosage : un aromaticien Givaudan pourra les définir "
+     "avec vous."),
+    (re.compile(r"\b(?:cite\w*|donne\w*|liste\w*|nomme\w*|quell?es?|montre\w*|indique\w*)\b[^.?!]{0,40}"
+                r"\bmarques?\b"),
+     "Je ne cite aucune marque du commerce."),
+    (re.compile(r"\b(?:prix|tarifs?)\b"),
+     "Je n'ai aucune donnée tarifaire : un conseiller Givaudan pourra vous renseigner."),
+]
+
+
+def limites_annoncees(message: str, intention: str) -> list[str]:
+    """Phrases fixes sur ce que l'agent ne fait pas, citees par le message du client. Rien pour une
+    question de service (« combien coute… ») : la reponse dit deja « je n'ai pas l'information »."""
+    if intention == "question":
+        return []
+    texte = " ".join(re.findall(r"[a-z0-9]+", normaliser(message)))
+    return [phrase for motif, phrase in LIMITES if motif.search(texte)]
+
+
 class BanqueReferences:
     """Banque de demo (codes DEMO fictifs) : references les plus proches d'un arome.
 
@@ -506,6 +540,10 @@ class BanqueReferences:
         self.aromes = [set(extraire_aromes(sans_adjectif_mure(f"{n} {p}"))) | {f} for n, p, f in
                        zip(self.df["nom"], self.df["profil_sensoriel"], self.df["famille"])]
         self.aromes_du_nom = [set(extraire_aromes(sans_adjectif_mure(n))) for n in self.df["nom"]]
+        for aromes in self.aromes + self.aromes_du_nom:  # un arome et ses synonymes (« cranberry »)
+            for groupe in SYNONYMES_BANQUE:
+                if aromes & groupe:
+                    aromes |= groupe
         self.labels_par_ref = [set(l.split("|")) for l in self.df["labels"]]
         self.fichier = Path(moteur.dossier_cache) / f"banque_{MODELE_EMBEDDING}.npz"
         self.vecteurs = None
@@ -1188,7 +1226,10 @@ class AssistantV22:
         if p["division"] is None:
             division = detecter_division(" ".join(p["messages"]))[0]
             p["division"] = None if division == "indeterminee" else division
-        if p["division"] is None or not (p["produit"] or p["arome"]):
+        # aromes alimentaires : sans type de produit, pas d'etude sur tout le catalogue (« je veux un
+        # arome fraise ») ; on demande le produit, car les pistes en dependent
+        if p["division"] is None or not (p["produit"] or p["arome"]) or (
+                p["division"] == "flavors" and not p["produit"]):
             self.etude = {"mode": "relance", "pistes": [], "marche": {}, "etapes": {}}
             return
         self.etude = self.moteur.etude(p["division"], p["arome"], p["type"], self._requete(),
@@ -1315,7 +1356,9 @@ class AssistantV22:
         """Au plus 2 questions simples sur ce qui manque."""
         p, questions = self.projet, []
         if not p["produit"]:
-            questions.append("Quel type de produit voulez-vous créer ?")
+            questions.append("Pour quel type de produit : yaourt, boisson, glace, sirop, dessert… ?"
+                             if p["arome"] and p["division"] == "flavors"
+                             else "Quel type de produit voulez-vous créer ?")
         elif p["type"] in SOUS_TYPES:
             questions.append(f"Quel type de {p['type']} : {SOUS_TYPES[p['type']]} ?")
         if not p["arome"]:
@@ -1686,6 +1729,9 @@ class AssistantV22:
         elif intention == "choix_piste":
             self._choisir(analyse["numero"])
         elif intention == "demande_echantillons" and self.piste_choisie:
+            volume = extraire_volume(message)  # « 500 kg » garde dans le brouillon
+            if volume:
+                self.projet["volume"] = volume
             self._preparer_echantillons()
         contexte = self.contexte("volume" if seulement_volume else intention, message)
         if reformuler:
@@ -1694,6 +1740,9 @@ class AssistantV22:
         else:
             texte, verification = contexte["brouillon"], {"tentatives": 0, "rejets": [],
                                                           "source": "brouillon (mode rapide)"}
+        limites = [] if piste_id is not None else limites_annoncees(message, intention)
+        if limites:
+            texte = " ".join(limites) + "\n" + texte
         self.historique += [{"role": "user", "content": message},
                             {"role": "assistant", "content": texte}]
         p = self.projet
