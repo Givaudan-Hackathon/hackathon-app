@@ -35,9 +35,11 @@ le fournisseur et le modèle du produit restent à évaluer avec la Data.
 ## Démarrage automatique de la démonstration
 
 Docker Desktop doit être démarré. Depuis la racine, sans installer Node ou Python
-sur le poste et sans fichier `.env` obligatoire :
+sur le poste pour exécuter les services. Générer d’abord la clé partagée depuis
+un poste équipé de Node 24 (ou dans WSL) :
 
 ```bash
+node scripts/configurer-secret-data.mjs
 docker compose up
 ```
 
@@ -51,7 +53,9 @@ retire les conteneurs sans effacer `db/data/`.
 
 Libérer les ports 5173, 3000 et 8000 si des serveurs locaux tournent déjà, ou
 utiliser `WEB_PORT=5187 API_PORT=3187 DATA_PORT=8187 docker compose up`.
-Les fichiers `.env` locaux et les sauvegardes sont exclus des images.
+Les fichiers `.env` locaux et les sauvegardes sont exclus des images. Le fichier
+`.env` racine contient le secret commun injecté uniquement à NestJS et Python.
+Les ports de développement sont publiés sur 127.0.0.1. Voir [sécurité des API](docs/SECURITE-API.md).
 
 Le service Python et son catalogue sont réels. Sans Ollama disponible à
 `host.docker.internal:11434`, il utilise son moteur de repli : aucun modèle LLM
@@ -117,7 +121,8 @@ couverture exacte ou partielle sont indiquées ; une demande hors cache est
 orientée vers la modification du projet, sans appel IA ni recommandation fictive.
 
 Le mode par défaut est connecté. Renseigner `DATA_API_BASE_URL` dans `api/.env`
-à partir de son exemple, puis démarrer Python, PostgreSQL et les deux workspaces.
+à partir de son exemple, générer le secret partagé via
+`node scripts/configurer-secret-data.mjs` à la racine, puis démarrer Python, PostgreSQL et les deux workspaces.
 Voir la [documentation Data](data-brique/docs/reproduire.md) pour utiliser
 Ollama avec le modèle d’embeddings et l’index du catalogue.
 
@@ -125,7 +130,7 @@ Ollama avec le modèle d’embeddings et l’index du catalogue.
 # Dans un terminal, depuis data-brique/ (environnement Python séparé)
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+.venv/bin/python -m uvicorn api.main:app --env-file ../.env --host 127.0.0.1 --port 8000
 ```
 
 ```bash
@@ -236,6 +241,7 @@ Node 24, npm 11 et le client PostgreSQL 17.
 3. Dans le terminal du conteneur, à la racine :
 
    ```bash
+   node scripts/configurer-secret-data.mjs
    npm run dev
    ```
 
@@ -265,7 +271,7 @@ préserver ce contrat ou rendre ses changements explicites.
 ne modifie pas une base existante. Les données locales sont dans `db/data/`,
 ignoré par Git. Voir le [guide PostgreSQL](docs/BASE-DE-DONNEES.md).
 
-Le Compose démarre automatiquement la démonstration avec `docker compose up`.
+Après préparation du secret, le Compose démarre automatiquement la démonstration avec `docker compose up`.
 Le dev container conserve le lancement manuel pour le travail de développement.
 
 ## Travail avec la Data
@@ -277,7 +283,7 @@ les snapshots, les étapes et les brouillons renvoyés au front.
 Le script suivant vérifie un service Data déjà lancé :
 
 ```bash
-node scripts/verifier-api-data.mjs http://127.0.0.1:8000
+node --env-file=.env scripts/verifier-api-data.mjs http://127.0.0.1:8000
 ```
 
 Les résultats de l’essai et la procédure de reproduction sont dans le ticket #13.

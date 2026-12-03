@@ -26,10 +26,24 @@
   bottom: 10svh;
   width: min(27vw, 420px, var(--colw, 420px));
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 .composer .home-beat.is-on {
+  opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  animation: composer-home-copy-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes composer-home-copy-in {
+  from {
+    opacity: 0.65;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .composer .home-hero {
   width: min(34vw, 540px);
@@ -315,7 +329,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   padding-bottom: 56px;
-  background: #ed792b;
+  background: var(--home-bg, #ed792b);
 }
 .composer .home-view.is-static .home-copy {
   position: static;
@@ -329,6 +343,8 @@
   width: auto;
   max-width: 640px;
   opacity: 1 !important;
+  visibility: visible;
+  animation: none;
   transform: none !important;
   pointer-events: auto;
 }

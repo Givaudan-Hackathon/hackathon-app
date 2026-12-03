@@ -50,6 +50,45 @@ const reponseData = {
   champ_data_additionnel: true,
 };
 
+const reponseV24 = {
+  ...reponseData,
+  version_modele: 'v2.4.0-parcours',
+  profil_demande: { Fruité: 4, Sucré: null, Acidulé: 2 },
+  profil_demande_statut: 'indicatif',
+  reperes_marche: {
+    type_produit: 'yaourt',
+    categorie: ['desserts_aromatises'],
+    nb_produits_du_type: 1047,
+    nb_produits_etudies: 23,
+    aromes_observes: [{ arome: 'mangue', nb_produits: 8 }],
+    arome_principal: { arome: 'mangue', nb_produits_du_type: 30 },
+    provenance: {
+      source: 'Open Food Facts',
+      licence: 'ODbL',
+      export: 'catalogue',
+      revision: '99d3492',
+      date: '2026-11-10',
+      nb_produits_catalogue: 8943,
+      catalogue_utilise: 'complet',
+      nb_produits_catalogue_utilise: 8943,
+    },
+  },
+  aromes: reponseData.aromes.map((arome, i) => ({
+    ...arome,
+    nom_arome: [
+      'Mangue Alphonso + Fruit de la passion',
+      'Mangue Alphonso',
+      'Mangue Alphonso + Vanille',
+    ][i],
+    conseil_utilisation: 'Dosage à définir avec un aromaticien Givaudan.',
+    conseil_detail: null,
+    profil_sur_5_statut: 'fictif',
+    prix_euro_kg: null,
+    dosage_pct: null,
+    prix_dosage_statut: 'indisponible',
+  })),
+};
+
 describe('POST /api/parcours', () => {
   let app: INestApplication;
   const query = vi.fn();
@@ -97,13 +136,137 @@ describe('POST /api/parcours', () => {
     query.mockReset();
     vi.stubEnv('PARCOURS_CACHE_VERSION', undefined);
     vi.stubEnv('APP_MODE', 'development');
-    vi.stubEnv('DATA_API_BASE_URL', 'http://fake-python/');
+    vi.stubEnv('DATA_API_BASE_URL', 'http://data/');
+    vi.stubEnv('DATA_API_SECRET', 'a'.repeat(64));
     vi.stubEnv('DATA_API_TIMEOUT_MS', '30000');
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+  });
+
+  it('indique le mode direct sans appeler le cache ou Python', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await request(app.getHttpServer())
+      .get('/api/parcours/config')
+      .expect(200, { mode: 'direct' });
+    expect(query).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('fournit uniquement le guide du manifeste actif en mode public', async () => {
+    const choices = ['Yaourt', 'Exotique', 'Mangue puis fruit de la passion'];
+    const fetchMock = publicMode([
+      {
+        manifest: {
+          ...manifest,
+          parcours_recommande: { cle: 'secret-interne', choix: choices },
+        },
+        demande: choix,
+      },
+    ]);
+    await request(app.getHttpServer()).get('/api/parcours/config').expect(200, {
+      mode: 'cache',
+      choix_recommandes: choices,
+      fruits_recommandes: choix.fruits,
+    });
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('WHERE v.version = $1'),
+      [version],
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('ne propose pas de goûts si aucun guide n’est défini dans le cache', async () => {
+    publicMode([{ manifest, demande: null }]);
+    await request(app.getHttpServer())
+      .get('/api/parcours/config')
+      .expect(200, { mode: 'cache' });
+  });
+
+  it('refuse un guide dont la demande précalculée est absente', async () => {
+    publicMode([
+      {
+        manifest: {
+          ...manifest,
+          parcours_recommande: { cle: 'missing', choix: ['Yaourt'] },
+        },
+        demande: null,
+      },
+    ]);
+    await request(app.getHttpServer()).get('/api/parcours/config').expect(502);
+  });
+
+  it('retourne 503 si le manifeste actif est absent', async () => {
+    publicMode();
+    await request(app.getHttpServer()).get('/api/parcours/config').expect(503);
+  });
+
+  it('conserve les prix fictifs valides et les valeurs indisponibles', async () => {
+    const data = {
+      ...reponseData,
+      aromes: reponseData.aromes.map((arome, index) => ({
+        ...arome,
+        prix_euro_kg: index === 0 ? 72 : null,
+        dosage_pct: index === 0 ? 0.25 : null,
+        prix_dosage_statut: index === 0 ? 'fictif' : 'indisponible',
+      })),
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(data)));
+    await request(app.getHttpServer())
+      .post('/api/parcours')
+      .send(choix)
+      .expect(200, { ...data, provenance: 'direct' });
+  });
+
+  it('valide et conserve les champs V2.4 en mode direct', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(Response.json(reponseV24)),
+    );
+    await request(app.getHttpServer())
+      .post('/api/parcours')
+      .send(choix)
+      .expect(200, {
+        ...reponseV24,
+        provenance: 'direct',
+      });
+  });
+
+  it('valide et conserve les champs V2.4 issus du cache exact', async () => {
+    const fetchMock = publicMode([
+      {
+        ...row('yaourt|mangue|fruit-de-la-passion|-', choix, reponseV24),
+        manifest: { version_modele: reponseV24.version_modele },
+      },
+    ]);
+    await request(app.getHttpServer())
+      .post('/api/parcours')
+      .send(choix)
+      .expect(200, {
+        ...reponseV24,
+        provenance: 'cache',
+        cache: { statut: 'exact', version, champs_ignores: [] },
+      });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuse un score de demande V2.4 hors de l’échelle', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        Response.json({
+          ...reponseV24,
+          profil_demande: { Fruité: 6, Sucré: null, Acidulé: 2 },
+        }),
+      ),
+    );
+    await request(app.getHttpServer())
+      .post('/api/parcours')
+      .send(choix)
+      .expect(502);
   });
 
   it('relaie les choix structurés mais écarte les champs supplémentaires', async () => {
@@ -121,7 +284,7 @@ describe('POST /api/parcours', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://fake-python/parcours',
+      'http://data/parcours',
       expect.objectContaining({ method: 'POST', body: JSON.stringify(choix) }),
     );
   });
@@ -147,7 +310,7 @@ describe('POST /api/parcours', () => {
       .expect(200, { ...data, provenance: 'direct' });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://fake-python/parcours',
+      'http://data/parcours',
       expect.objectContaining({
         body: JSON.stringify({
           product: 'une sauce',
@@ -188,6 +351,8 @@ describe('POST /api/parcours', () => {
     [400, 422],
     [422, 422],
     [404, 502],
+    [401, 503],
+    [403, 503],
     [429, 503],
     [500, 503],
     [504, 504],

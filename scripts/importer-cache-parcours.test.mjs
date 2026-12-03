@@ -71,10 +71,10 @@ async function fixture(t, edit = () => {}, crlf = false) {
 }
 
 describe('export Data du cache du parcours', () => {
-  it('valide les 1 946 réponses réellement livrées dans PR #43', async () => {
+  it('valide les 1 946 réponses réellement livrées dans PR #45', async () => {
     const data = await readCacheExport();
     assert.equal(data.rows.length, 1946);
-    assert.equal(data.manifest.version_modele, 'v2.3.0-parcours');
+    assert.equal(data.manifest.version_modele, 'v2.4.0-parcours');
     assert.equal(data.rows.filter((row) => row.copie_de).length, 486);
     assert.match(data.digest, /^[a-f0-9]{64}$/);
   });
@@ -190,6 +190,17 @@ describe('import transactionnel', () => {
       },
     };
   }
+
+  it('refuse d’importer une recette échantillon vers une base distante', async (t) => {
+    const cache = await readCacheExport(await fixture(t));
+    cache.manifest.recette_uniquement = true;
+    const client = fakeClient([]);
+    await assert.rejects(
+      importCache(client, version, cache),
+      /ne peut pas être importé en production/,
+    );
+    assert.equal(client.calls.length, 0);
+  });
 
   it('insère une version complète en une transaction paramétrée', async (t) => {
     const cache = await readCacheExport(await fixture(t));

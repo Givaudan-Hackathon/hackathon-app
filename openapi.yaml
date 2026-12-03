@@ -41,6 +41,8 @@ paths:
       tags: [Santé]
       summary: Vérifier la connexion à PostgreSQL
       responses:
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '200':
           description: PostgreSQL répond. Sa version est incluse en développement et le nom PostgreSQL est renvoyé en mode public.
           content:
@@ -67,6 +69,8 @@ paths:
       summary: Lire les dix derniers échanges au maximum
       description: Route de développement. Tri par identifiant décroissant, du plus récent au plus ancien.
       responses:
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '200':
           description: Liste éventuellement vide des échanges enregistrés.
           content:
@@ -92,6 +96,10 @@ paths:
             schema:
               $ref: '#/components/schemas/NouvelleQuestion'
       responses:
+        '413':
+          $ref: '#/components/responses/Erreur413'
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '201':
           description: Réponse obtenue et échange enregistré.
           content:
@@ -138,6 +146,10 @@ paths:
                   message: ''
                   piste_id: 'piste-abc-987'
       responses:
+        '413':
+          $ref: '#/components/responses/Erreur413'
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '200':
           description: État de la conversation mis à jour avec succès.
           content:
@@ -169,6 +181,52 @@ paths:
         '504':
           $ref: '#/components/responses/Erreur504'
 
+  /api/parcours/config:
+    get:
+      operationId: configurerParcours
+      tags: [Parcours (Data)]
+      summary: Mode de recommandation et parcours de démonstration du cache actif
+      description: Ne retourne que le mode public et les choix de démonstration du manifeste, sans données de connexion. En développement, aucun accès à PostgreSQL n’est nécessaire.
+      responses:
+        '429':
+          $ref: '#/components/responses/Erreur429'
+        '200':
+          description: Mode de recommandation
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [mode]
+                    properties:
+                      mode:
+                        const: direct
+                  - type: object
+                    required: [mode]
+                    properties:
+                      mode:
+                        const: cache
+                      fruits_recommandes:
+                        type: array
+                        description: Goûts du parcours recommandé, issus de sa demande précalculée.
+                        minItems: 1
+                        maxItems: 4
+                        items:
+                          type: string
+                          minLength: 1
+                      choix_recommandes:
+                        type: array
+                        minItems: 1
+                        maxItems: 8
+                        items:
+                          type: string
+                          minLength: 1
+                          maxLength: 160
+        '502':
+          $ref: '#/components/responses/Erreur502'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+
   /api/parcours:
     post:
       operationId: recommanderAromesParcours
@@ -196,6 +254,10 @@ paths:
                   q1: mure
                   q2: onctueux
       responses:
+        '413':
+          $ref: '#/components/responses/Erreur413'
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '200':
           description: Recommandations Data directes ou précalculées, avec provenance et couverture du cache.
           content:
@@ -484,6 +546,13 @@ components:
           description: Trois recommandations ordonnées par rang, ou une liste vide pour une demande absente du cache.
           items:
             $ref: '#/components/schemas/ParcoursArome'
+        profil_demande:
+          $ref: '#/components/schemas/ParcoursProfilDemande'
+        profil_demande_statut:
+          const: indicatif
+          description: Profil dérivé de règles fixes et non d'une mesure.
+        reperes_marche:
+          $ref: '#/components/schemas/ParcoursReperesMarche'
         sans_resultat:
           type: boolean
           description: Vrai si le goût principal est sans référence DEMO ou si aucun calcul ne couvre la demande en mode public.
@@ -540,6 +609,107 @@ components:
                   champs_ignores:
                     maxItems: 0
 
+    # Champs ajoutés par V2.4, facultatifs pour le cache V2.3.
+    ParcoursProfilDemande:
+      type: object
+      required: [Fruité, Sucré, Acidulé]
+      properties:
+        Fruité:
+          type: integer
+          minimum: 1
+          maximum: 5
+        Sucré:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+          description: Null si absent ou classique, donc non précisé.
+        Acidulé:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+          description: Null si la nuance n’est pas précisée.
+
+    ParcoursReperesMarche:
+      type: object
+      required:
+        [
+          type_produit,
+          categorie,
+          nb_produits_du_type,
+          nb_produits_etudies,
+          aromes_observes,
+          arome_principal,
+          provenance,
+        ]
+      properties:
+        type_produit:
+          type: [string, 'null']
+        categorie:
+          type: array
+          items:
+            type: string
+        nb_produits_du_type:
+          type: integer
+          minimum: 0
+        nb_produits_etudies:
+          type: integer
+          minimum: 0
+        aromes_observes:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [arome, nb_produits]
+            properties:
+              arome:
+                type: string
+              nb_produits:
+                type: integer
+                minimum: 0
+        arome_principal:
+          type: object
+          required: [arome, nb_produits_du_type]
+          properties:
+            arome:
+              type: string
+            nb_produits_du_type:
+              type: integer
+              minimum: 0
+        provenance:
+          type: object
+          required:
+            [
+              source,
+              licence,
+              export,
+              revision,
+              date,
+              nb_produits_catalogue,
+              catalogue_utilise,
+              nb_produits_catalogue_utilise,
+            ]
+          properties:
+            source:
+              type: string
+              minLength: 1
+            licence:
+              type: string
+              minLength: 1
+            export:
+              type: string
+            revision:
+              type: string
+            date:
+              type: string
+            nb_produits_catalogue:
+              type: integer
+              minimum: 0
+            catalogue_utilise:
+              enum: [complet, echantillon]
+            nb_produits_catalogue_utilise:
+              type: integer
+              minimum: 0
+
     ParcoursArome:
       type: object
       required:
@@ -567,6 +737,16 @@ components:
         label:
           type: string
           minLength: 1
+        nom_arome:
+          type: string
+          minLength: 1
+          description: Nom précis des références DEMO ou indication sur mesure.
+        conseil_utilisation:
+          type: string
+        conseil_detail:
+          type: [string, 'null']
+        profil_sur_5_statut:
+          enum: [fictif, indisponible]
         aromes:
           type: array
           items:
@@ -608,6 +788,18 @@ components:
         nb_produits_marche:
           type: integer
           minimum: 0
+        prix_euro_kg:
+          type: [number, 'null']
+          exclusiveMinimum: 0
+          description: Prix indicatif de l’arôme par kilogramme, absent ou null si indisponible.
+        dosage_pct:
+          type: [number, 'null']
+          exclusiveMinimum: 0
+          maximum: 100
+          description: Pourcentage massique indicatif de l’arôme dans le produit fini.
+        prix_dosage_statut:
+          enum: [indisponible, fictif]
+          description: L’API ne transmet aucun prix réel. Le front peut présenter une simulation distincte clairement fictive.
 
     Erreur:
       type: object
@@ -617,6 +809,22 @@ components:
           type: string
 
   responses:
+    Erreur413:
+      description: Corps de requête trop volumineux.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+    Erreur429:
+      description: Limite de requêtes atteinte ; réessayer après le délai indiqué.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
     DiagnosticIndisponible:
       description: Route de diagnostic absente du mode public.
       content:

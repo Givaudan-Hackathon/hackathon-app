@@ -141,6 +141,42 @@ function compatible(
 export class ParcoursCacheService {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
+  async guide(): Promise<{
+    choix_recommandes?: string[];
+    fruits_recommandes?: string[];
+  }> {
+    const version = process.env.PARCOURS_CACHE_VERSION?.trim();
+    if (!version) throw cacheUnavailable();
+    let rows: { manifest: unknown; demande: unknown }[];
+    try {
+      ({ rows } = await this.pool.query<{
+        manifest: unknown;
+        demande: unknown;
+      }>(
+        `SELECT v.manifest, e.demande
+          FROM public.parcours_cache_versions AS v
+          LEFT JOIN public.parcours_cache_entries AS e
+            ON e.version = v.version
+            AND e.cache_key = v.manifest->'parcours_recommande'->>'cle'
+          WHERE v.version = $1`,
+        [version],
+      ));
+    } catch {
+      throw cacheUnavailable();
+    }
+    if (!rows.length) throw cacheUnavailable();
+    const manifest = manifestSchema.safeParse(rows[0].manifest);
+    if (!manifest.success) throw cacheInvalid();
+    const guide = manifest.data.parcours_recommande;
+    if (!guide) return {};
+    const input = parcoursRequestSchema.safeParse(rows[0].demande);
+    if (!input.success || !input.data.fruits.length) throw cacheInvalid();
+    return {
+      choix_recommandes: guide.choix,
+      fruits_recommandes: input.data.fruits,
+    };
+  }
+
   async recommend(input: Request): Promise<ParcoursResponse> {
     const version = process.env.PARCOURS_CACHE_VERSION?.trim();
     if (!version) throw cacheUnavailable();

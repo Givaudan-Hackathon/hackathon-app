@@ -12,6 +12,7 @@ import {
   parcoursRequestSchema,
   parcoursDataResponseSchema,
   type ParcoursResponse,
+  type ParcoursConfig,
 } from '../contracts/parcours.js';
 import {
   dataRequestTimedOut,
@@ -32,7 +33,7 @@ function rejectUpstreamStatus(status: number): never {
       'Le service de recommandations n’a pas accepté les choix du parcours.',
     );
   if (status === 504) throw parcoursTimeout();
-  if (status === 429 || status >= 500)
+  if ([401, 403, 429].includes(status) || status >= 500)
     throw new ServiceUnavailableException(
       'Le service de recommandations est momentanément indisponible.',
     );
@@ -47,6 +48,11 @@ export class ParcoursService {
     @Inject(ParcoursCacheService)
     private readonly cache: ParcoursCacheService,
   ) {}
+
+  async config(): Promise<ParcoursConfig> {
+    if (!isPublicDemo()) return { mode: 'direct' };
+    return { mode: 'cache', ...(await this.cache.guide()) };
+  }
 
   async recommend(payload: unknown): Promise<ParcoursResponse> {
     const request = parcoursRequestSchema.safeParse(payload);
@@ -69,7 +75,12 @@ export class ParcoursService {
     const signal = AbortSignal.timeout(config.timeout);
     let response: Response;
     try {
-      response = await postDataJson(config.url, request.data, signal);
+      response = await postDataJson(
+        config.url,
+        request.data,
+        signal,
+        config.secret,
+      );
     } catch (error) {
       if (dataRequestTimedOut(signal, error)) throw parcoursTimeout();
       throw new ServiceUnavailableException(

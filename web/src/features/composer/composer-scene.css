@@ -74,9 +74,9 @@
   /* Ingrédients latéraux sur ordinateur : modifier ces trois valeurs.
      max = plafond en pixels, width = part de la largeur disponible,
      height = part de la hauteur disponible. La plus petite limite gagne. */
-  --side-ingredient-max: 176px;
-  --side-ingredient-width: 20cqw;
-  --side-ingredient-height: 42cqh;
+  --side-ingredient-max: 240px;
+  --side-ingredient-width: 24cqw;
+  --side-ingredient-height: 48cqh;
   position: relative;
   display: grid;
   place-items: center;
@@ -146,11 +146,22 @@
   background: #f8c4a9;
 }
 
+.composer-scene-combined {
+  object-fit: cover;
+  object-position: center 48%;
+}
+
 .composer-scene-focus {
   position: absolute;
   inset: 0;
   z-index: 1;
   container-type: size;
+  --yogurt-display-height: min(
+    calc(min(62cqh, 56cqw) * 1.18 * var(--product-scale)),
+    var(--product-max)
+  );
+  --yogurt-display-bottom: 7cqh;
+  --yogurt-aside-gap: clamp(7px, 1.6cqw, 22px);
 }
 
 .composer-stage-slot .composer-scene-focus {
@@ -221,6 +232,35 @@
     var(--product-size) * var(--product-scale) * var(--yogurt-scale, 1.08)
   );
   bottom: 3%;
+}
+
+/* En format étroit et haut, conserver une place latérale pour les goûts.
+   La limite dépend de la largeur de la scène, pas seulement de sa hauteur. */
+.composer-stage-slot
+  .composer-scene[data-scene-mode='animated']
+  .composer-scene-focus {
+  --yogurt-display-height: min(
+    calc(62cqh * var(--product-scale) * var(--yogurt-scale, 1.08)),
+    calc(46cqw * 362 / 302)
+  );
+  --yogurt-display-bottom: max(
+    3cqh,
+    calc(45cqh - var(--yogurt-display-height) / 2)
+  );
+}
+
+.composer-stage-slot
+  .composer-scene[data-scene-mode='animated']
+  .composer-yogurt {
+  height: var(--yogurt-display-height);
+  bottom: var(--yogurt-display-bottom);
+}
+
+.composer-stage-slot
+  .composer-scene[data-scene-mode='animated']
+  .composer-scene-shadow[data-yogurt] {
+  bottom: calc(var(--yogurt-display-bottom) - 1.5cqh);
+  width: min(52cqmin, calc(var(--yogurt-display-height) * 302 / 362));
 }
 
 .composer-scene:not(.composer-scene--compose) .composer-scene-product {
@@ -304,6 +344,7 @@
 
 .composer-stage-slot .composer-scene-focus:has(> .composer-scene-ingredients) {
   --product-bottom: 5cqh;
+  --product-scale: 1.12;
 }
 
 .composer-stage-slot
@@ -345,6 +386,27 @@
   align-self: center;
   max-width: var(--product-width);
   translate: none;
+}
+
+/* La passion seule n'est pas dans la séquence source. Superposer son
+   visuel latéral sans changer le cadre du pot avant l'ajout de la mangue. */
+.composer-yogurt-passion-aside {
+  position: absolute;
+  z-index: 3;
+  right: calc(
+    50% + var(--yogurt-display-height) * 302 / 724 + var(--yogurt-aside-gap)
+  );
+  bottom: calc(var(--yogurt-display-bottom) + var(--yogurt-display-height) / 2);
+  width: min(
+    var(--side-ingredient-max),
+    24cqw,
+    calc(
+      (100cqw - var(--yogurt-display-height) * 302 / 362) / 2 -
+        var(--yogurt-aside-gap) - 2cqw
+    )
+  );
+  translate: 0 50%;
+  filter: drop-shadow(0 5px 7px rgb(30 26 21 / 16%));
 }
 
 .composer-scene-ingredients {
@@ -547,15 +609,20 @@
     --product-scale: 1.15;
     --product-max: 66.7cqh;
     /* Même réglage pour les téléphones : augmenter width pour un écran étroit. */
-    --side-ingredient-max: 94px;
-    --side-ingredient-width: 18cqw;
-    --side-ingredient-height: 34cqh;
+    --side-ingredient-max: 110px;
+    --side-ingredient-width: 22cqw;
+    --side-ingredient-height: 40cqh;
   }
 
   .composer-stage-slot .composer-scene-focus {
     --product-scale: 1.18;
     --yogurt-scale: 1.2;
     width: min(calc(100vw - 24px), 190cqh);
+  }
+
+  .composer-stage-slot
+    .composer-scene-focus:has(> .composer-scene-ingredients) {
+    --product-scale: 1.05;
   }
 
   .composer-scene-product {
@@ -582,4 +649,33 @@
     animation: none;
     transition: none;
   }
+}
+
+/* Un produit personnalisé sans visuel est nommé au-dessus des vrais ingrédients. */
+.composer-scene-no-product {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: clamp(12px, 4cqh, 26px);
+  width: min(100% - 24px, 800px);
+  max-height: 100%;
+}
+.composer-scene-product-title {
+  font: 650 clamp(24px, 5cqh, 42px) / 1.15 var(--composer-display);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.composer-scene-no-product-ingredients {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(8px, 2cqw, 20px);
+}
+.composer-scene-no-product-ingredients .composer-scene-ingredient {
+  width: min(var(--side-ingredient-max), 18cqw, 35cqh);
+  aspect-ratio: 1;
+}
+.composer-scene-no-product-ingredients:empty,
+.composer-scene-ingredient:empty {
+  display: none;
 }

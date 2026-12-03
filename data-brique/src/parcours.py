@@ -8,14 +8,17 @@ la banque DEMO (profil sur 5 FICTIF, usage tiré de la colonne applications).
 Ce module ne change rien à /conversation : il n'utilise que des fonctions publiques du moteur et le
 paramètre optionnel motifs_contraintes de MoteurV22.etude.
 """
+import json
 import re
+from pathlib import Path
 
 from src.moteur_v1 import normaliser
 from src.moteur_v2 import extraire_aromes
 from src.moteur_v22 import (_CONTRAINTES, _TYPES, CONTRAINTES, BanqueReferences, MoteurV22,
                             NomsDuCommerce, a_la, extraire_contraintes, id_piste)
 
-VERSION_PARCOURS = "v2.3.0-parcours"
+VERSION_PARCOURS = "v2.4.0-parcours"
+META_CATALOGUE = Path(__file__).resolve().parents[1] / "data" / "processed" / "sample_v1.meta.json"
 
 # Q1 (id du parcours) -> type de produit du moteur. L'eau aromatisée n'a pas de type dédié dans le
 # moteur : l'étude porte sur toutes les boissons aromatisées (limite connue, voir cas C05).
@@ -58,6 +61,20 @@ PROXIMITES = {1: "Très proche", 2: "Proche", 3: "Alternative"}
 USAGES = {"laitier": "aux produits laitiers (yaourts, desserts lactés)",
           "sucré": "aux produits sucrés (desserts, glaces, confiserie)",
           "boissons": "aux boissons", "salé": "aux produits salés"}
+# conseil_utilisation (une phrase courte pour la carte), selon l'application du type de produit
+USAGES_COURTS = {"laitier": "aux yaourts et desserts lactés", "sucré": "aux desserts, glaces et confiseries",
+                 "boissons": "aux boissons", "salé": "aux produits salés"}
+APPLICATIONS = {"laitier": "produits laitiers", "sucré": "produits sucrés", "boissons": "boissons",
+                "salé": "produits salés"}
+DOSAGE = "dosage à définir avec un aromaticien Givaudan."
+# profil_demande (issue #44) : règle fixe, indicative ; Fruité vaut toujours 4. Sucré : « classique »
+# (sucré comme d'habitude) n'est pas une contrainte -> null (« non précisé »), comme sans sugar
+# (option C de la revue de la PR #45 : la copie « classique » du cache reste identique à N1)
+SUCRE_SUR_5 = {"peu": 2, "sans": 1}
+ACIDULE_SUR_5 = {"mure": 2, "acidulee": 4, "exotique": 4}
+NB_AROMES_OBSERVES = 5
+# pistes candidates examinées au plus pour trouver 3 cartes aux nom_arome différents
+CANDIDATS_MAX = 12
 # repli si le marché étudié ne fournit pas assez d'arômes : les plus présents du catalogue Flavors
 AROMES_COURANTS = ["vanille", "citron", "chocolat", "fraise"]
 
@@ -83,6 +100,8 @@ class Parcours:
         self.moteur, self.noms = moteur, noms
         self.banque = banque or BanqueReferences(moteur)
         self.lignes = self.banque.df.set_index("code")
+        self._comptes: dict = {}
+        self._meta_catalogue: dict | None = None
 
     # --- 1. Réponses Q1-Q7 -> projet ------------------------------------------------------------
 
@@ -120,7 +139,7 @@ class Parcours:
             texte = re.sub(r"\bonctu\w*", " ", normaliser(desc))
             contraintes += [c for c in extraire_contraintes(texte)
                             if c not in CONTRAINTES_SUCRE and c not in contraintes]
-        return {"type": type_produit, "libelle": libelle, "aromes": aromes,
+        return {"type": type_produit, "libelle": libelle, "aromes": aromes, "q1": q1, "sugar": sugar,
                 "nuance": NUANCES.get(q1 or ""), "texture": TEXTURES.get(q2 or ""),
                 "contraintes": contraintes, "remarques": remarques}
 
@@ -150,6 +169,82 @@ class Parcours:
             return "Création sur mesure : l'usage sera défini avec un aromaticien."
         return f"Convient {_phrase_et(applications)}."
 
+    def _nom_arome(self, trouve: dict) -> str:
+        """Noms de toutes les références de la piste, puis « <arôme> (sur mesure) » pour chaque arôme
+        sans référence : les 3 cartes ont ainsi des noms différents."""
+        noms = [r["nom"] for r in trouve["references"]]
+        noms += [f"{s['nom']} (sans {', '.join(s['labels_manquants'])})" for s in trouve.get("sans_label", [])]
+        noms += [f"{a[0].upper()}{a[1:]} (sur mesure)" for a in trouve["manquants"]]
+        return " + ".join(noms)
+
+    def _conseil(self, codes: list[str], manquants: list[str], sans_label: list[dict],
+                 application: str | None) -> str:
+        """Une phrase courte pour la carte ; jamais de dosage chiffré. Une référence qui existe sans
+        le label demandé n'est pas une création sur mesure : on dit quel label manque."""
+        if not codes and not sans_label:
+            return f"Création sur mesure : usage et {DOSAGE}"
+        if application in USAGES_COURTS:  # les références sont déjà filtrées sur cette application
+            debut = f"Convient {USAGES_COURTS[application]}"
+        else:
+            apps = {a for c in codes for a in self.lignes.loc[c, "applications"].split("|")}
+            apps |= {a for r in sans_label for a in self.lignes.loc[r["code"], "applications"].split("|")}
+            usages = [USAGES_COURTS[a] for a in USAGES_COURTS if a in apps]
+            debut = f"Convient {_phrase_et(usages)}" if usages else "Usage à valider avec un aromaticien Givaudan"
+        precisions = [f"référence sans le label {_phrase_et(r['labels_manquants'])} pour {r['nom']}"
+                      for r in sans_label]
+        if manquants:
+            precisions.append(f"{_phrase_et(manquants)} sur mesure")
+        return f"{debut} ; " + "".join(f"{x}, " for x in precisions) + DOSAGE
+
+    def _conseil_detail(self, codes: list[str]) -> str | None:
+        """Forme et applications de chaque référence DEMO (fictives) ; null sans référence."""
+        morceaux = []
+        for code in codes:
+            ligne = self.lignes.loc[code]
+            apps = [APPLICATIONS[a] for a in ligne["applications"].split("|") if a in APPLICATIONS]
+            morceaux.append(f"{ligne['nom']} ({code}) : forme « {ligne['forme']} », prévue pour "
+                            f"{_phrase_et(apps) if apps else 'un usage à définir'}")
+        return " ; ".join(morceaux) + "." if morceaux else None
+
+    def _nb_avec_arome(self, type_produit: str | None, arome: str) -> tuple[int, int]:
+        """(produits du type dans le catalogue Flavors, dont ceux qui citent l'arôme dans le nom ou
+        les ingrédients) ; tout le catalogue pour un produit en texte libre. Mis en cache."""
+        cle = (type_produit, arome)
+        if cle not in self._comptes:
+            df = self.moteur.flavors
+            if type_produit in _TYPES:
+                df = df[self.moteur.masque_type(df, type_produit)]
+            textes = df["product_name"].fillna("") + " | " + df["ingredients_text"].fillna("")
+            n = sum(arome in self.moteur.aromes_du_texte(t) for t in textes)
+            self._comptes[cle] = (len(df), int(n))
+        return self._comptes[cle]
+
+    def _reperes(self, type_produit: str | None, principal: str, marche: dict) -> dict:
+        frequence = marche.get("frequence", {})
+        observes = sorted(frequence.items(), key=lambda x: (-x[1], x[0]))[:NB_AROMES_OBSERVES]
+        nb_type, nb_principal = self._nb_avec_arome(type_produit, principal)
+        categories = (_TYPES[type_produit][2] if type_produit in _TYPES
+                      else set(self.moteur.flavors["query_category"].dropna()))
+        meta = self._meta()
+        return {"type_produit": type_produit, "categorie": sorted(categories),
+                "nb_produits_du_type": nb_type,
+                "nb_produits_etudies": int(marche.get("nb_produits_analyses") or 0),
+                "aromes_observes": [{"arome": a, "nb_produits": int(n)} for a, n in observes],
+                "arome_principal": {"arome": principal, "nb_produits_du_type": nb_principal},
+                "provenance": {"source": "Open Food Facts", "licence": meta["licence"],
+                               "export": meta["export"], "revision": meta["revision_export"][:7],
+                               "date": meta["date_constitution"][:10],
+                               "nb_produits_catalogue": int(meta["n_catalogue_flavors"]),
+                               # catalogue réellement utilisé par le moteur : « complet » si ses
+                               # vecteurs bge-m3 existent, sinon « echantillon » (1 000 produits)
+                               "catalogue_utilise": self.moteur.catalogue,
+                               "nb_produits_catalogue_utilise": len(self.moteur.flavors)}}
+
+    def _meta(self) -> dict:
+        if self._meta_catalogue is None:
+            self._meta_catalogue = json.loads(META_CATALOGUE.read_text(encoding="utf-8"))
+        return self._meta_catalogue
+
     def _description(self, references: list[dict], sans_reference: list[str], sans_label: list[dict]) -> str:
         morceaux = [f"{r['nom']} : {r['profil_sensoriel']}" for r in references]
         if sans_reference:
@@ -173,14 +268,14 @@ class Parcours:
                                     "à valider en dégustation."))
         return {"aromes": [principal, second], "nb_produits": n, "explication": explication}
 
-    def _completer(self, pistes: list[dict], principal: str, marche: dict) -> list[dict]:
-        """Toujours 3 pistes : association avec les arômes les plus présents du marché étudié, puis
-        du catalogue (non observée : à valider en dégustation)."""
+    def _completer(self, pistes: list[dict], principal: str, marche: dict, nombre: int = 3) -> list[dict]:
+        """Pistes complétées jusqu'à `nombre` : association avec les arômes les plus présents du
+        marché étudié, puis du catalogue (non observée : à valider en dégustation)."""
         frequence = marche.get("frequence", {})
         candidats = sorted(frequence, key=lambda a: (-frequence[a], a)) + AROMES_COURANTS
         deja = {id_piste(p["aromes"]) for p in pistes}
         for autre in candidats:
-            if len(pistes) >= 3:
+            if len(pistes) >= nombre:
                 break
             if autre == principal or id_piste([principal, autre]) in deja:
                 continue
@@ -207,12 +302,24 @@ class Parcours:
         if len(aromes) > 1 and aromes[1] != principal:  # le choix du client passe en premier
             choix = self._choix_client([principal, aromes[1]], marche)
             pistes = [choix] + [p for p in pistes if id_piste(p["aromes"]) != id_piste(choix["aromes"])]
-        pistes = self._completer(pistes[:3], principal, marche)[:3]
+        # candidats dans l'ordre habituel (les 3 premières pistes, puis les suivantes du marché)
+        candidats = self._completer(pistes[:3], principal, marche, nombre=CANDIDATS_MAX)
 
         application, labels = self._application(projet["type"]), self._labels(projet["contraintes"])
-        resultat = []
-        for rang, p in enumerate(pistes, 1):
+        retenues, ecartees, noms = [], [], set()
+        for p in candidats:
+            if len(retenues) == 3:
+                break
             trouve = self.banque.chercher(p["aromes"], application, labels)
+            # une piste qui retombe sur les mêmes références qu'une piste déjà retenue (même
+            # nom_arome, ex. « yuzu » et « yuzu + agrumes » -> DEMO-010) laisse la place à la suivante
+            nom = self._nom_arome(trouve)
+            (ecartees if nom in noms else retenues).append((p, trouve))
+            noms.add(nom)
+        retenues += ecartees[:3 - len(retenues)]  # garde-fou : toujours 3 cartes
+
+        resultat = []
+        for rang, (p, trouve) in enumerate(retenues, 1):
             codes = [r["code"] for r in trouve["references"]]
             resultat.append({
                 "id": id_piste(p["aromes"]), "rang": rang,
@@ -221,7 +328,13 @@ class Parcours:
                 "description": self._description(trouve["references"], trouve["manquants"], trouve["sans_label"]),
                 "explication": p["explication"], "profil_sur_5": self._profil(codes),
                 "usage": self._usage(codes), "references": codes,
-                "sans_reference": trouve["manquants"], "nb_produits_marche": p["nb_produits"]})
+                "sans_reference": trouve["manquants"], "nb_produits_marche": p["nb_produits"],
+                "nom_arome": self._nom_arome(trouve),
+                "conseil_utilisation": self._conseil(codes, trouve["manquants"], trouve["sans_label"],
+                                                     application),
+                "conseil_detail": self._conseil_detail(codes),
+                "profil_sur_5_statut": "fictif" if codes else "indisponible",
+                "prix_euro_kg": None, "dosage_pct": None, "prix_dosage_statut": "indisponible"})
 
         remarques = list(projet["remarques"])
         bilan_type = marche.get("type")
@@ -234,7 +347,12 @@ class Parcours:
         return {"compris": {"type_produit": projet["type"], "aromes": [principal] + aromes[1:],
                             "contraintes": projet["contraintes"]},
                 "nb_produits_etudies": int(marche.get("nb_produits_analyses") or 0),
-                "aromes": resultat, "sans_resultat": self.sur_mesure(principal, application, labels),
+                "aromes": resultat,
+                "profil_demande": {"Fruité": 4, "Sucré": SUCRE_SUR_5.get(projet.get("sugar") or ""),
+                                   "Acidulé": ACIDULE_SUR_5.get(projet.get("q1") or "")},
+                "profil_demande_statut": "indicatif",
+                "reperes_marche": self._reperes(projet["type"], principal, marche),
+                "sans_resultat": self.sur_mesure(principal, application, labels),
                 "remarques": remarques}
 
     def sur_mesure(self, principal: str, application: str | None, labels: list[str]) -> bool:
