@@ -47,7 +47,7 @@ libre supplémentaire. Le manifeste référence le parcours recommandé.
 
 ```bash
 # URL du service Data local, à adapter au port exposé.
-node scripts/preparer-cache-pilote.mjs \
+node --env-file=.env scripts/preparer-cache-pilote.mjs \
   --data-url http://127.0.0.1:8000 --output .scratch/cache-v24-pilote
 npm run cache:import -- --version parcours-2026-12-03-v2.4.0-pilote-v1 \
   --source .scratch/cache-v24-pilote --check
@@ -68,7 +68,7 @@ le marqueur `recette_uniquement` et l'importeur refuse de l'importer sur
 une base distante ; il n'est jamais à activer dans Neon ou Render.
 
 ```bash
-node scripts/preparer-cache-pilote.mjs --data-url http://127.0.0.1:8000 \
+node --env-file=.env scripts/preparer-cache-pilote.mjs --data-url http://127.0.0.1:8000 \
   --output .scratch/cache-v24-recette --recette-echantillon
 npm run cache:import -- --version parcours-recette-v2.4.0-echantillon \
   --source .scratch/cache-v24-recette --local

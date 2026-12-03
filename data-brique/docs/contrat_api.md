@@ -1,5 +1,11 @@
 # Contrat d'API — Brique Data (baseline V1)
 
+**Authentification de service :** les POST `/recommander`, `/conversation`, `/parcours` exigent le
+jeton Bearer partagé `DATA_API_SECRET` (64 caractères hexadécimaux). NestJS et les scripts Tech
+le transmettent ; le navigateur ne le reçoit jamais. Une clé absente ou invalide donne 401,
+un corps trop volumineux 413 et la limite de requêtes 429. `GET /sante` reste accessible.
+Voir [sécurité des API](../../docs/SECURITE-API.md).
+
 API de recommandation : un brief client en texte libre → division (Flavors / Fragrance) et top k
 produits du catalogue. Version du modèle : `baseline-v1` (mots-clés + TF-IDF).
 

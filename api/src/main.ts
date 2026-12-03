@@ -7,20 +7,26 @@ import type { Express } from 'express';
 import { isPublicDemo } from './app-mode.js';
 import { AppModule, CoreModule } from './app.module.js';
 import { ErrorFilter } from './shared/error.filter.js';
+import { configureHttpSecurity, securityConfig } from './shared/security.js';
 
-// Charge api/.env avant toute lecture de process.env.
-// npm -w api place le cwd à /workspace/api, donc loadEnvFile() trouve bien api/.env.
-try {
-  process.loadEnvFile();
-} catch (error) {
-  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+// Le secret local partagé est généré à la racine ; api/.env complète le socle.
+// Les variables injectées dans le processus restent prioritaires.
+for (const path of ['../../.env', '../.env']) {
+  try {
+    process.loadEnvFile(fileURLToPath(new URL(path, import.meta.url)));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
 }
 
 async function bootstrap() {
   const publicDemo = isPublicDemo();
+  const config = securityConfig(publicDemo);
   const app = await NestFactory.create<NestExpressApplication>(
     publicDemo ? CoreModule : AppModule,
   );
+
+  configureHttpSecurity(app, config, publicDemo);
 
   if (publicDemo) {
     const web = new URL('../../web/dist/', import.meta.url);
@@ -57,8 +63,6 @@ async function bootstrap() {
   app.useGlobalFilters(new ErrorFilter());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
-  const port = process.env.PORT ?? 3000;
-  if (publicDemo) await app.listen(port, '0.0.0.0');
-  else await app.listen(port);
+  await app.listen(config.port, config.host);
 }
 await bootstrap();

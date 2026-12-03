@@ -22,6 +22,7 @@ Décisions et propositions du produit :
 - [0010 — Contrat OpenAPI versionné](0010-contrat-openapi.md) : proposée ; référence `openapi.yaml`.
 - [0011 — Déploiement de la démonstration](0011-deploiement.md) — choix Render + Neon confirmé, ADR à relire.
 - [0012 — Cache conversationnel PostgreSQL](0012-cache-conversationnel.md) — stockage en base retenu, modalités d’échange proposées.
+- [0013 — Sécurité des API](0013-securite-api.md) — authentification de service et protections HTTP, proposée pour revue.
 
 Les preuves et la procédure du choix de dépôt restent dans le
 [Spike #13](https://github.com/Givaudan-Hackathon/hackathon-app/issues/13).

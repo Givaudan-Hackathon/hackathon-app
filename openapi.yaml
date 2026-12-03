@@ -41,6 +41,8 @@ paths:
       tags: [Santé]
       summary: Vérifier la connexion à PostgreSQL
       responses:
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '200':
           description: PostgreSQL répond. Sa version est incluse en développement et le nom PostgreSQL est renvoyé en mode public.
           content:
@@ -67,6 +69,8 @@ paths:
       summary: Lire les dix derniers échanges au maximum
       description: Route de développement. Tri par identifiant décroissant, du plus récent au plus ancien.
       responses:
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '200':
           description: Liste éventuellement vide des échanges enregistrés.
           content:
@@ -92,6 +96,10 @@ paths:
             schema:
               $ref: '#/components/schemas/NouvelleQuestion'
       responses:
+        '413':
+          $ref: '#/components/responses/Erreur413'
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '201':
           description: Réponse obtenue et échange enregistré.
           content:
@@ -138,6 +146,10 @@ paths:
                   message: ''
                   piste_id: 'piste-abc-987'
       responses:
+        '413':
+          $ref: '#/components/responses/Erreur413'
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '200':
           description: État de la conversation mis à jour avec succès.
           content:
@@ -176,6 +188,8 @@ paths:
       summary: Mode de recommandation et parcours de démonstration du cache actif
       description: Ne retourne que le mode public et les choix de démonstration du manifeste, sans données de connexion. En développement, aucun accès à PostgreSQL n’est nécessaire.
       responses:
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '200':
           description: Mode de recommandation
           content:
@@ -240,6 +254,10 @@ paths:
                   q1: mure
                   q2: onctueux
       responses:
+        '413':
+          $ref: '#/components/responses/Erreur413'
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '200':
           description: Recommandations Data directes ou précalculées, avec provenance et couverture du cache.
           content:
@@ -791,6 +809,22 @@ components:
           type: string
 
   responses:
+    Erreur413:
+      description: Corps de requête trop volumineux.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+    Erreur429:
+      description: Limite de requêtes atteinte ; réessayer après le délai indiqué.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
     DiagnosticIndisponible:
       description: Route de diagnostic absente du mode public.
       content:

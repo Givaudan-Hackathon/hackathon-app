@@ -51,7 +51,7 @@ def assistant(noms):
 
 @pytest.fixture(scope="module")
 def client():
-    with TestClient(app) as c:
+    with TestClient(app, headers={"Authorization": "Bearer " + "a" * 64}) as c:
         yield c
 
 

@@ -19,8 +19,8 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 import pandas as pd
-from fastapi import Body, FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import Body, Depends, FastAPI, HTTPException
+from api.security import HttpSecurityMiddleware, SERVICE_ERRORS, ServiceSecurity, require_service
 from pydantic import BaseModel, Field, model_validator
 
 from src.moteur_v1 import CATALOGUE_DEFAUT, VERSION_MODELE, MoteurV1
@@ -73,7 +73,8 @@ verrou_sessions = threading.Lock()
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(application: FastAPI):
+    application.state.security = ServiceSecurity()
     # index TF-IDF construit une fois au demarrage (~1 s) ; moteur V2.2 partage entre les
     # sessions, modeles et vecteurs precharges (sans Ollama, l'assistant passe en repli)
     global moteur, moteur_v22, noms_du_commerce, parcours
@@ -97,14 +98,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS ouvert pour le front de l'equipe Tech (pas de cookies ni d'authentification)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["GET", "POST"],
-    allow_headers=["*"],
-)
-
+# Les navigateurs passent par NestJS ; aucun CORS inter-origine nécessaire.
+app.add_middleware(HttpSecurityMiddleware)
 
 class Sante(BaseModel):
     statut: Literal["ok"] = "ok"
@@ -555,8 +550,8 @@ def sante() -> Sante:
     return Sante(version_modele=VERSION_MODELE)
 
 
-@app.post("/recommander", response_model=Reponse, tags=["recommandation"],
-          summary="Recommander des produits à partir d'un brief client")
+@app.post("/recommander", dependencies=[Depends(require_service)], response_model=Reponse, tags=["recommandation"],
+          summary="Recommander des produits à partir d'un brief client", responses=SERVICE_ERRORS)
 def recommander(demande: Demande = Body(openapi_examples=EXEMPLES_DEMANDE)) -> Reponse:
     resultat = moteur.recommander(demande.brief, demande.k)
     recommandations = [
@@ -574,9 +569,9 @@ def recommander(demande: Demande = Body(openapi_examples=EXEMPLES_DEMANDE)) -> R
     )
 
 
-@app.post("/conversation", response_model=ReponseConversation, tags=["conversation"],
+@app.post("/conversation", dependencies=[Depends(require_service)], response_model=ReponseConversation, tags=["conversation"],
           summary="Assistant V2.2 : un message du client, la réponse et l'état complet de la session",
-          responses={422: {"description": "message vide sans piste_id, ou piste_id inconnu"}})
+          responses={**SERVICE_ERRORS, 422: {"description": "message vide sans piste_id, ou piste_id inconnu"}})
 def conversation(demande: MessageConversation = Body(openapi_examples=EXEMPLES_CONVERSATION)
                  ) -> ReponseConversation:
     session_id, session = _session(demande.session_id)
@@ -588,9 +583,9 @@ def conversation(demande: MessageConversation = Body(openapi_examples=EXEMPLES_C
         return _guider(vers_contrat(session_id, r), session, demande)
 
 
-@app.post("/parcours", response_model=ReponseParcours, tags=["parcours"],
+@app.post("/parcours", dependencies=[Depends(require_service)], response_model=ReponseParcours, tags=["parcours"],
           summary="Parcours Product : réponses Q1 à Q7 -> 3 arômes (écran Q8)",
-          responses={422: {"description": "aucun goût, ou valeur hors liste pour q1, q2 ou sugar"}})
+          responses={**SERVICE_ERRORS, 422: {"description": "aucun goût, ou valeur hors liste pour q1, q2 ou sugar"}})
 def parcours_aromes(demande: DemandeParcours = Body(openapi_examples=EXEMPLES_PARCOURS)) -> ReponseParcours:
     projet = parcours.projet(demande.product, demande.fruits, demande.tastes, demande.q1, demande.q2,
                              demande.sugar, demande.desc)

@@ -11,7 +11,7 @@ from api.main import app
 @pytest.fixture(scope="module")
 def client():
     # le bloc with declenche le lifespan, donc la construction de l'index TF-IDF
-    with TestClient(app) as c:
+    with TestClient(app, headers={"Authorization": "Bearer " + "a" * 64}) as c:
         yield c
 
 

@@ -3,6 +3,7 @@ import console from 'node:console';
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
 import { URL } from 'node:url';
+import { dataServiceAuth } from './data-service-auth.mjs';
 
 const baseUrl = (process.argv[2] ?? 'http://127.0.0.1:8000').replace(
   /\/+$/,
@@ -14,6 +15,8 @@ async function request(path, options = {}) {
   const start = performance.now();
   const response = await globalThis.fetch(`${baseUrl}${path}`, {
     ...options,
+    headers: { ...options.headers, ...dataServiceAuth(baseUrl) },
+    redirect: 'error',
     signal: globalThis.AbortSignal.timeout(10_000),
   });
   assert.equal(response.status, 200, `${path} : HTTP ${response.status}`);

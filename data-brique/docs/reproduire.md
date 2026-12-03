@@ -80,7 +80,9 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-Aucun token n'est nécessaire. Ne pas créer de `.env` avec un token ngrok dans le dépôt.
+Le service HTTP nécessite désormais le secret partagé DATA_API_SECRET. Depuis la racine,
+`node scripts/configurer-secret-data.mjs` crée le fichier `.env` ignoré par Git.
+Ne jamais versionner le secret ni les tokens ngrok. Voir [sécurité des API](../../docs/SECURITE-API.md).
 
 ## 4. Données et vecteurs
 
@@ -141,7 +143,7 @@ Depuis `data-brique/`, une commande par terminal :
 
 ```bash
 # API Data (port 8000) : passer par python -m uvicorn, pas par .venv/Scripts/uvicorn.exe
-.venv/Scripts/python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+.venv/Scripts/python -m uvicorn api.main:app --env-file ../.env --host 127.0.0.1 --port 8000
 
 # Appli de test du contrat V2 (port 8501)
 .venv/Scripts/streamlit run demo_streamlit.py --server.port 8501 --server.headless true
@@ -179,12 +181,16 @@ Chaque bloc ci-dessous a été relancé le 2026-12-02 sur la copie neuve ; le r�
 indiqué après `->`.
 
 ```bash
+# Charger le secret sans l'afficher (Git Bash/WSL, depuis data-brique/).
+export DATA_API_SECRET="$(node --env-file=../.env -p 'process.env.DATA_API_SECRET')"
+
 # 1. l'API répond
 curl -s http://127.0.0.1:8000/sante
 # -> {"statut":"ok","version_modele":"baseline-v1"}
 
 # 2. une conversation : « un yaourt à la fraise » -> etape "affiner" avec des questions
 curl -s -X POST http://127.0.0.1:8000/conversation \
+  -H "Authorization: Bearer $DATA_API_SECRET" \
   -H "Content-Type: application/json; charset=utf-8" \
   --data-binary @- <<'EOF'
 {"session_id": null, "message": "un yaourt à la fraise"}
@@ -194,6 +200,7 @@ EOF
 
 # 3. le parcours pilote : yaourt, mangue + fruit de la passion, mûre, onctueux
 curl -s -X POST http://127.0.0.1:8000/parcours \
+  -H "Authorization: Bearer $DATA_API_SECRET" \
   -H "Content-Type: application/json" \
   --data-binary @- <<'EOF'
 {"product": "yaourt", "fruits": ["mangue", "fruit-de-la-passion"], "q1": "mure", "q2": "onctueux"}
