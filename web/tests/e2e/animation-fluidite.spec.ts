@@ -26,15 +26,18 @@ test('la séquence du yaourt précharge les images et ne saute pas la chute des 
       attributeFilter: ['data-drawn'],
     });
   });
-  await page.route('**/assets/composer/yogurt/p*.webp', async (route) => {
-    const frame = route
-      .request()
-      .url()
-      .match(/p(\d+)\.webp$/);
-    if (frame) firstRequests.push(Number(frame[1]) - 1);
-    await new Promise<void>((resolve) => setTimeout(resolve, 650));
-    await route.continue();
-  });
+  await page.route(
+    /\/assets\/composer\/yogurt\/(?:mobile\/)?p\d+\.webp$/,
+    async (route) => {
+      const frame = route
+        .request()
+        .url()
+        .match(/p(\d+)\.webp$/);
+      if (frame) firstRequests.push(Number(frame[1]) - 1);
+      await new Promise<void>((resolve) => setTimeout(resolve, 650));
+      await route.continue();
+    },
+  );
 
   await page.goto('/#produit');
   await expect.poll(() => firstRequests.length).toBeGreaterThanOrEqual(8);
@@ -47,7 +50,7 @@ test('la séquence du yaourt précharge les images et ne saute pas la chute des 
     .locator('.composer-choice--product')
     .filter({ has: page.getByText('Yaourt', { exact: true }) })
     .click();
-  await expect(frame).toHaveAttribute('data-drawn', '62', { timeout: 15_000 });
+  await expect(frame).toHaveAttribute('data-drawn', '61', { timeout: 15_000 });
 
   const resetProbe = () =>
     page.evaluate(() => {
@@ -73,13 +76,13 @@ test('la séquence du yaourt précharge les images et ne saute pas la chute des 
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await resetProbe();
   await page.getByRole('button', { name: /^Exotique/ }).click();
-  await checkContinuity(62, 88);
+  await expect(frame).toHaveAttribute('data-drawn', '61');
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.locator('[data-fruit-id="mangue"]').click();
-  await expect(frame).toHaveAttribute('data-drawn', '94');
+  await checkContinuity(61, 98);
   await resetProbe();
   await page.locator('[data-fruit-id="fruit-de-la-passion"]').click();
-  await checkContinuity(94, 124);
+  await checkContinuity(98, 136);
 });
 
 test('la première prise du yaourt se joue sans saccades sur une connexion 4G froide', async ({
@@ -114,7 +117,7 @@ test('la première prise du yaourt se joue sans saccades sur une connexion 4G fr
           if (frame > 0 && frames.at(-1)?.frame !== frame) {
             frames.push({ frame, time: performance.now() });
           }
-          if (frame === 62) {
+          if (frame === 61) {
             observer.disconnect();
             clearTimeout(timeout);
             resolve(frames);
@@ -137,7 +140,7 @@ test('la première prise du yaourt se joue sans saccades sur une connexion 4G fr
     .filter({ has: page.getByText('Yaourt', { exact: true }) })
     .click();
   const frames = await samples;
-  expect(frames.at(-1)?.frame).toBe(62);
+  expect(frames.at(-1)?.frame).toBe(61);
   expect(frames.length).toBeGreaterThanOrEqual(57);
   const gaps = frames
     .slice(1)
@@ -147,7 +150,7 @@ test('la première prise du yaourt se joue sans saccades sur une connexion 4G fr
   expect(gaps.filter((gap) => gap > 120).length).toBeLessThanOrEqual(1);
   await expect(page.locator('.composer-yogurt-base')).toHaveAttribute(
     'data-still-frame',
-    '62',
+    '61',
   );
   await cdp.detach();
 });
@@ -155,8 +158,8 @@ test('la première prise du yaourt se joue sans saccades sur une connexion 4G fr
 test('un arrêt HD lent conserve le canvas et ne montre pas un visuel de la mauvaise étape', async ({
   page,
 }) => {
-  await page.route('**/assets/composer/yogurt/rest-095.webp', async (route) => {
-    await new Promise<void>((resolve) => setTimeout(resolve, 1600));
+  await page.route('**/assets/composer/yogurt/hd/p099.webp', async (route) => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 4000));
     await route.continue();
   });
   await page.goto('/#produit');
@@ -166,25 +169,25 @@ test('un arrêt HD lent conserve le canvas et ne montre pas un visuel de la mauv
     .click();
   const base = page.locator('.composer-yogurt-base');
   const canvas = base.locator('canvas');
-  await expect(base).toHaveAttribute('data-still-frame', '62');
+  await expect(base).toHaveAttribute('data-still-frame', '61');
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: /^Exotique/ }).click();
-  await expect(base).toHaveAttribute('data-still-frame', '88');
+  await expect(base).toHaveAttribute('data-still-frame', '61');
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.locator('[data-fruit-id="mangue"]').click();
-  await expect(canvas).toHaveAttribute('data-drawn', '94');
+  await expect(canvas).toHaveAttribute('data-drawn', '98');
   await expect(canvas).toBeVisible();
-  await expect(base).not.toHaveAttribute('data-still-frame', '94');
-  await expect(base).toHaveAttribute('data-still-frame', '94');
+  await expect(base).not.toHaveAttribute('data-still-frame', '98');
+  await expect(base).toHaveAttribute('data-still-frame', '98');
   await expect(canvas).toBeHidden();
   const passion = page.locator('[data-fruit-id="fruit-de-la-passion"]');
   await passion.click();
   await expect
     .poll(async () => Number(await canvas.getAttribute('data-drawn')))
-    .toBeGreaterThan(96);
+    .toBeGreaterThan(100);
   await passion.click();
-  await expect(base).toHaveAttribute('data-still-frame', '94');
-  await expect(canvas).toHaveAttribute('data-drawn', '94');
+  await expect(base).toHaveAttribute('data-still-frame', '98');
+  await expect(canvas).toHaveAttribute('data-drawn', '98');
 });
 
 test('le remplacement du pot par son image HD se fait progressivement sans flash', async ({
@@ -197,10 +200,12 @@ test('le remplacement du pot par son image HD se fait progressivement sans flash
     .filter({ has: page.getByText('Yaourt', { exact: true }) })
     .click();
   const base = page.locator('.composer-yogurt-base');
-  await expect(base).toHaveAttribute('data-still-frame', '62');
+  await expect(base).toHaveAttribute('data-still-frame', '61');
   await expect(base.locator('canvas')).toBeHidden();
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
 
+  await page.getByRole('button', { name: /^Exotique/ }).click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   const samples = page.evaluate(
     () =>
       new Promise<{ opacity: number; canvasVisible: boolean }[]>((resolve) => {
@@ -211,7 +216,7 @@ test('le remplacement du pot par son image HD se fait progressivement sans flash
           const canvas = root?.querySelector('canvas');
           const image = root?.querySelector('.composer-yogurt-still');
           if (
-            root?.getAttribute('data-still-frame') === '88' &&
+            root?.getAttribute('data-still-frame') === '98' &&
             canvas &&
             image
           ) {
@@ -233,7 +238,7 @@ test('le remplacement du pot par son image HD se fait progressivement sans flash
         requestAnimationFrame(measure);
       }),
   );
-  await page.getByRole('button', { name: /^Exotique/ }).click();
+  await page.locator('[data-fruit-id="mangue"]').click();
   const frames = await samples;
   expect(
     frames.some(
@@ -259,7 +264,7 @@ test('le mouvement réduit utilise directement le pot fixe en haute définition'
     .filter({ has: page.getByText('Yaourt', { exact: true }) })
     .click();
   const base = page.locator('.composer-yogurt-base');
-  await expect(base).toHaveAttribute('data-still-frame', '62');
+  await expect(base).toHaveAttribute('data-still-frame', '61');
   await expect(base.locator('canvas')).toHaveCount(0);
   await expect(base.locator('.composer-yogurt-still')).toHaveCSS(
     'transition-duration',
@@ -267,11 +272,11 @@ test('le mouvement réduit utilise directement le pot fixe en haute définition'
   );
   await expect(base.locator('.composer-yogurt-still')).toHaveJSProperty(
     'naturalWidth',
-    1000,
+    1003,
   );
 });
 
-test('l’accueil utilise la séquence d’origine en 1280 × 720 dans les deux sens', async ({
+test('l’accueil choisit la résolution adaptée et se joue dans les deux sens', async ({
   page,
 }) => {
   const requested = new Set<string>();
@@ -279,12 +284,13 @@ test('l’accueil utilise la séquence d’origine en 1280 × 720 dans les deux 
     if (request.url().includes('/assets/composer/home/'))
       requested.add(new URL(request.url()).pathname);
   });
-  const root = '/assets/composer/home/';
+  const mobile = (page.viewportSize()?.width ?? 1440) < 900;
+  const root = '/assets/composer/home/' + (mobile ? 'mobile/' : '');
   await page.goto('/');
   await expect.poll(() => requested.has(root + 'f002.webp')).toBe(true);
   const canvas = page.locator('.composer-home-frame canvas');
-  await expect(canvas).toHaveAttribute('width', '1280');
-  await expect(canvas).toHaveAttribute('height', '720');
+  await expect(canvas).toHaveAttribute('width', mobile ? '1280' : '1920');
+  await expect(canvas).toHaveAttribute('height', mobile ? '720' : '1080');
   await expect(canvas).toHaveAttribute('data-drawn', '0');
   await expect(canvas).toBeVisible();
   await page.evaluate(() =>
@@ -300,7 +306,8 @@ test('l’accueil utilise la séquence d’origine en 1280 × 720 dans les deux 
   await expect(canvas).toHaveAttribute('data-drawn', '0');
   expect(
     [...requested].every(
-      (url) => url.startsWith(root) && !url.includes('/home/mobile/'),
+      (url) =>
+        url.startsWith(root) && (mobile || !url.includes('/home/mobile/')),
     ),
   ).toBe(true);
 });
@@ -319,7 +326,11 @@ test('l’accueil en mouvement réduit ne télécharge que son visuel final', as
   await expect(image).toBeVisible();
   await expect(image).toHaveJSProperty('complete', true);
   await expect(page.locator('.composer-home-frame canvas')).toHaveCount(0);
-  expect([...requested]).toEqual(['/assets/composer/home/fin-hd.webp']);
+  expect([...requested]).toEqual([
+    (page.viewportSize()?.width ?? 1440) < 900
+      ? '/assets/composer/home/mobile/f120.webp'
+      : '/assets/composer/home/fin-hd.webp',
+  ]);
 });
 
 test('le saut direct au milieu de l’accueil priorise la destination sur réseau lent', async ({
@@ -351,7 +362,7 @@ test('le saut direct au milieu de l’accueil priorise la destination sur résea
       (track.getBoundingClientRect().height - window.innerHeight) * 0.5,
     );
   });
-  await expect(canvas).toHaveAttribute('data-drawn', '55', { timeout: 7500 });
+  await expect(canvas).toHaveAttribute('data-drawn', '50', { timeout: 7500 });
   await expect(page.locator('.home-beat.is-on')).toHaveCount(1);
   await cdp.detach();
 });
