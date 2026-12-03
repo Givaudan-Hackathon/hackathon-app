@@ -943,9 +943,10 @@
   text-align: left;
 }
 .composer-recap-actions {
-  width: 100%;
-  justify-content: space-between;
+  width: min(920px, 100%);
+  justify-content: center;
   flex-wrap: nowrap;
+  gap: 12px 32px;
 }
 .composer-recap-actions .composer-privacy-note {
   max-width: 64ch;
