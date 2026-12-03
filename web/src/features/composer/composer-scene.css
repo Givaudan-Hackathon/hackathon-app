@@ -287,18 +287,18 @@
 }
 
 .composer-yogurt {
-  aspect-ratio: 302 / 362;
+  aspect-ratio: 570 / 682;
 }
 
-/* Repères du pot dans l'image 500 × 551 du prototype : x=96 à 398,
-   y=172 à 534. Le cadre excède la silhouette pour les chutes d'ingrédients. */
+/* Repères de la nouvelle prise HD : corps x=217 à 787, y=524 à 1206.
+   Le pot garde sa taille ; le canevas réserve la place des chutes. */
 .composer-yogurt-art {
   position: absolute;
   left: 50%;
-  bottom: calc(-17 / 362 * 100%);
-  height: calc(551 / 362 * 100%);
-  aspect-ratio: 500 / 551;
-  translate: -49.4% 0;
+  bottom: calc(-23 / 682 * 100%);
+  height: calc(1229 / 682 * 100%);
+  aspect-ratio: 1003 / 1229;
+  translate: -50.05% 0;
 }
 
 .composer-yogurt-base,
@@ -678,4 +678,55 @@
 .composer-scene-no-product-ingredients:empty,
 .composer-scene-ingredient:empty {
   display: none;
+}
+
+/* Les deux arrêts sont tirés de la même prise et restent réellement HD.
+   Le canvas sert uniquement à la séquence de défilement. */
+.composer-home-frame canvas[data-drawn] + .composer-home-poster {
+  visibility: visible;
+  opacity: var(--home-poster-opacity, 0);
+}
+.composer-home-frame .composer-home-poster,
+.composer-home-frame .composer-home-end-poster {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.composer-yogurt-base .composer-yogurt-layer {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.composer-yogurt-base[data-still-frame] .composer-yogurt-layer {
+  visibility: visible;
+  opacity: var(--yogurt-layer-opacity, 1);
+  transition:
+    opacity var(--yogurt-still-fade) ease,
+    filter 350ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-yogurt-base[data-still-frame] .composer-yogurt-layer {
+    transition: none;
+  }
+}
+
+@starting-style {
+  .composer-yogurt-base[data-still-frame] .composer-yogurt-layer {
+    opacity: 0;
+  }
+}
+
+/* Sur les écrans intermédiaires, le 16:9 se cale au bas du viewport.
+   Fondre sa bordure haute dans l'aplat correspondant à l'image courante
+   plutôt que laisser une bande de raccord horizontale. */
+@media (min-width: 900px) and (min-aspect-ratio: 4 / 3) and (max-aspect-ratio: 16 / 9) {
+  .composer-home-visual > div.composer-home-frame::after {
+    content: '';
+    position: absolute;
+    inset: max(0px, calc(100% - 56.25vw)) 0 auto;
+    height: clamp(28px, 4vw, 64px);
+    background: linear-gradient(var(--composer-home-color), transparent);
+    pointer-events: none;
+  }
 }

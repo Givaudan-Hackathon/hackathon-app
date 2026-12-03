@@ -101,3 +101,35 @@ test('un conseil de saisie du prompt apparaît après six secondes et reste quat
     page.getByRole('textbox', { name: 'Votre demande' }),
   ).not.toBeFocused();
 });
+
+test('le conseil et le bouton de recherche restent proches sur le récapitulatif', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await preparePilot(page);
+
+  const note = page.locator('.composer-recap-actions .composer-privacy-note');
+  const button = page.getByRole('button', { name: 'Trouver mes arômes' });
+  await expect(note).toBeVisible();
+  await expect(button).toBeEnabled();
+  const noteBounds = (await note.boundingBox())!;
+  const buttonBounds = (await button.boundingBox())!;
+
+  if (page.viewportSize()!.width > 720) {
+    expect(
+      buttonBounds.x - (noteBounds.x + noteBounds.width),
+    ).toBeGreaterThanOrEqual(0);
+    expect(
+      buttonBounds.x - (noteBounds.x + noteBounds.width),
+    ).toBeLessThanOrEqual(40);
+  } else {
+    expect(buttonBounds.y).toBeGreaterThanOrEqual(
+      noteBounds.y + noteBounds.height,
+    );
+    expect(
+      buttonBounds.y - (noteBounds.y + noteBounds.height),
+    ).toBeLessThanOrEqual(20);
+  }
+
+  await expectNoOverflow(page);
+});

@@ -36,6 +36,7 @@ import type {
 } from './composer-types.ts';
 import { compositionTheme, nextThemeIngredient } from './composer-theme.ts';
 import { adjustPrompt } from './composer-prompt.ts';
+import { yogurtMarks, yogurtVisualFor } from './composer-yogurt-media.ts';
 import './composer.css';
 
 const emptyDraft: ComposerDraft = {
@@ -561,9 +562,39 @@ export function ComposerApp() {
     searchFrom.current = from;
     setError(null);
     setStep('chargement');
+    // En cache, la réponse peut arriver avant la fin de la goutte (29 images).
+    // Le calcul réseau commence immédiatement ; ne retenir l'écran que pour
+    // la composition compatible, et jamais en mode mouvement réduit.
+    const drop =
+      from === 'recap' &&
+      nextDraft.product === 'yaourt' &&
+      (!nextDraft.envie || nextDraft.envie === 'exotique') &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      yogurtVisualFor(
+        'chargement',
+        effectiveFruits(nextDraft.fruits, nextDraft.q1),
+        nextDraft.q1,
+        nextDraft.q2,
+        nextDraft.sugar,
+        true,
+      ).target === yogurtMarks.aroma;
+    const animationEnd = drop ? performance.now() + 1450 : 0;
 
     try {
       const result = await recommanderAromes(input, controller.signal);
+      if (controller.signal.aborted) return;
+      const remaining = animationEnd - performance.now();
+      if (remaining > 0) {
+        await new Promise<void>((resolve) => {
+          const finish = () => {
+            window.clearTimeout(timer);
+            controller.signal.removeEventListener('abort', finish);
+            resolve();
+          };
+          const timer = window.setTimeout(finish, remaining);
+          controller.signal.addEventListener('abort', finish, { once: true });
+        });
+      }
       if (controller.signal.aborted) return;
       setResponse(result);
       setSelectedId(null);
