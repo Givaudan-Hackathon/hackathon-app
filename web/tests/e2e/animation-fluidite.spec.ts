@@ -289,8 +289,8 @@ test('l’accueil choisit la résolution adaptée et se joue dans les deux sens'
   await page.goto('/');
   await expect.poll(() => requested.has(root + 'f002.webp')).toBe(true);
   const canvas = page.locator('.composer-home-frame canvas');
-  await expect(canvas).toHaveAttribute('width', mobile ? '1280' : '1920');
-  await expect(canvas).toHaveAttribute('height', mobile ? '720' : '1080');
+  await expect(canvas).toHaveAttribute('width', mobile ? '1280' : '1600');
+  await expect(canvas).toHaveAttribute('height', mobile ? '720' : '900');
   await expect(canvas).toHaveAttribute('data-drawn', '0');
   await expect(canvas).toBeVisible();
   await page.evaluate(() =>

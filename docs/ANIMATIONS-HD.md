@@ -11,10 +11,10 @@ images détourées du pot, les masques du coulis et le calque de texture ferme.
 Les originaux restent hors du dépôt ; seules les ressources web optimisées
 sont livrées. Les ressources sont des visuels de démonstration générés avec Gemini.
 
-| Média                            | Ordinateur           | Mobile (<900 px) | Arrêt                          |
-| -------------------------------- | -------------------- | ---------------- | ------------------------------ |
-| Accueil (120 images, défilement) | WebP 1920 × 1080 Q82 | 1280 × 720 Q80   | 2560 × 1440 Q90 sur ordinateur |
-| Pot (240 images, 24 i/s source)  | WebP 800 × 980 Q82   | 640 × 784 Q80    | 1003 × 1229 d'origine          |
+| Média                            | Ordinateur          | Mobile (<900 px) | Arrêt                          |
+| -------------------------------- | ------------------- | ---------------- | ------------------------------ |
+| Accueil (120 images, défilement) | WebP 1600 × 900 Q82 | 1280 × 720 Q80   | 2560 × 1440 Q90 sur ordinateur |
+| Pot (240 images, 24 i/s source)  | WebP 800 × 980 Q82  | 640 × 784 Q80    | 1003 × 1229 d'origine          |
 
 Tous les fichiers gardent leur cadre commun ; le corps du pot HD se trouve dans
 la boîte x=217–787, y=524–1206. La taille CSS du corps ne dépend pas de la
@@ -56,7 +56,7 @@ aucune attente ajoutée en mouvement réduit. Le calque ferme ne modifie que la 
 ## Performance et recette
 
 Les mesures du banc Chromium isolé ont confirmé la qualité de la source ; le
-1080p est le choix Product pour l'accueil ordinateur. Le lecteur limite le
+900p est le compromis qualité/performance validé pour l'accueil ordinateur. Le lecteur limite le
 voisinage décodé, met en cache les octets compressés et priorise la destination
 du défilement. Sur le pot, la mise en mémoire tampon de la première prise et la
 lecture contiguë évitent les sauts d'image. La recette navigateur couvre bureau,

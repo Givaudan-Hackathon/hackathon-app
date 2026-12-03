@@ -12,8 +12,8 @@ const frameName = (index: number) =>
   'f' + String(index + 1).padStart(3, '0') + '.webp';
 const tiers = {
   desktop: {
-    width: 1920,
-    height: 1080,
+    width: 1600,
+    height: 900,
     frame: (index: number) => root + frameName(index),
     start: root + 'debut-hd.webp',
     end: root + 'fin-hd.webp',
@@ -129,7 +129,7 @@ function FrameSurface({
       images.set(index, entry);
       return entry.ready;
     }
-    // 1080p : cinq images à décoder autour du défilement (contre neuf avant).
+    // 900p : cinq images à décoder autour du défilement (contre neuf avant).
     for (const index of images.keys())
       if (Math.abs(index - frame) > 5) images.delete(index);
     const offsets = [0, 1, -1, 2, -2];

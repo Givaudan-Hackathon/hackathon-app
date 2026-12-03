@@ -48,7 +48,7 @@ def main():
 
         def home_frame(image, index):
             name = f"f{index + 1:03}.webp"
-            save(image, home / name, (1920, 1080), 82)
+            save(image, home / name, (1600, 900), 82)
             save(image, home / "mobile" / name, (1280, 720), 80)
 
         for index, frame in enumerate(container.decode(video=0)):
