@@ -1,9 +1,4 @@
-import {
-  type CSSProperties,
-  useEffect,
-  useRef,
-  useSyncExternalStore,
-} from 'react';
+import { type CSSProperties, useEffect, useRef } from 'react';
 import {
   IngredientImage,
   resolveIngredient,
@@ -12,60 +7,19 @@ import {
   ComposerYogurtSequence,
   filledYogurt,
   preloadYogurtSequence,
-  yogurtFrameFor,
 } from './ComposerYogurtSequence.tsx';
-import { createFrameSource } from './composer-frame-source.ts';
 import { useProductTurntable } from './ComposerProductTurntable.tsx';
 import { fruitLabel, productLabel } from './catalog.ts';
 import type { ComposerStep } from './composer-types.ts';
 import './composer-scene.css';
+import {
+  useComposerMediaTier,
+  useComposerReducedMotion,
+} from './composer-media.ts';
+import { yogurtMarks, yogurtVisualFor } from './composer-yogurt-media.ts';
+export { HomeVisual } from './ComposerHomeMedia.tsx';
 
 const mediaRoot = '/assets/composer';
-const homeStart = mediaRoot + '/home/debut-hd.webp';
-const homeEnd = mediaRoot + '/home/fin-hd.webp';
-
-const homeFrames = [
-  { sourceFrame: 0, url: homeStart },
-  // Les 120 images d'origine (12 i/s) ; les images de raccord déjà
-  // recalées à partir de f100 restent inchangées.
-  ...Array.from({ length: 118 }, (_, i) => i + 2).map((number) => ({
-    sourceFrame: (number - 1) * 2,
-    url: mediaRoot + '/home/f' + String(number).padStart(3, '0') + '.webp',
-  })),
-  { sourceFrame: 239, url: homeEnd },
-];
-const homeSource = createFrameSource((index) => homeFrames[index].url);
-const homeWarmOrder = [
-  ...new Set([
-    0,
-    homeFrames.length - 1,
-    ...homeFrames.flatMap((_, index) => (index % 8 === 0 ? [index] : [])),
-    ...homeFrames.map((_, index) => index),
-  ]),
-];
-
-const homeTimeline = [
-  [0, 0],
-  [0.12, 6],
-  [0.3, 46],
-  [0.5, 110],
-  [0.66, 146],
-  [0.84, 206],
-  [1, 239],
-] as const;
-
-function homeFrameAt(progress: number) {
-  for (let i = 1; i < homeTimeline.length; i++) {
-    const [end, endFrame] = homeTimeline[i];
-    if (progress <= end) {
-      const [start, startFrame] = homeTimeline[i - 1];
-      const ratio = (progress - start) / (end - start);
-      return startFrame + ratio * (endFrame - startFrame);
-    }
-  }
-  return homeTimeline[homeTimeline.length - 1][1];
-}
-
 const productImages = new Map([
   ['yaourt', 'pot-onctueux'],
   ['yaourt-boire', 'bouteille'],
@@ -87,7 +41,6 @@ const ingredientSprites = new Map([
   ['menthe', 'menthe'],
 ]);
 
-const yogurtFruitMotion = new Set(['mangue', 'fruit-de-la-passion']);
 const maxSceneIngredients = 6;
 
 function slug(value: string) {
@@ -101,165 +54,6 @@ function slug(value: string) {
 
 const spriteUrl = (sprite: string) =>
   mediaRoot + '/sprites/s-' + sprite + '.png';
-
-function reducedMotion() {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
-function subscribeMotion(listener: () => void) {
-  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-  preference.addEventListener('change', listener);
-  return () => preference.removeEventListener('change', listener);
-}
-
-function useReducedMotion() {
-  return useSyncExternalStore(subscribeMotion, reducedMotion, () => false);
-}
-
-function FrameSurface({
-  frames,
-  frame,
-  poster,
-  width,
-  height,
-  className,
-}: {
-  frames: readonly { url: string }[];
-  frame: number;
-  poster: string;
-  width: number;
-  height: number;
-  className: string;
-}) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const knownImages = useRef(
-    new Map<number, { image?: HTMLImageElement; ready: Promise<void> }>(),
-  );
-
-  useEffect(() => homeSource.preload(homeWarmOrder), []);
-
-  useEffect(() => {
-    const node = canvas.current;
-    const context = node?.getContext('2d');
-    if (!node || !context) return;
-
-    let current = true;
-    const cache = knownImages.current;
-
-    function load(index: number) {
-      if (!frames[index]) return;
-      const cached = cache.get(index);
-      if (cached) return cached.ready;
-      const entry: {
-        image?: HTMLImageElement;
-        ready: Promise<void>;
-      } = { ready: Promise.resolve() };
-      entry.ready = homeSource.decode(index).then((image) => {
-        entry.image = image;
-      });
-      cache.set(index, entry);
-      return entry.ready;
-    }
-
-    function paint() {
-      if (!current || !node || !context) return;
-      let best: { index: number; image: HTMLImageElement } | undefined;
-      for (const [index, entry] of cache) {
-        if (
-          entry.image &&
-          (!best || Math.abs(index - frame) < Math.abs(best.index - frame))
-        ) {
-          best = { index, image: entry.image };
-        }
-      }
-      if (!best) return;
-      const shown = node.dataset.drawn;
-      if (
-        shown !== undefined &&
-        Math.abs(Number(shown) - frame) <= Math.abs(best.index - frame)
-      )
-        return;
-      context.imageSmoothingQuality = 'high';
-      context.drawImage(best.image, 0, 0, width, height);
-      node.dataset.drawn = String(best.index);
-    }
-
-    for (const cachedIndex of cache.keys()) {
-      if (Math.abs(cachedIndex - frame) > 8) cache.delete(cachedIndex);
-    }
-
-    // Toujours dessiner la meilleure image déjà décodée du voisinage,
-    // sans attendre uniquement l'index exact pendant un défilement rapide.
-    for (const offset of [0, 1, -1, 2, -2, 3, -3, 4, -4])
-      void load(frame + offset)?.then(paint);
-    paint();
-    return () => {
-      current = false;
-    };
-  }, [frame, frames, height, width]);
-
-  return (
-    <div className={className} aria-hidden="true">
-      <canvas ref={canvas} width={width} height={height} />
-      <img src={poster} alt="" width={width} height={height} decoding="async" />
-    </div>
-  );
-}
-
-export function HomeVisual({
-  progress = 0,
-  className = '',
-}: {
-  progress?: number;
-  className?: string;
-}) {
-  const still = useReducedMotion();
-  const fraction = Math.max(0, Math.min(1, progress));
-  const position = homeFrameAt(fraction);
-  const frame = homeFrames.findLastIndex(({ sourceFrame }, index) => {
-    const previous = homeFrames[index - 1]?.sourceFrame ?? sourceFrame;
-    return position >= (previous + sourceFrame) / 2;
-  });
-  const colorProgress = position / homeTimeline[homeTimeline.length - 1][1];
-  const color =
-    'rgb(' +
-    Math.round(237 + colorProgress * 4) +
-    ', ' +
-    Math.round(121 + colorProgress * 10) +
-    ', ' +
-    Math.round(43 + colorProgress * 14) +
-    ')';
-
-  return (
-    <div
-      className={['composer-home-visual', className].filter(Boolean).join(' ')}
-      style={{ '--composer-home-color': color } as CSSProperties}
-      aria-hidden="true"
-    >
-      {still ? (
-        <img
-          src={homeEnd}
-          alt=""
-          width={1280}
-          height={720}
-          className="composer-home-frame"
-        />
-      ) : (
-        <FrameSurface
-          frames={homeFrames}
-          frame={frame}
-          poster={homeStart}
-          width={1280}
-          height={720}
-          className="composer-home-frame"
-        />
-      )}
-    </div>
-  );
-}
 
 function SceneIngredient({
   fruit,
@@ -369,15 +163,16 @@ export function ComposerScene({
   const hasYogurt = !summary && productKey === 'yaourt';
   const animated =
     hasYogurt &&
-    q2 !== 'ferme' &&
     (!envie || envie === 'exotique') &&
-    keys.every((fruit) => yogurtFruitMotion.has(fruit));
-  const yogurtTarget = animated
-    ? yogurtFrameFor(step, keys, envie, q1, q2, sugar)
+    (keys.length === 0 ||
+      keys.includes('mangue') ||
+      keys.includes('fruit-de-la-passion'));
+  const yogurt = animated
+    ? yogurtVisualFor(step, keys, q1, q2, sugar, mode === 'loading')
     : undefined;
   const yogurtStart =
     animated && mode === 'loading'
-      ? yogurtFrameFor('recap', keys, envie, q1, q2, sugar)
+      ? yogurtVisualFor('recap', keys, q1, q2, sugar).target
       : animated && !envie && (step === 'produit' || step === 'envie')
         ? 0
         : undefined;
@@ -402,7 +197,8 @@ export function ComposerScene({
     ...keys.map(fruitLabel),
   ].join(' · ');
   const className = 'composer-scene composer-scene--' + mode;
-  const still = useReducedMotion();
+  const still = useComposerReducedMotion();
+  const tier = useComposerMediaTier();
   const warmSequence =
     !still && mode === 'compose'
       ? step === 'produit'
@@ -414,16 +210,34 @@ export function ComposerScene({
   useEffect(
     () =>
       warmSequence
-        ? preloadYogurtSequence(warmSequence === 'entry')
+        ? preloadYogurtSequence(tier, warmSequence === 'entry')
         : undefined,
-    [warmSequence],
+    [warmSequence, tier],
   );
-  // L'ananas est traité comme les autres ingrédients sans animation vidéo.
+  // Seuls les fruits visibles dans la prise disparaissent des côtés.
+  // Une sélection mixte conserve le pot 4K et les fruits non animés autour.
+  const remaining = animated
+    ? step === 'produit' || step === 'envie'
+      ? []
+      : arrangedIngredients.filter(
+          (fruit) =>
+            !(
+              fruit === 'mangue' &&
+              yogurt &&
+              yogurt.target >= yogurtMarks.mango
+            ) &&
+            !(
+              fruit === 'fruit-de-la-passion' &&
+              yogurt &&
+              yogurt.target >= yogurtMarks.passion
+            ),
+        )
+    : arrangedIngredients;
   const passionAside =
     animated &&
-    keys.includes('fruit-de-la-passion') &&
-    !keys.includes('mangue');
-  const sides = animated ? [] : arrangedIngredients;
+    remaining.length === 1 &&
+    remaining[0] === 'fruit-de-la-passion';
+  const sides = passionAside ? [] : remaining;
   const turn = useProductTurntable(
     summary || mode === 'loading' ? undefined : silhouette,
     still,
@@ -591,9 +405,11 @@ export function ComposerScene({
             data-form={q2 === 'ferme' ? 'ferme' : 'onctueux'}
           >
             <div className="composer-yogurt-art">
-              {yogurtTarget !== undefined ? (
+              {yogurt ? (
                 <ComposerYogurtSequence
-                  target={yogurtTarget}
+                  key={tier}
+                  tier={tier}
+                  appearance={yogurt}
                   from={yogurtStart}
                   still={still}
                 />
@@ -602,8 +418,8 @@ export function ComposerScene({
                   className="composer-yogurt-base"
                   src={filledYogurt}
                   alt=""
-                  width={500}
-                  height={551}
+                  width={1003}
+                  height={1229}
                 />
               )}
               {!animated && !still && (

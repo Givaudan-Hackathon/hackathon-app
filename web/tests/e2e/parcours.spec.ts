@@ -150,40 +150,42 @@ test('le pot vidéo suit les choix et rembobine quand un fruit est retiré', asy
   const frame = base.locator('canvas');
   const sharp = base.locator('.composer-yogurt-still');
   const expectRest = async (target: number) => {
-    await expect(frame).toHaveAttribute('data-drawn', String(target));
+    await expect(frame).toHaveAttribute('data-drawn', String(target), {
+      timeout: 12000,
+    });
     await expect(base).toHaveAttribute('data-still-frame', String(target));
     await expect(sharp).toBeVisible();
     await expect(frame).toBeHidden();
-    await expect(sharp).toHaveJSProperty('naturalWidth', 1000);
-    await expect(sharp).toHaveJSProperty('naturalHeight', 1102);
+    await expect(sharp).toHaveJSProperty('naturalWidth', 1003);
+    await expect(sharp).toHaveJSProperty('naturalHeight', 1229);
   };
-  await expectRest(62);
+  await expectRest(61);
   await page.getByRole('button', { name: /^Exotique/ }).click();
-  await expectRest(88);
+  await expectRest(61);
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
 
   const mango = page.locator('[data-fruit-id="mangue"]');
   const passion = page.locator('[data-fruit-id="fruit-de-la-passion"]');
   await mango.click();
-  await expectRest(94);
+  await expectRest(98);
   await passion.click();
-  await expectRest(124);
+  await expectRest(136);
   await passion.click();
-  await expectRest(94);
+  await expectRest(98);
   await passion.click();
-  await expectRest(124);
+  await expectRest(136);
 
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: /^Mûre et juteuse/ }).click();
-  await expectRest(160);
+  await expectRest(176);
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: /^Onctueux/ }).click();
-  await expectRest(196);
+  await expectRest(176);
   await page.getByRole('button', { name: 'Voir le récapitulatif' }).click();
-  await expectRest(196);
+  await expectRest(176);
 });
 
-test('la scène d’un même parcours passe de l’animé au statique selon les ingrédients', async ({
+test('la scène combine les ingrédients animés et statiques sans doublon', async ({
   page,
 }) => {
   await beginYogurt(page);
@@ -192,13 +194,16 @@ test('la scène d’un même parcours passe de l’animé au statique selon les 
   const taste = page.getByRole('textbox', { name: 'Un autre goût ?' });
   await taste.fill('ananas, banane');
   await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
-  const scene = page.locator('[data-scene-mode="static"]');
+  const scene = page.locator('[data-scene-mode="animated"]');
   await expect(scene).toBeVisible();
-  await expect(scene.locator('[data-fruit="mangue"]')).toBeVisible();
+  await expect(scene.locator('[data-fruit="mangue"]')).toHaveCount(0);
   await expect(scene.locator('[data-fruit="ananas"]')).toBeVisible();
   await expect(scene.locator('[data-fruit="banane"]')).toBeVisible();
   await page.locator('[data-fruit-id="mangue"]').click();
-  await expect(scene.locator('[data-fruit="mangue"]')).toHaveCount(0);
+  await expect(page.locator('[data-scene-mode="static"]')).toBeVisible();
+  await expect(
+    page.locator('.composer-scene [data-fruit="mangue"]'),
+  ).toHaveCount(0);
   await expectNoOverflow(page);
 });
 

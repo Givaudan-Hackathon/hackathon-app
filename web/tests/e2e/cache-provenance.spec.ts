@@ -289,12 +289,12 @@ test('le guide est réservé à l’entrée du parcours cache sans encadré dans
   await page.locator('[data-fruit-id="mangue"]').click();
   await expect(page.locator('.composer-yogurt-base')).toHaveAttribute(
     'data-still-frame',
-    '94',
+    '98',
   );
   await page.locator('[data-fruit-id="fruit-de-la-passion"]').click();
   await expect(page.locator('.composer-yogurt-base')).toHaveAttribute(
     'data-still-frame',
-    '124',
+    '136',
   );
   await expect(page.locator('.composer-scene [data-fruit]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
@@ -356,7 +356,7 @@ test('la passion seule garde une place latérale sans chevaucher le yaourt en fo
   await expect(passion).toBeVisible();
   await expect(pot.locator('.composer-yogurt-base')).toHaveAttribute(
     'data-still-frame',
-    '62',
+    '61',
   );
   for (const viewport of [
     { width: 854, height: 1160 },
@@ -386,7 +386,7 @@ test('la passion seule garde une place latérale sans chevaucher le yaourt en fo
   await expect(passion).toHaveCount(0);
   await expect(pot.locator('.composer-yogurt-base')).toHaveAttribute(
     'data-still-frame',
-    '124',
+    '136',
   );
   const after = (await pot.boundingBox())!;
   expect(Math.abs(before.width - after.width)).toBeLessThan(4);
