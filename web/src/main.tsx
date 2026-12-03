@@ -1,3 +1,4 @@
+import './security-config.ts';
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/outfit/wght.css';

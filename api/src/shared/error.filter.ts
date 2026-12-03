@@ -22,6 +22,10 @@ export class ErrorFilter implements ExceptionFilter {
     const msg = (exception as { message?: unknown })?.message;
     const cause = (exception as { cause?: unknown })?.cause;
 
+    if ((exception as { status?: unknown })?.status === 413) {
+      return res.status(413).json({ error: 'Requête trop volumineuse.' });
+    }
+
     const isBodyParseError =
       exception instanceof SyntaxError ||
       cause instanceof SyntaxError ||
@@ -53,7 +57,9 @@ export class ErrorFilter implements ExceptionFilter {
       return res.status(status).json({ error: message });
     }
 
-    console.error(exception);
+    if (process.env.APP_MODE === 'public-demo')
+      console.error('Erreur interne de l’API.');
+    else console.error(exception);
     return res.status(500).json({ error: 'Impossible de traiter la demande.' });
   }
 }

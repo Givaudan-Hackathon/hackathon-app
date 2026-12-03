@@ -1,8 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 
-export async function openYogurtAmbiances(page: Page) {
+export async function openYogurtAmbiances(page: Page, cache = false) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Commencer directement' }).click();
+  if (cache)
+    await page
+      .getByRole('button', { name: 'Commencer la démonstration' })
+      .click();
   await page
     .locator('.composer-choice--product')
     .filter({ has: page.getByText('Yaourt', { exact: true }) })
@@ -20,14 +24,14 @@ export async function openYogurtAmbiances(page: Page) {
   ).toBeVisible();
 }
 
-export async function beginYogurt(page: Page) {
-  await openYogurtAmbiances(page);
+export async function beginYogurt(page: Page, cache = false) {
+  await openYogurtAmbiances(page, cache);
   await page.getByRole('button', { name: /^Exotique/ }).click();
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
 }
 
-export async function preparePilot(page: Page) {
-  await beginYogurt(page);
+export async function preparePilot(page: Page, cache = false) {
+  await beginYogurt(page, cache);
   await page.locator('[data-fruit-id="mangue"]').click();
   await page.locator('[data-fruit-id="fruit-de-la-passion"]').click();
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();

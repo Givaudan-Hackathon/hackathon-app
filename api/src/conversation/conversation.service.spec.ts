@@ -28,7 +28,8 @@ describe('ConversationService', () => {
   let service: ConversationService;
   beforeEach(async () => {
     vi.stubEnv('APP_MODE', 'development');
-    vi.stubEnv('DATA_API_BASE_URL', 'http://fake-python/');
+    vi.stubEnv('DATA_API_BASE_URL', 'http://data/');
+    vi.stubEnv('DATA_API_SECRET', 'a'.repeat(64));
     vi.stubEnv('DATA_API_TIMEOUT_MS', '30000');
     const module = await Test.createTestingModule({
       providers: [ConversationService],
@@ -69,7 +70,7 @@ describe('ConversationService', () => {
       }),
     ).toEqual(data);
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://fake-python/conversation',
+      'http://data/conversation',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
@@ -79,6 +80,7 @@ describe('ConversationService', () => {
         }),
         headers: expect.objectContaining({
           'ngrok-skip-browser-warning': 'true',
+          Authorization: `Bearer ${'a'.repeat(64)}`,
         }),
       }),
     );
@@ -101,7 +103,7 @@ describe('ConversationService', () => {
       service.relayToPython({ message: 'Bonjour' }),
     ).rejects.toMatchObject({ status: 502 });
   });
-  it.each([500, 503, 429])(
+  it.each([500, 503, 401, 403, 429])(
     'classe HTTP %s comme panne du service',
     async (status) => {
       vi.stubGlobal(

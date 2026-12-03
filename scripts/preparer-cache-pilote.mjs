@@ -11,6 +11,7 @@ import {
   parcoursRequestSchema,
 } from '../api/src/contracts/parcours.ts';
 import { readCacheExport } from './importer-cache-parcours.mjs';
+import { dataServiceAuth } from './data-service-auth.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -34,6 +35,7 @@ async function main() {
   const output = resolve(values.output);
   if (source === output)
     throw new Error('Le complément doit utiliser un nouveau dossier.');
+  const headers = dataServiceAuth(values['data-url']);
   const endpoint = new URL(values['data-url']);
   if (
     !['http:', 'https:'].includes(endpoint.protocol) ||
@@ -74,7 +76,8 @@ async function main() {
       });
       const response = await globalThis.fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        redirect: 'error',
         body: JSON.stringify(demande),
         signal: globalThis.AbortSignal.timeout(35_000),
       });

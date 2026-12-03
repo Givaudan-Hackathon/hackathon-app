@@ -35,7 +35,7 @@ TOUS = [EXEMPLE_PRODUCT, GLACE, FRUIT_RARE, PRODUIT_LIBRE]
 
 @pytest.fixture(scope="module")
 def client():
-    with TestClient(app) as c:  # le bloc with declenche le lifespan
+    with TestClient(app, headers={"Authorization": "Bearer " + "a" * 64}) as c:  # le bloc with declenche le lifespan
         yield c
 
 

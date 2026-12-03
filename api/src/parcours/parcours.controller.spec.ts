@@ -136,7 +136,8 @@ describe('POST /api/parcours', () => {
     query.mockReset();
     vi.stubEnv('PARCOURS_CACHE_VERSION', undefined);
     vi.stubEnv('APP_MODE', 'development');
-    vi.stubEnv('DATA_API_BASE_URL', 'http://fake-python/');
+    vi.stubEnv('DATA_API_BASE_URL', 'http://data/');
+    vi.stubEnv('DATA_API_SECRET', 'a'.repeat(64));
     vi.stubEnv('DATA_API_TIMEOUT_MS', '30000');
   });
 
@@ -283,7 +284,7 @@ describe('POST /api/parcours', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://fake-python/parcours',
+      'http://data/parcours',
       expect.objectContaining({ method: 'POST', body: JSON.stringify(choix) }),
     );
   });
@@ -309,7 +310,7 @@ describe('POST /api/parcours', () => {
       .expect(200, { ...data, provenance: 'direct' });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://fake-python/parcours',
+      'http://data/parcours',
       expect.objectContaining({
         body: JSON.stringify({
           product: 'une sauce',
@@ -350,6 +351,8 @@ describe('POST /api/parcours', () => {
     [400, 422],
     [422, 422],
     [404, 502],
+    [401, 503],
+    [403, 503],
     [429, 503],
     [500, 503],
     [504, 504],

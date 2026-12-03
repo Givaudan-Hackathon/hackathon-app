@@ -16,7 +16,7 @@ from src.moteur_v22 import MoteurV22
 def client_echantillon():
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(principal, "MoteurV22", lambda: MoteurV22(catalogue="echantillon"))
-        with TestClient(app) as c:  # le bloc with declenche le lifespan
+        with TestClient(app, headers={"Authorization": "Bearer " + "a" * 64}) as c:  # le bloc with declenche le lifespan
             yield c
 
 

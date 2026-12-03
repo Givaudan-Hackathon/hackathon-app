@@ -12,6 +12,7 @@ import time
 
 import requests
 import streamlit as st
+from src.http_client import data_headers
 
 API = os.environ.get("API_DATA_URL", "http://127.0.0.1:8000").rstrip("/")
 DELAI = 60
@@ -71,10 +72,14 @@ def envoyer(message: str, piste_id: str | None = None) -> dict | None:
     corps = {"session_id": st.session_state.session_id, "message": message, "piste_id": piste_id}
     debut = time.perf_counter()
     try:
-        reponse = requests.post(f"{API}/conversation", json=corps, timeout=DELAI)
+        reponse = requests.post(f"{API}/conversation", json=corps, timeout=DELAI,
+                                headers=data_headers(API), allow_redirects=False)
+    except ValueError:
+        st.session_state.erreur = "Configuration du service Data invalide : vérifier la clé et l’URL."
+        return None
     except requests.RequestException:
         st.session_state.erreur = (f"L'API ne répond pas sur {API}. Lancez-la depuis data-brique/ : "
-                                   "`.venv/Scripts/uvicorn api.main:app --host 127.0.0.1 --port 8000`")
+                                   "`.venv/Scripts/uvicorn api.main:app --env-file ../.env --host 127.0.0.1 --port 8000`")
         return None
     st.session_state.secondes = time.perf_counter() - debut
     if reponse.status_code != 200:

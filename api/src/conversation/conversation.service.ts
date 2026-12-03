@@ -59,6 +59,7 @@ export class ConversationService {
             : {}),
         },
         signal,
+        config.secret,
       );
     } catch (error) {
       if (dataRequestTimedOut(signal, error))
@@ -116,7 +117,7 @@ export class ConversationService {
           { error: 'L’assistant met trop de temps à répondre.' },
           504,
         );
-      if (response.status >= 500 || response.status === 429)
+      if (response.status >= 500 || [401, 403, 429].includes(response.status))
         throw new HttpException(
           {
             error:
