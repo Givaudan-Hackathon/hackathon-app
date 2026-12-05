@@ -179,10 +179,14 @@ de la mission Educentre (tâches 2 à 6) :
    `[{ "id": string, "question": string, "choix": string[] }]`. Liste vide sauf quand
    `etape = "affiner"`.
    - **Questions :** au plus 2 (`id` : `"gout"`, puis `"intensite"`).
-   - **Choix :** générés, pas écrits à la main : variantes de l'arôme tirées des noms de produits du
-     catalogue (« fraise des bois »), profils sensoriels de la banque DEMO (« fraise mûre »,
+   - **Choix :** générés à partir des données : variantes de l'arôme tirées des noms de produits
+     du catalogue (« fraise des bois »), profils sensoriels de la banque DEMO (« fraise mûre »,
      « juteuse »), complétés par fruité / gourmand / acidulé / frais. Intensité : « intensité
      discrète / présente / marquée ».
+   - **Complément écrit à la main :** une petite liste, `VARIANTES_CONNUES` (7 arômes, dans
+     `src/moteur_v22.py`), complète les variantes. Elle sert surtout en mode échantillon, trop
+     petit pour révéler ces variantes : une variante déjà précisée (« fraise des bois ») y est
+     ainsi reconnue.
    - **Dernier choix :** toujours « Je ne sais pas, proposez-moi ».
 3. **Au clic :** envoyer le texte du choix **tel quel** comme `message` (même `session_id`).
    - Le choix est ajouté à `compris.profil`, sauf « Je ne sais pas, proposez-moi ».
