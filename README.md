@@ -1,84 +1,166 @@
 # Hackathon HETIC × Givaudan 2026 — Équipe 15
 
-Nous développons une plateforme de commande IA pour les **petits clients qui
-souhaitent décrire un projet d’arômes alimentaires avec leurs propres mots**,
-clarifier leur besoin et déposer un brief structuré. Le parcours est à valider
-avec les Product et les utilisateurs : les hypothèses et les preuves métier
-restent dans le workbook d’équipe.
+**[Ouvrir la démonstration publique](https://hackathon-app-tftf.onrender.com/)**
 
-L’équipe comprend **deux Tech leads, deux Data et deux Product**. Le développement
-sert au prototype commun. Le [Spike #13](https://github.com/Givaudan-Hackathon/hackathon-app/issues/13)
-compare l’organisation des sources et conserve les essais. Les décisions durables
-se trouvent dans le [journal des ADR](docs/adr/README.md).
+Parcours conseillé **Yaourt → Exotique → Mangue et fruit de la passion →
+Mûre et juteuse → Onctueux**. Au récapitulatif, choisir **Trouver mes arômes**.
+La demande d’échantillon et le contact expert sont simulés. Les références
+DEMO et les valeurs chiffrées indiquées comme fictives servent à la démonstration.
 
-## État du code et choix proposés
+[ADR de déploiement](docs/adr/0011-deploiement.md) ·
+[Rétrospective collaboration](docs/retrospectives/collaboration.md) ·
+[Rétrospective IA](docs/retrospectives/ia.md)
 
-| Partie           | Code actuellement présent                        | Proposition pour le produit                    |
-| ---------------- | ------------------------------------------------ | ---------------------------------------------- |
-| Interface `web/` | React/TypeScript/Tailwind, atelier connecté      | Conversation via Nest et Python, ADR 0008      |
-| API `api/`       | NestJS 12, PostgreSQL et appel IA                | Migration du socle réalisée, ADR 0009 acceptée |
-| Data             | Python/FastAPI dans `data-brique/`               | Relais HTTP Nest–Python et guidage optionnel   |
-| Organisation     | Workspaces npm `api/` et `web/`, base dans `db/` | Dépôt commun par composant, ADR 0007           |
+## Présentation
 
-Les deux Tech leads maîtrisent React et NestJS. Le choix React/Tailwind est
-confirmé par Christopher pour le prototype et réalisé dans le ticket #20.
-L’ADR 0009 est acceptée et la migration du socle API vers NestJS est fusionnée
-(PR #27). Les ADR 0007 et 0010 restent proposés. Le parcours React appelle `POST /api/parcours` dans Nest, qui relaie vers
-Python en développement. La demande d’échantillon reste simulée.
+« Composer un arôme » est un configurateur destiné aux petits clients
+souhaitant définir un projet d’arômes alimentaires, obtenir des
+recommandations et préparer une demande d’échantillon.
 
-Le diagnostic API affiche l’état de PostgreSQL et les échanges enregistrés.
-Son formulaire appelle `POST /api/questions`, interroge Ollama puis conserve la
-réponse. Ce test technique ne démontre pas encore le parcours de brief client.
-Ollama Windows avec `llama3.2:1b` est le choix d’atelier décrit dans l’ADR 0002 ;
-le fournisseur et le modèle du produit restent à évaluer avec la Data.
+Les deux Tech Leads de l’équipe 15 sont **Christopher De Pasqual** et
+**Adav Mathiaparanam**. Ils ont travaillé avec deux Data et deux Product.
 
-## Démarrage automatique de la démonstration
+## Architecture technique
 
-Docker Desktop doit être démarré. Depuis la racine, sans installer Node ou Python
-sur le poste pour exécuter les services. Générer d’abord la clé partagée depuis
-un poste équipé de Node 24 (ou dans WSL) :
+| Composant        | Technologie                       |
+| ---------------- | --------------------------------- |
+| Frontend         | React, TypeScript, Vite, Tailwind |
+| Backend          | NestJS                            |
+| Data / IA        | Python, FastAPI                   |
+| Base de données  | PostgreSQL                        |
+| Hébergement      | Render                            |
+| Base distante    | Neon                              |
+| Conteneurisation | Docker                            |
+| CI               | GitHub Actions                    |
+
+En développement, NestJS communique avec le moteur Python.
+En production, React et NestJS sont servis depuis une seule image
+Docker et les recommandations sont récupérées dans PostgreSQL.
+
+Les décisions architecturales sont documentées dans le
+[journal des ADR](docs/adr/README.md).
+
+## Cache IA
+
+Les recommandations sont précalculées par le moteur Data,
+exportées en JSON, validées puis importées dans PostgreSQL.
+
+NestJS recherche une réponse compatible avec les choix de
+l’utilisateur. Trois situations sont possibles :
+
+- Correspondance exacte.
+- Correspondance partielle signalée à l’utilisateur.
+- Absence de résultat compatible.
+
+Le cache est versionné via `PARCOURS_CACHE_VERSION`.
+Aucune inférence dynamique n’est exécutée en mode public.
+
+Voir [la documentation du cache](docs/CACHE-PARCOURS.md).
+
+## Arbitrages et faisabilité
+
+Notre objectif est un déploiement public autonome avec un
+budget cible d’hébergement de 0 €.
+
+| Arbitrage                     | Justification                                             |
+| ----------------------------- | --------------------------------------------------------- |
+| Render et Neon                | Infrastructure gratuite et indépendante des postes locaux |
+| Image Docker unique           | Simplifier le déploiement et le rollback                  |
+| Cache IA précalculé           | Limiter les besoins en CPU et RAM                         |
+| Parcours guidé                | Maîtriser les paramètres transmis au moteur               |
+| Demande d’échantillon simulée | Absence d’intégration commerciale réelle                  |
+
+## Limites du prototype
+
+- Couverture non exhaustive du cache IA.
+- Absence d’inférence dynamique en production.
+- Mise en veille de l’hébergement gratuit.
+- Références DEMO, demande d’échantillon et contact expert simulés. Le paiement
+  fictif de 10 € appartient à l’ancien atelier local.
+- Absence de transmission au commercial.
+- Absence de persistance des demandes clients.
+- Validation métier des recommandations à poursuivre.
+
+## Démarrer et vérifier la chaîne IA en local
+
+Depuis la racine du dépôt, utiliser Bash avec Docker Desktop démarré, Docker
+Compose v2, Node.js 24 et `curl`. Le bloc lance PostgreSQL, Python, NestJS et
+React, attend que les services répondent et vérifie le parcours Data via le
+proxy web. La première exécution construit les images et installe les
+bibliothèques dans les conteneurs.
+
+Pour vérifier aussi l’inférence Ollama et l’écriture de l’échange synthétique
+dans PostgreSQL, démarrer Ollama sur le poste, exécuter
+`ollama pull llama3.2:1b` et passer `GIVAUDAN_VERIFY_OLLAMA` à `1` dans le bloc.
+La configuration Compose du diagnostic utilise `host.docker.internal:11434`.
 
 ```bash
-node scripts/configurer-secret-data.mjs
-docker compose up
+(
+  set -euo pipefail
+  export WEB_PORT="${WEB_PORT:-5173}" API_PORT="${API_PORT:-3000}" DATA_PORT="${DATA_PORT:-8000}"
+  export GIVAUDAN_VERIFY_OLLAMA="${GIVAUDAN_VERIFY_OLLAMA:-0}"
+
+  node scripts/configurer-secret-data.mjs
+  docker compose up --build --wait --wait-timeout 180
+
+  web_url="http://127.0.0.1:${WEB_PORT}"
+  curl --fail --silent --show-error --max-time 10 "$web_url/api/health"
+  printf '\n'
+  curl --fail-with-body --silent --show-error --max-time 60 \
+    -H 'Content-Type: application/json' \
+    --data '{"product":"yaourt","fruits":["mangue","fruit-de-la-passion"],"q1":"mure","q2":"onctueux"}' \
+    "$web_url/api/parcours" | node --input-type=module -e '
+      import assert from "node:assert/strict";
+      import { readFileSync } from "node:fs";
+      const result = JSON.parse(readFileSync(0, "utf8"));
+      assert.equal(result.provenance, "direct");
+      assert.equal(result.aromes.length, 3);
+      console.log("React/Vite → NestJS → Python : trois recommandations.");
+    '
+
+  if [ "$GIVAUDAN_VERIFY_OLLAMA" = 1 ]; then
+    curl --fail-with-body --silent --show-error --max-time 65 \
+      -H 'Content-Type: application/json' \
+      --data '{"question":"Quelle est la capitale du Japon ? Réponds en une phrase."}' \
+      "$web_url/api/questions" | node --input-type=module -e '
+        import assert from "node:assert/strict";
+        import { readFileSync } from "node:fs";
+        const exchange = JSON.parse(readFileSync(0, "utf8"));
+        assert.ok(Number.isInteger(exchange.id));
+        assert.ok(exchange.answer?.trim());
+        console.log("NestJS → Ollama → PostgreSQL : échange enregistré.");
+      '
+  fi
+  printf 'Application disponible sur %s\n' "$web_url"
+)
 ```
 
-La première exécution construit les images et installe les dépendances. Puis
-ouvrir http://localhost:5173 ; Swagger Python : http://localhost:8000/docs.
-Compose attend PostgreSQL et Python, démarre Nest, puis React. Le front utilise
-`http://api:3000` dans le réseau Docker et Nest appelle `http://data:8000`.
-`docker compose ps` affiche leur état. Après modification des sources :
-`docker compose up --build`. Ctrl+C arrête les services ; `docker compose down`
-retire les conteneurs sans effacer `db/data/`.
+La sonde renvoie `status: ok`. Le parcours renvoie trois recommandations
+avec `provenance: direct`, qui indique que NestJS a interrogé Python. Sans
+Ollama, Python peut utiliser son moteur de repli. La ligne « échange enregistré »
+confirme le passage supplémentaire par Ollama et PostgreSQL.
 
-Libérer les ports 5173, 3000 et 8000 si des serveurs locaux tournent déjà, ou
-utiliser `WEB_PORT=5187 API_PORT=3187 DATA_PORT=8187 docker compose up`.
-Les fichiers `.env` locaux et les sauvegardes sont exclus des images. Le fichier
-`.env` racine contient le secret commun injecté uniquement à NestJS et Python.
-Les ports de développement sont publiés sur 127.0.0.1. Voir [sécurité des API](docs/SECURITE-API.md).
+Si un port est occupé, affecter des valeurs libres à `WEB_PORT`, `API_PORT` et
+`DATA_PORT` avant le bloc. `docker compose ps` affiche l’état des services.
+`docker compose down` arrête les conteneurs et conserve `db/data/`. Le script
+crée le secret Data local dans `.env`, ignoré par Git. Le diagnostic historique
+est disponible à l’adresse `/diagnostic.html` sur le port web.
+[Configuration d’Ollama](docs/IA.md) · [Sécurité des API](docs/SECURITE-API.md)
 
-Le service Python et son catalogue sont réels. Sans Ollama disponible à
-`host.docker.internal:11434`, il utilise son moteur de repli : aucun modèle LLM
-n’est téléchargé automatiquement. `OLLAMA_URL` permet de fournir un autre serveur.
-Les références DEMO, le paiement de 10 € et le dépôt sont fictifs ; aucune demande
-n’est enregistrée en base ou envoyée au commercial. PostgreSQL reste utilisé
-par les routes de diagnostic `/api/health` et `/api/questions`.
-
-Le service `dev` avec `sleep infinity` est réservé au profil `devcontainer` ;
-VS Code le démarre explicitement avec `db` via `runServices`.
-Le tag `m2` publié sur `0283185` précède ce changement : il ne sera pas déplacé
-sans validation de la nouvelle version, avant le passage de l’équipe.
+Le service `dev` est réservé au profil `devcontainer`. Le tag `m2` fige la
+tranche Atelier connectée et son démarrage Compose.
+[Version m2](https://github.com/Givaudan-Hackathon/hackathon-app/tree/m2)
 
 ## Image de production — essai local
 
 L’image Node 24 sert React et l’API NestJS depuis une seule origine. Elle
 utilise une connexion PostgreSQL avec TLS vérifié. Renseigner `DATABASE_URL`
-dans l’environnement avant de lancer le conteneur.
+et `PARCOURS_CACHE_VERSION` dans l’environnement avant de lancer le conteneur.
 
 ```bash
 docker build -f Dockerfile.production -t hackathon-app:production .
 docker run --rm -p 127.0.0.1:3080:3000 --env DATABASE_URL \
-  -e PARCOURS_CACHE_VERSION=parcours-2026-12-01-v2.3.0 hackathon-app:production
+  --env PARCOURS_CACHE_VERSION hackathon-app:production
 ```
 
 Ouvrir http://localhost:3080. `GET /api/health/live` répond sans solliciter
@@ -94,12 +176,12 @@ Initialiser le schéma, importer et activer le jeu selon la
 
 Pour un essai local, copier la chaîne de connexion depuis le bouton
 **Connect** dans la console Neon et l’affecter à `DATABASE_URL` dans
-`.env.local` à la racine. NestJS utilise cette variable avec le pool
+`.env.local` à la racine, avec `PARCOURS_CACHE_VERSION`. NestJS utilise cette variable avec le pool
 PostgreSQL existant en mode public.
 
 ```bash
 npm run build
-APP_MODE=public-demo PORT=3080 PARCOURS_CACHE_VERSION=parcours-2026-12-01-v2.3.0 \
+APP_MODE=public-demo PORT=3080 \
   node --env-file=.env.local api/dist/main.js
 ```
 
@@ -294,7 +376,7 @@ dans la PR #28 avec l’atelier #33. Le
 conserve l’étude initiale. Les dépendances et tests Python restent séparés
 des workspaces npm. Le démarrage commun relève de #21.
 
-## Collaboration et jalon m1
+## Collaboration et historique du jalon m1
 
 Une branche par ticket part de `develop`, puis une PR relue vise `develop`.
 Les protections de branche et le check `qualite` restent applicables. Le tableau
@@ -309,3 +391,26 @@ lisible par `evaluation`. Fusionner les livrables et vérifier la CI avant de
 publier le tag sur le `develop` retenu. La date limite est le 10 novembre à 18 h,
 heure de Paris ; cette PR ne crée pas le tag et ne vaut pas acceptation des ADR
 proposés. [Consignes d’évaluation](https://learn.glassworks.tech/fullstack-setup/hackathon/evaluation).
+
+## Livraison M3
+
+La finalisation du projet est suivie dans
+[l’issue #53](https://github.com/Givaudan-Hackathon/hackathon-app/issues/53).
+
+Le tag `m3` doit correspondre au commit final validé et déployé.
+
+### Documentation de livraison
+
+- [Architecture Web](docs/ARCHITECTURE-WEB.md)
+- [Déploiement](docs/adr/0011-deploiement.md)
+- [Cache IA](docs/adr/0012-cache-conversationnel.md)
+- [Préparation du cache](docs/CACHE-PARCOURS.md)
+- [Sécurité des API](docs/SECURITE-API.md)
+- [Contrat OpenAPI](openapi.yaml)
+
+### Vérification de la production
+
+```bash
+curl --fail https://hackathon-app-tftf.onrender.com/api/health/live
+curl --fail https://hackathon-app-tftf.onrender.com/api/health
+```

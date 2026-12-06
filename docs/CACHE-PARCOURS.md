@@ -4,6 +4,15 @@ Cette procédure concerne le parcours structuré `POST /api/parcours`, pas
 la route conversationnelle historique. Elle complète les
 [ADR de déploiement](adr/0011-deploiement.md) et de [cache](adr/0012-cache-conversationnel.md).
 
+## Vérification publique du 6 décembre 2026
+
+L’API publique indique le mode `cache` et le jeu actif
+`parcours-2026-12-03-v2.4.0-pilote-v1`. Le pilote yaourt, mangue et fruit de la
+passion a renvoyé trois pistes, avec un résultat exact et la provenance
+« catalogue complet ». Une demande synthétique hors couverture a renvoyé
+zéro piste et le statut `absent`. Le parcours pilote est allé jusqu’à « Demande
+simulée » dans les tests navigateur sur ordinateur et mobile.
+
 ## Jeu livré par Data
 
 L’export de la PR #45 (V2.4), dans `data-brique/data/cache_parcours/`, contient
@@ -13,9 +22,7 @@ modèle `v2.4.0-parcours` n’est pas l’identifiant du jeu.
 
 La version publique précédente, `parcours-2026-12-02-v2.3.0-pilote-v1`, reste
 lisible par le nouveau code et doit être conservée pour le rollback. Le
-nouveau jeu proposé est `parcours-2026-12-03-v2.4.0-pilote-v1` ; ne pas
-modifier la variable Render tant que son import et sa recette ne sont pas
-validés. Les 486 copies « classique » restent identiques à N1 :
+jeu public observé le 6 décembre est `parcours-2026-12-03-v2.4.0-pilote-v1`. Les 486 copies « classique » restent identiques à N1 :
 `profil_demande.Sucré` est null (non précisé).
 
 La clé Data est `produit|fruit1|fruit2|sucre`, avec `-` pour une valeur
