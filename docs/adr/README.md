@@ -20,8 +20,8 @@ Décisions et propositions du produit :
 - [0008 — Interface React avec Vite](0008-interface-react.md) : choix React/Tailwind confirmé ; [cadrage](../ARCHITECTURE-WEB.md) fusionné, réalisation du ticket #20 en revue.
 - [0009 — API applicative NestJS](0009-api-nestjs.md) : acceptée ; migration du socle réalisée dans la PR #27.
 - [0010 — Contrat OpenAPI versionné](0010-contrat-openapi.md) : proposée ; référence `openapi.yaml`.
-- [0011 — Déploiement de la démonstration](0011-deploiement.md) — choix Render + Neon confirmé, ADR à relire.
-- [0012 — Cache conversationnel PostgreSQL](0012-cache-conversationnel.md) — stockage en base retenu, modalités d’échange proposées.
+- [0011 — Déploiement de la démonstration](0011-deploiement.md) — choix Render + Neon confirmé, actualisé pour M3 ; revue à consigner.
+- [0012 — Cache conversationnel PostgreSQL](0012-cache-conversationnel.md) — stockage en base retenu, raccordement du parcours stateless documenté pour M3 ; revue à consigner.
 - [0013 — Sécurité des API](0013-securite-api.md) — authentification de service et protections HTTP, proposée pour revue.
 
 Les preuves et la procédure du choix de dépôt restent dans le
