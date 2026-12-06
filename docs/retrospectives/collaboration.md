@@ -1,8 +1,28 @@
 # Rétrospective de collaboration
 
-Équipe 15 · Christopher De Pasqual, Tech Lead · 9 novembre au 6 décembre 2026
+Équipe 15 · Tech Leads Christopher De Pasqual et Adav Mathiaparanam ·
+9 novembre au 6 décembre 2026
 
-## Du besoin Product au travail Data
+## Le travail des deux Tech Leads
+
+Adav et Christopher ont travaillé ensemble du démarrage à la livraison. Le
+9 novembre, Adav a fusionné les PR de Christopher sur l’environnement commun
+et la CI. Le 12 novembre, Adav a livré la migration du backend vers NestJS et
+Christopher a fusionné sa PR. Le 1er décembre, Adav a fusionné la promotion
+préparée par Christopher pour la première mise en ligne. Ces échanges de rôle
+ont permis de vérifier les changements ensemble à chaque étape.
+[Environnement #2](https://github.com/Givaudan-Hackathon/hackathon-app/pull/2) ·
+[CI #3](https://github.com/Givaudan-Hackathon/hackathon-app/pull/3) ·
+[Migration NestJS #27](https://github.com/Givaudan-Hackathon/hackathon-app/pull/27) ·
+[Première promotion #42](https://github.com/Givaudan-Hackathon/hackathon-app/pull/42)
+
+Dans son bilan, Adav propose de définir les interfaces entre les équipes et de
+faire tourner plus tôt une première tranche de bout en bout. Sur ce projet,
+cela aurait permis de vérifier dès le cadrage qu’un choix saisi dans React
+arrive jusqu’au moteur Data et revient sous une forme exploitable par le client.
+[Rétrospectives proposées par Adav](https://github.com/Givaudan-Hackathon/hackathon-app/pull/55)
+
+## Retour de Christopher sur le travail avec Product et Data
 
 J’échangeais directement avec les Product sur les écrans et le parcours. Pour
 chaque changement, je leur disais ce que nous pouvions livrer, puis je traduisais

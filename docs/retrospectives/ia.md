@@ -1,8 +1,20 @@
 # Rétrospective sur l’IA
 
-Équipe 15 · Christopher De Pasqual, Tech Lead · 9 novembre au 6 décembre 2026
+Équipe 15 · Tech Leads Christopher De Pasqual et Adav Mathiaparanam ·
+9 novembre au 6 décembre 2026
 
-## Où le modèle apporte de la valeur
+## Le retour d’Adav sur la vérification du code assisté
+
+Adav retient la nécessité de vérifier une solution dans l’environnement qui
+servira à l’équipe. Le démarrage Compose en donne un exemple. La vérification
+porte sur les quatre services, leur ordre de démarrage et le parcours lancé dans
+le navigateur avec les API réelles. Pour un prochain projet, Adav propose de
+préciser les cas limites avant l’implémentation et de demander le résultat des
+tests avec chaque changement important.
+[Démarrage Compose #21](https://github.com/Givaudan-Hackathon/hackathon-app/issues/21) ·
+[Rétrospectives proposées par Adav](https://github.com/Givaudan-Hackathon/hackathon-app/pull/55)
+
+## Ce que Christopher retient de l’usage du modèle
 
 Dans l’atelier historique, Ollama aide à interpréter une description libre et
 le moteur rapproche le besoin de produits du catalogue. Le benchmark Data
@@ -24,7 +36,7 @@ Ces deux cas valident le comportement public pour les demandes essayées.
 [Contrat du parcours](../../openapi.yaml) ·
 [Cache et résultats de recette](../CACHE-PARCOURS.md)
 
-## Trois exemples d’utilisation de l’IA pour coder
+## Trois exemples de Christopher sur l’IA pour coder
 
 Les consignes ci-dessous sont reformulées à partir des travaux documentés.
 

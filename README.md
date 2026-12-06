@@ -17,7 +17,8 @@ DEMO et les valeurs chiffrées indiquées comme fictives servent à la démonstr
 souhaitant définir un projet d’arômes alimentaires, obtenir des
 recommandations et préparer une demande d’échantillon.
 
-L’équipe comprend **deux Tech leads, deux Data et deux Product**.
+Les deux Tech Leads de l’équipe 15 sont **Christopher De Pasqual** et
+**Adav Mathiaparanam**. Ils ont travaillé avec deux Data et deux Product.
 
 ## Architecture technique
 
