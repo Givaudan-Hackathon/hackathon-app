@@ -1,36 +1,77 @@
 # Hackathon HETIC × Givaudan 2026 — Équipe 15
 
-Nous développons une plateforme de commande IA pour les **petits clients qui
-souhaitent décrire un projet d’arômes alimentaires avec leurs propres mots**,
-clarifier leur besoin et déposer un brief structuré. Le parcours est à valider
-avec les Product et les utilisateurs : les hypothèses et les preuves métier
-restent dans le workbook d’équipe.
+## Démonstration publique
 
-L’équipe comprend **deux Tech leads, deux Data et deux Product**. Le développement
-sert au prototype commun. Le [Spike #13](https://github.com/Givaudan-Hackathon/hackathon-app/issues/13)
-compare l’organisation des sources et conserve les essais. Les décisions durables
-se trouvent dans le [journal des ADR](docs/adr/README.md).
+**https://hackathon-app-tftf.onrender.com/**
 
-## État du code et choix proposés
+## Présentation
 
-| Partie           | Code actuellement présent                        | Proposition pour le produit                    |
-| ---------------- | ------------------------------------------------ | ---------------------------------------------- |
-| Interface `web/` | React/TypeScript/Tailwind, atelier connecté      | Conversation via Nest et Python, ADR 0008      |
-| API `api/`       | NestJS 12, PostgreSQL et appel IA                | Migration du socle réalisée, ADR 0009 acceptée |
-| Data             | Python/FastAPI dans `data-brique/`               | Relais HTTP Nest–Python et guidage optionnel   |
-| Organisation     | Workspaces npm `api/` et `web/`, base dans `db/` | Dépôt commun par composant, ADR 0007           |
+« Composer un arôme » est un configurateur destiné aux petits clients
+souhaitant définir un projet d’arômes alimentaires, obtenir des
+recommandations et préparer une demande d’échantillon.
 
-Les deux Tech leads maîtrisent React et NestJS. Le choix React/Tailwind est
-confirmé par Christopher pour le prototype et réalisé dans le ticket #20.
-L’ADR 0009 est acceptée et la migration du socle API vers NestJS est fusionnée
-(PR #27). Les ADR 0007 et 0010 restent proposés. Le parcours React appelle `POST /api/parcours` dans Nest, qui relaie vers
-Python en développement. La demande d’échantillon reste simulée.
+L’équipe comprend **deux Tech leads, deux Data et deux Product**.
 
-Le diagnostic API affiche l’état de PostgreSQL et les échanges enregistrés.
-Son formulaire appelle `POST /api/questions`, interroge Ollama puis conserve la
-réponse. Ce test technique ne démontre pas encore le parcours de brief client.
-Ollama Windows avec `llama3.2:1b` est le choix d’atelier décrit dans l’ADR 0002 ;
-le fournisseur et le modèle du produit restent à évaluer avec la Data.
+## Architecture technique
+
+| Composant | Technologie |
+| --- | --- |
+| Frontend | React, TypeScript, Vite, Tailwind |
+| Backend | NestJS |
+| Data / IA | Python, FastAPI |
+| Base de données | PostgreSQL |
+| Hébergement | Render |
+| Base distante | Neon |
+| Conteneurisation | Docker |
+| CI | GitHub Actions |
+
+En développement, NestJS communique avec le moteur Python.
+En production, React et NestJS sont servis depuis une seule image
+Docker et les recommandations sont récupérées dans PostgreSQL.
+
+Les décisions architecturales sont documentées dans le
+[journal des ADR](docs/adr/README.md).
+
+## Cache IA
+
+Les recommandations sont précalculées par le moteur Data,
+exportées en JSON, validées puis importées dans PostgreSQL.
+
+NestJS recherche une réponse compatible avec les choix de
+l’utilisateur. Trois situations sont possibles :
+
+- Correspondance exacte.
+- Correspondance partielle signalée à l’utilisateur.
+- Absence de résultat compatible.
+
+Le cache est versionné via `PARCOURS_CACHE_VERSION`.
+Aucune inférence dynamique n’est exécutée en mode public.
+
+Voir [la documentation du cache](docs/CACHE-PARCOURS.md).
+
+## Arbitrages et faisabilité
+
+Notre objectif est un déploiement public autonome avec un
+budget cible d’hébergement de 0 €.
+
+| Arbitrage | Justification |
+| --- | --- |
+| Render et Neon | Infrastructure gratuite et indépendante des postes locaux |
+| Image Docker unique | Simplifier le déploiement et le rollback |
+| Cache IA précalculé | Limiter les besoins en CPU et RAM |
+| Parcours guidé | Maîtriser les paramètres transmis au moteur |
+| Demande d’échantillon simulée | Absence d’intégration commerciale réelle |
+
+## Limites du prototype
+
+- Couverture non exhaustive du cache IA.
+- Absence d’inférence dynamique en production.
+- Mise en veille de l’hébergement gratuit.
+- Références, paiement et demande d’échantillon simulés.
+- Absence de transmission au commercial.
+- Absence de persistance des demandes clients.
+- Validation métier des recommandations à poursuivre.
+
 
 ## Démarrage automatique de la démonstration
 
@@ -73,12 +114,12 @@ sans validation de la nouvelle version, avant le passage de l’équipe.
 
 L’image Node 24 sert React et l’API NestJS depuis une seule origine. Elle
 utilise une connexion PostgreSQL avec TLS vérifié. Renseigner `DATABASE_URL`
-dans l’environnement avant de lancer le conteneur.
+et `PARCOURS_CACHE_VERSION` dans l’environnement avant de lancer le conteneur.
 
 ```bash
 docker build -f Dockerfile.production -t hackathon-app:production .
 docker run --rm -p 127.0.0.1:3080:3000 --env DATABASE_URL \
-  -e PARCOURS_CACHE_VERSION=parcours-2026-12-01-v2.3.0 hackathon-app:production
+  --env PARCOURS_CACHE_VERSION hackathon-app:production
 ```
 
 Ouvrir http://localhost:3080. `GET /api/health/live` répond sans solliciter
@@ -94,12 +135,12 @@ Initialiser le schéma, importer et activer le jeu selon la
 
 Pour un essai local, copier la chaîne de connexion depuis le bouton
 **Connect** dans la console Neon et l’affecter à `DATABASE_URL` dans
-`.env.local` à la racine. NestJS utilise cette variable avec le pool
+`.env.local` à la racine, avec `PARCOURS_CACHE_VERSION`. NestJS utilise cette variable avec le pool
 PostgreSQL existant en mode public.
 
 ```bash
 npm run build
-APP_MODE=public-demo PORT=3080 PARCOURS_CACHE_VERSION=parcours-2026-12-01-v2.3.0 \
+APP_MODE=public-demo PORT=3080 \
   node --env-file=.env.local api/dist/main.js
 ```
 
@@ -294,7 +335,7 @@ dans la PR #28 avec l’atelier #33. Le
 conserve l’étude initiale. Les dépendances et tests Python restent séparés
 des workspaces npm. Le démarrage commun relève de #21.
 
-## Collaboration et jalon m1
+## Collaboration et historique du jalon m1
 
 Une branche par ticket part de `develop`, puis une PR relue vise `develop`.
 Les protections de branche et le check `qualite` restent applicables. Le tableau
@@ -309,3 +350,26 @@ lisible par `evaluation`. Fusionner les livrables et vérifier la CI avant de
 publier le tag sur le `develop` retenu. La date limite est le 10 novembre à 18 h,
 heure de Paris ; cette PR ne crée pas le tag et ne vaut pas acceptation des ADR
 proposés. [Consignes d’évaluation](https://learn.glassworks.tech/fullstack-setup/hackathon/evaluation).
+
+## Livraison M3
+
+La finalisation du projet est suivie dans
+[l’issue #53](https://github.com/Givaudan-Hackathon/hackathon-app/issues/53).
+
+Le tag `m3` doit correspondre au commit final validé et déployé.
+
+### Documentation de livraison
+
+- [Architecture Web](docs/ARCHITECTURE-WEB.md)
+- [Déploiement](docs/adr/0011-deploiement.md)
+- [Cache IA](docs/adr/0012-cache-conversationnel.md)
+- [Préparation du cache](docs/CACHE-PARCOURS.md)
+- [Sécurité des API](docs/SECURITE-API.md)
+- [Contrat OpenAPI](openapi.yaml)
+
+### Vérification de la production
+
+```bash
+curl --fail https://hackathon-app-tftf.onrender.com/api/health/live
+curl --fail https://hackathon-app-tftf.onrender.com/api/health
+```
