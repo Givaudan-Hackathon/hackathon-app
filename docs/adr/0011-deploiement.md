@@ -4,6 +4,16 @@
 - Statut : choix d’architecture accepté le 30 novembre. Relecture de l’ADR par Tech et Data à consigner.
 - Décideur : Christopher, d’après le [ticket #37](https://github.com/Givaudan-Hackathon/hackathon-app/issues/37)
 
+- Actualisation M3 : 2026-12-06
+
+## Déploiement public
+
+URL : https://hackathon-app-tftf.onrender.com/
+
+L'architecture de livraison repose sur Render pour l'application
+React/NestJS et Neon pour PostgreSQL. Le parcours public utilise
+POST /api/parcours et les recommandations précalculées.
+
 ## Contexte
 
 La démo d’arômes doit être accessible en HTTPS le 3 décembre et jusqu’au
@@ -98,7 +108,8 @@ lu depuis cette base via TLS avec vérification des certificats.
 Intégrer le socle dans `develop` via PR. Promouvoir la version relue dans
 `main` via une autre PR. Render construit `./Dockerfile.production` depuis la
 racine de `main`, après réussite de la CI via **After CI Checks Pass**.
-Consigner le SHA de l’application déployée dans le ticket.
+Relever le SHA indiqué **Live** par Render et le consigner dans le
+[ticket M3](https://github.com/Givaudan-Hackathon/hackathon-app/issues/53).
 [Déploiement après CI sur Render](https://render.com/docs/deploys)
 
 ### Secrets
@@ -130,11 +141,11 @@ démarrage du conteneur sont indépendants de ces opérations SQL.
 
 ### IA et limites
 
-Data génère les réponses de vrais modèles en amont. Le mode public servira les
-réponses du cache et indiquera leur provenance. Les saisies hors cache seront
-orientées vers un parcours couvert. Pendant la première mise en ligne
-technique, la conversation répond 503 en attendant cette intégration. Le
-parcours complet avec cache fait partie de la recette du jalon.
+Data génère les recommandations en amont. En mode public, `POST /api/parcours`
+consulte le cache PostgreSQL et renvoie la provenance affichée par le front.
+Une demande hors cache permet de modifier le projet ou de simuler une demande
+de contact expert. La [recette publique du 6 décembre](../CACHE-PARCOURS.md#vérification-publique-du-6-décembre-2026)
+consigne le résultat du pilote et celui d’une demande hors couverture.
 [ADR du cache conversationnel](0012-cache-conversationnel.md)
 
 ### Vérification et jalon
@@ -174,8 +185,8 @@ Consigner le résultat dans le ticket.
   la recette et le rollback.
 - La page et l’API partagent le réveil de Render. Neon peut aussi se réveiller
   au premier accès SQL. Une modification du front reconstruit l’image commune.
-- La conversation publique est limitée aux parcours couverts par le cache.
-  L’état invité en mémoire est perdu si le service redémarre.
+- Le parcours public est limité aux recommandations couvertes par le cache.
+  Le parcours structuré ne dépend pas d’une session conversationnelle côté serveur.
 
 ### À revoir si
 
@@ -186,3 +197,21 @@ au-delà du cache.
 
 Le SHA déployé, les mesures, l’URL et le résultat du rollback sont suivis dans
 le [ticket #37](https://github.com/Givaudan-Hackathon/hackathon-app/issues/37).
+
+## Actualisation M3
+
+Le parcours structuré remplace le contrat conversationnel initialement
+envisagé pour la démonstration publique.
+
+Le choix Render + Neon et l'image Docker unique restent inchangés.
+Le moteur Python est utilisé en développement et pour la génération
+préalable des recommandations, sans inférence dynamique en production.
+
+Le budget cible reste de 0 €, sous réserve des quotas des offres gratuites.
+
+Les mesures de recette, le SHA effectivement déployé et la confirmation
+des quotas doivent être consignés avant la publication du tag m3.
+
+Voir l'[ADR 0012](0012-cache-conversationnel.md) pour le fonctionnement
+du cache et l'[issue #53](https://github.com/Givaudan-Hackathon/hackathon-app/issues/53)
+pour le suivi de la livraison finale.
