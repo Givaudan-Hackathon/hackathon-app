@@ -200,11 +200,9 @@ de l'application.
 Le rollback peut restaurer une version antérieure compatible
 sans régénérer les recommandations.
 
-La version V2.4 proposée est
-`parcours-2026-12-03-v2.4.0-pilote-v1`.
-
-Son activation effective doit être confirmée dans Render après
-validation de l'import et de la recette.
+Les réponses publiques vérifiées le 6 décembre identifient le jeu actif
+`parcours-2026-12-03-v2.4.0-pilote-v1`. La recette a couvert le pilote exact
+et une demande hors couverture. [Résultats de recette](../CACHE-PARCOURS.md#vérification-publique-du-6-décembre-2026)
 
 ### Conséquences pour M3
 

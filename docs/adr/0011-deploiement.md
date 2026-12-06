@@ -108,7 +108,8 @@ lu depuis cette base via TLS avec vérification des certificats.
 Intégrer le socle dans `develop` via PR. Promouvoir la version relue dans
 `main` via une autre PR. Render construit `./Dockerfile.production` depuis la
 racine de `main`, après réussite de la CI via **After CI Checks Pass**.
-Consigner le SHA de l’application déployée dans le ticket.
+Relever le SHA indiqué **Live** par Render et le consigner dans le
+[ticket M3](https://github.com/Givaudan-Hackathon/hackathon-app/issues/53).
 [Déploiement après CI sur Render](https://render.com/docs/deploys)
 
 ### Secrets
@@ -140,11 +141,11 @@ démarrage du conteneur sont indépendants de ces opérations SQL.
 
 ### IA et limites
 
-Data génère les réponses de vrais modèles en amont. Le mode public servira les
-réponses du cache et indiquera leur provenance. Les saisies hors cache seront
-orientées vers un parcours couvert. Pendant la première mise en ligne
-technique, la conversation répond 503 en attendant cette intégration. Le
-parcours complet avec cache fait partie de la recette du jalon.
+Data génère les recommandations en amont. En mode public, `POST /api/parcours`
+consulte le cache PostgreSQL et renvoie la provenance affichée par le front.
+Une demande hors cache permet de modifier le projet ou de simuler une demande
+de contact expert. La [recette publique du 6 décembre](../CACHE-PARCOURS.md#vérification-publique-du-6-décembre-2026)
+consigne le résultat du pilote et celui d’une demande hors couverture.
 [ADR du cache conversationnel](0012-cache-conversationnel.md)
 
 ### Vérification et jalon
